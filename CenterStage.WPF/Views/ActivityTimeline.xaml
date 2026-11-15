@@ -1,0 +1,63 @@
+<UserControl x:Class="CenterStage.WPF.Views.ActivityTimeline"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding TimelineSummary}" FontSize="11"
+                   Foreground="{DynamicResource Text.Muted}" Margin="0,0,0,4"/>
+        <TextBlock DockPanel.Dock="Bottom" Margin="32,4,0,0" Height="32" TextWrapping="Wrap" FontSize="11"
+                   Foreground="{DynamicResource Text.Primary}"
+                   Text="{Binding SelectedItem.TooltipText, ElementName=ActivityBars, TargetNullValue='Select a bar for its time and count.'}"/>
+        <Grid VerticalAlignment="Top">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="32"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid Height="154" VerticalAlignment="Top">
+                <TextBlock x:Name="MaximumLabel" Text="{Binding ChartMaximum}" VerticalAlignment="Top" FontSize="10"
+                           Foreground="{DynamicResource Text.Muted}"/>
+                <TextBlock Text="0" VerticalAlignment="Bottom" FontSize="10" Foreground="{DynamicResource Text.Muted}"/>
+            </Grid>
+            <ListBox x:Name="ActivityBars" Grid.Column="1" ItemsSource="{Binding TimelineData}"
+                     AutomationProperties.Name="Successful centerings by local time"
+                     AutomationProperties.HelpText="Use arrow keys to inspect each time bucket."
+                     Background="Transparent" BorderThickness="0" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                     KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained">
+                <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="1"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="ToolTip" Value="{Binding TooltipText}"/>
+                        <Setter Property="AutomationProperties.Name" Value="{Binding TooltipText}"/>
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource {x:Static SystemParameters.FocusVisualStyleKey}}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Selection" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Selection" Property="BorderBrush" Value="{DynamicResource Control.Outline}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <Grid Height="150">
+                                <Border x:Name="ActivityBar" Height="{Binding BarHeight}" VerticalAlignment="Bottom"
+                                        Background="{DynamicResource Accent}" CornerRadius="2,2,0,0"/>
+                            </Grid>
+                            <Border Height="1" Background="{DynamicResource Border.Strong}"/>
+                            <TextBlock Text="{Binding Label}" Height="18" FontSize="10" TextAlignment="Center"
+                                       Foreground="{DynamicResource Text.Muted}" ClipToBounds="True"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+    </DockPanel>
+</UserControl>

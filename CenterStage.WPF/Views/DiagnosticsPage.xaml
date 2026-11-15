@@ -1,0 +1,15 @@
+<UserControl x:Class="CenterStage.WPF.Views.DiagnosticsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{DynamicResource Surface.Window}">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <TextBlock Text="Diagnostics" Style="{StaticResource TitleText}" Margin="24,20,24,8"/>
+        <TabControl Grid.Row="1" x:Name="DiagnosticsTabs" Margin="8,0" Background="{DynamicResource Surface.Window}"
+                    Foreground="{DynamicResource Text.Primary}" BorderThickness="0">
+            <TabItem Header="Logs" AutomationProperties.Name="Diagnostic logs"><ContentControl x:Name="LogsHost"/></TabItem>
+            <TabItem Header="Statistics" AutomationProperties.Name="Diagnostic statistics"><ContentControl x:Name="StatisticsHost"/></TabItem>
+            <TabItem Header="Logging" AutomationProperties.Name="Logging controls"><ContentControl x:Name="OptionsHost"/></TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

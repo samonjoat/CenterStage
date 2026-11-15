@@ -1,0 +1,97 @@
+<UserControl x:Class="CenterStage.WPF.Views.DiagnosticsOptionsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:helpers="clr-namespace:CenterStage.WPF.Helpers"
+             Background="{DynamicResource Surface.Window}">
+    <UserControl.Resources><BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/></UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="24">
+            <Border Style="{StaticResource CardSurface}">
+                <StackPanel>
+                    <TextBlock Text="FILE LOGGING" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="Save diagnostic logs to file" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                        <ToggleButton x:Name="FileLoggingSwitch" Grid.Column="1" Style="{StaticResource AppSwitch}"
+                                      AutomationProperties.Name="Save diagnostic logs to file"
+                                      Checked="FileLogging_Changed" Unchecked="FileLogging_Changed"/>
+                    </Grid>
+                    <TextBlock x:Name="FileLoggingStatus" Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,8,0,0"
+                               AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                               AutomationProperties.HelpText="File logging status" helpers:StatusAnnouncement.Enabled="True"/>
+                </StackPanel>
+            </Border>
+            <!-- DIAGNOSTICS Card -->
+            <Border Style="{StaticResource CardSurface}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionHeader}"
+                               Text="CONSOLE LOGGING"
+                               Margin="0,0,0,12"/>
+
+                    <!-- Enable console logging -->
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0"
+                                   Text="Enable console logging"
+                                   Style="{StaticResource BodyText}"
+                                   VerticalAlignment="Center"/>
+                        <ToggleButton x:Name="EnableConsoleDiagnosticsSwitch" Grid.Column="1"
+                                      Style="{StaticResource AppSwitch}"
+                                      AutomationProperties.Name="Enable console diagnostics"
+                                      IsChecked="{Binding EnableConsoleDiagnostics, Mode=TwoWay}"
+                                      ToolTip="Show diagnostic messages in the console window. Does not create log files."/>
+                    </Grid>
+
+                    <!-- Radio buttons for log level selection (only visible when console logs are enabled) -->
+                    <StackPanel Margin="0,12,0,0" Visibility="{Binding EnableConsoleDiagnostics, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Text="Log Level:"
+                                   Style="{StaticResource BodyText}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,8"/>
+
+                        <RadioButton AutomationProperties.Name="Standard diagnostics" GroupName="LogLevel" IsChecked="{Binding IsStandardLogLevel, Mode=TwoWay}" Margin="0,4">
+                            <StackPanel>
+                                <TextBlock Text="Standard" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Centering events and important information"
+                                           Style="{StaticResource CaptionText}"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton AutomationProperties.Name="Detailed diagnostics" GroupName="LogLevel" IsChecked="{Binding IsDetailedLogLevel, Mode=TwoWay}" Margin="0,4">
+                            <StackPanel>
+                                <TextBlock Text="Detailed" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="Include debug information for troubleshooting"
+                                           Style="{StaticResource CaptionText}"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton AutomationProperties.Name="Verbose diagnostics" GroupName="LogLevel" IsChecked="{Binding IsVerboseLogLevel, Mode=TwoWay}" Margin="0,4">
+                            <StackPanel>
+                                <TextBlock Text="Verbose" FontWeight="SemiBold" FontSize="13"/>
+                                <TextBlock Text="All diagnostic output including trace-level details"
+                                           Style="{StaticResource CaptionText}"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <TextBlock FontSize="11" Foreground="{DynamicResource Text.Muted}" FontWeight="SemiBold" Margin="0,12,0,0">
+                            ⚠️ Changes require restart
+                        </TextBlock>
+
+                        <TextBlock Style="{StaticResource CaptionText}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0">
+                            File logging is controlled above and works independently of console logging.
+                        </TextBlock>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

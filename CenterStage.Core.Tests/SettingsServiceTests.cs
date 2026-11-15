@@ -1,0 +1,200 @@
+using System.Collections.Concurrent;
+using System.IO;
+using CenterStage.Core.Services;
+using CenterStage.Core.Settings;
+
+namespace CenterStage.Core.Tests;
+
+public sealed class SettingsServiceTests : IDisposable
+{
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
+    private string SettingsPath => Path.Combine(_directory, "settings.json");
+    private SettingsService Create(IStartupManager? startup = null) => new(SettingsPath, startupManager: startup);
+
+    [Fact]
+    public void ExplicitSave_PersistsDefaultsEvenWhenNoFieldsChanged()
+    {
+        using var service = Create();
+        service.SaveSettings(service.GetDefaultSettings());
+        Assert.True(File.Exists(SettingsPath));
+        using var restarted = Create();
+        Assert.Empty(restarted.LoadSettings().Validate());
+    }
+
+    [Fact]
+    public void FieldUpdates_PreserveOtherWriters_AndSnapshotsAreIsolated()
+    {
+        using var service = Create();
+        var stale = service.LoadSettings();
+        service.UpdateSettings(settings => settings.IsEnabled = false);
+        service.UpdateSettings(settings => settings.ShowNotifications = true);
+        service.UpdateSettings(settings => settings.IsSidebarCollapsed = false);
+        stale.Hotkey = "invalid-external-mutation";
+        var snapshot = service.LoadSettings();
+        Assert.False(snapshot.IsEnabled);
+        Assert.True(snapshot.ShowNotifications);
+        Assert.False(snapshot.IsSidebarCollapsed);
+        Assert.Equal("Shift", snapshot.Hotkey);
+        snapshot.PerAppRules[0].IsEnabled = false;
+        Assert.True(service.LoadSettings().PerAppRules[0].IsEnabled);
+        using var restarted = Create();
+        Assert.False(restarted.LoadSettings().IsEnabled);
+        Assert.True(restarted.LoadSettings().ShowNotifications);
+    }
+
+    [Fact]
+    public void ConcurrentUpdates_AreSerialized_AndNotificationsFollowCommitOrder()
+    {
+        using var service = Create();
+        var observed = new ConcurrentQueue<int>();
+        service.OnSettingsChanged += settings => observed.Enqueue(settings.PlacementTolerancePixels);
+        Parallel.For(0, 40, _ => service.UpdateSettings(settings => settings.PlacementTolerancePixels++));
+
+        Assert.Equal(52, service.LoadSettings().PlacementTolerancePixels);
+        Assert.Equal(Enumerable.Range(13, 40), observed);
+        using var restarted = Create();
+        Assert.Equal(52, restarted.LoadSettings().PlacementTolerancePixels);
+    }
+
+    [Fact]
+    public void Observers_AreIsolated_CanReenter_AndCannotFailTheCommit()
+    {
+        using var service = Create();
+        var observed = new List<bool>();
+        service.OnSettingsChanged += settings => settings.IsEnabled = true;
+        service.OnSettingsChanged += _ => throw new InvalidOperationException("broken observer");
+        service.OnSettingsChanged += settings =>
+        {
+            observed.Add(settings.IsEnabled);
+            if (!settings.ShowNotifications) service.UpdateSettings(current => current.ShowNotifications = true);
+        };
+        service.UpdateSettings(settings => settings.IsEnabled = false);
+
+        Assert.Equal(new[] { false, false }, observed);
+        Assert.False(service.LoadSettings().IsEnabled);
+        Assert.True(service.LoadSettings().ShowNotifications);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{ broken json")]
+    [InlineData("{\"hotkey\":\"Unsupported\"}")]
+    [InlineData("{\"perAppRules\":null}")]
+    [InlineData("{\"perAppRules\":[null]}")]
+    [InlineData("{\"excludedApplications\":null}")]
+    [InlineData("{\"theme\":999}")]
+    [InlineData("{\"schemaVersion\":2}")]
+    [InlineData("{\"hotkeyTimeout\":1e100}")]
+    public void InvalidFile_UsesDisabledDefaults_AndPreservesOriginal(string json)
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(SettingsPath, json);
+        using var service = Create();
+        var settings = service.LoadSettings();
+        Assert.False(settings.IsEnabled);
+        Assert.False(settings.AutoCenterNewWindows);
+        Assert.NotNull(service.LastError);
+        Assert.Equal(json, File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
+    public void CorruptPrimary_RecoversBackup_AndKeepsItOnNextSave()
+    {
+        using (var service = Create())
+        {
+            service.UpdateSettings(settings => settings.IsEnabled = false);
+            service.UpdateSettings(settings => settings.ShowNotifications = true);
+        }
+        var backup = File.ReadAllText(SettingsPath + ".bak");
+        File.WriteAllText(SettingsPath, "incomplete");
+        using var recovered = Create();
+        Assert.False(recovered.LoadSettings().IsEnabled);
+        Assert.False(recovered.LoadSettings().ShowNotifications);
+        Assert.NotNull(recovered.LastError);
+        recovered.UpdateSettings(settings => settings.OpenWindowOnStartup = true);
+        Assert.Equal(backup, File.ReadAllText(SettingsPath + ".bak"));
+        Assert.Null(recovered.LastError);
+        using var restarted = Create();
+        Assert.True(restarted.LoadSettings().OpenWindowOnStartup);
+        Assert.False(restarted.LoadSettings().IsEnabled);
+    }
+
+    [Fact]
+    public void FailedReplacement_KeepsCachedAndPersistedSettings_AndRemovesTemporaryFile()
+    {
+        using var service = Create();
+        service.UpdateSettings(settings => settings.IsEnabled = false);
+        var before = File.ReadAllText(SettingsPath);
+        using (var blocker = new FileStream(SettingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.ThrowsAny<IOException>(() => service.UpdateSettings(settings => settings.ShowNotifications = true));
+            Assert.False(service.LoadSettings().ShowNotifications);
+            Assert.False(service.LoadSettings().IsEnabled);
+            Assert.NotNull(service.LastError);
+        }
+        Assert.Equal(before, File.ReadAllText(SettingsPath));
+        Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
+    }
+
+    [Fact]
+    public void CorruptingFileAfterLoad_DoesNotReplaceKnownGoodMemoryWithEnabledDefaults()
+    {
+        using var service = Create();
+        service.UpdateSettings(settings => settings.IsEnabled = false);
+        File.WriteAllText(SettingsPath, "partial external write");
+        Assert.False(service.LoadSettings().IsEnabled);
+    }
+
+    [Theory]
+    [InlineData("1000")]
+    [InlineData("\"1000\"")]
+    [InlineData("\"00:00:01\"")]
+    public void LegacyDurationForms_AreReadAsOneSecond(string duration)
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(SettingsPath, "{\"hotkeyTimeout\":" + duration + "}");
+        using var service = Create();
+        Assert.Equal(TimeSpan.FromSeconds(1), service.LoadSettings().HotkeyTimeout);
+        Assert.Null(service.LastError);
+    }
+
+    [Fact]
+    public void StartupFailure_DoesNotCommit_UnrelatedEditsDoNotChangeStartup()
+    {
+        var startup = new StartupStub();
+        using var service = Create(startup);
+        Assert.False(service.LoadSettings().StartWithWindows);
+        Assert.Throws<InvalidOperationException>(() => service.UpdateSettings(settings => settings.StartWithWindows = true));
+        Assert.False(File.Exists(SettingsPath));
+        Assert.False(service.LoadSettings().StartWithWindows);
+        startup.State = true; // External change must not be undone by editing a different field.
+        startup.Calls = 0;
+        service.UpdateSettings(settings => settings.ShowNotifications = true);
+        Assert.Equal(0, startup.Calls);
+        Assert.True(startup.State);
+    }
+
+    [Fact]
+    public void InvalidUpdate_IsRejectedBeforeMutatingCommittedState()
+    {
+        using var service = Create();
+        service.UpdateSettings(settings => settings.IsEnabled = false);
+        Assert.Throws<ArgumentException>(() => service.UpdateSettings(settings => settings.Hotkey = "Wrong"));
+        Assert.Equal("Shift", service.LoadSettings().Hotkey);
+        Assert.False(service.LoadSettings().IsEnabled);
+    }
+
+    private sealed class StartupStub : IStartupManager
+    {
+        public bool State { get; set; }
+        public int Calls { get; set; }
+        public string RegistryPath => "test-only";
+        public bool IsStartupEnabled() => State;
+        public bool SetStartupEnabled(bool enabled) { Calls++; return false; }
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
+    }
+}

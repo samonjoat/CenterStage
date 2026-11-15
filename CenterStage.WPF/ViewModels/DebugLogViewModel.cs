@@ -1,0 +1,173 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
+using System.Windows.Threading;
+using CenterStage.Core.Services;
+using CenterStage.WPF.Services;
+using Microsoft.Extensions.Logging;
+
+namespace CenterStage.WPF.ViewModels;
+
+/// <summary>Owns one background reader, one pending refresh, and the viewer's publication lifetime.</summary>
+internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
+{
+    private readonly IDebugFileLogger? _logger;
+    private readonly Dispatcher _dispatcher;
+    private readonly Func<string, LogLevel?, CancellationToken, Task<DebugLogSnapshot>> _read;
+    private readonly Channel<Request> _requests = Channel.CreateBounded<Request>(
+        new BoundedChannelOptions(1) { SingleReader = true, FullMode = BoundedChannelFullMode.DropOldest },
+        itemDropped: request => request.Done.TrySetResult());
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Task _worker;
+    private LogLevel? _filter;
+    private long _version;
+    private int _disposed;
+    private bool _clearing;
+    private string _content = "";
+    private string _status = "No active log file";
+    private string? _path;
+
+    public DebugLogViewModel(IDebugFileLogger? logger, Dispatcher dispatcher,
+        Func<string, LogLevel?, CancellationToken, Task<DebugLogSnapshot>>? read = null)
+    {
+        _logger = logger; _dispatcher = dispatcher;
+        _read = read ?? new DebugLogReader().ReadAsync;
+        _worker = Task.Run(WorkerAsync);
+    }
+
+    public string Content => _content;
+    public string Status => _status;
+    public string DisplayPath => _path ?? "No log file active";
+    public string? LogFilePath => _path;
+    public bool CanOpenFile => !string.IsNullOrEmpty(_path);
+    public bool CanClear => Volatile.Read(ref _disposed) == 0 && !_clearing && _logger?.IsEnabled == true;
+    public bool CanRefresh => Volatile.Read(ref _disposed) == 0 && !_clearing;
+    public Task PendingRead { get; private set; } = Task.CompletedTask;
+    internal Task Completion => _worker;
+
+    public Task SelectLevel(string? name)
+    {
+        _dispatcher.VerifyAccess();
+        _filter = Enum.TryParse<LogLevel>(name, true, out var level) && level is >= LogLevel.Trace and < LogLevel.None
+            ? level : null;
+        return RefreshAsync();
+    }
+
+    public Task RefreshAsync() => RefreshAsync(null);
+    private Task RefreshAsync(string? note)
+    {
+        _dispatcher.VerifyAccess();
+        if (Volatile.Read(ref _disposed) != 0 || _clearing) return Task.CompletedTask;
+        var request = new Request(Interlocked.Increment(ref _version), _logger?.GetCurrentLogFilePath(), _filter,
+            note, new(TaskCreationOptions.RunContinuationsAsynchronously));
+        _status = "Loading log snapshot...";
+        OnPropertyChanged(null);
+        if (!_requests.Writer.TryWrite(request)) request.Done.TrySetResult();
+        return PendingRead = request.Done.Task;
+    }
+
+    private bool Current(Request request) => Volatile.Read(ref _disposed) == 0 && request.Version == Volatile.Read(ref _version);
+
+    private async Task WorkerAsync()
+    {
+        var token = _stop.Token;
+        try
+        {
+            await foreach (var request in _requests.Reader.ReadAllAsync(token).ConfigureAwait(false))
+            {
+                try
+                {
+                    if (!Current(request)) continue;
+                    var result = request.Path == null ? null : await _read(request.Path, request.Level, token).ConfigureAwait(false);
+                    await _dispatcher.InvokeAsync(() =>
+                    {
+                        if (!Current(request)) return;
+                        if (!SessionMatches(request)) return;
+                        _path = request.Path;
+                        _content = result?.Text ?? "File logging is off.\n\nEnable 'Save diagnostic logs to file'\nunder Diagnostics > Logging.\n\nThis is separate from console logging.";
+                        _status = result == null ? "No active log file" :
+                            $"Showing {result.VisibleEntries:N0} of {result.Entries:N0} entries ({result.Lines:N0} lines)" +
+                            (request.Level == null ? "" : $"; {request.Level}") +
+                            (result.DisplayLimited ? $"; latest {DebugLogReader.MaximumVisibleEntries} matching entries only — open the file for more" : "") +
+                            (result.Truncated ? "; bounded tail excerpt" : "");
+                        if (!string.IsNullOrEmpty(request.Note)) _status = request.Note + " " + _status;
+                        _status += $"; {_logger?.DroppedMessageCount ?? 0:N0} entries dropped";
+                        if (_logger?.LastError is string error) _status += ". Logging error: " + error;
+                        OnPropertyChanged(null);
+                    }).Task.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+                catch (Exception ex)
+                {
+                    try
+                    {
+                        await _dispatcher.InvokeAsync(() =>
+                        {
+                            if (!Current(request)) return;
+                            if (!SessionMatches(request)) return;
+                            _path = request.Path; _content = "";
+                            _status = "Could not load log: " + ex.Message;
+                            OnPropertyChanged(null);
+                        }).Task.ConfigureAwait(false);
+                    }
+                    catch (Exception) { /* The owner dispatcher may be shutting down. */ }
+                }
+                finally { request.Done.TrySetResult(); }
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally { while (_requests.Reader.TryRead(out var pending)) pending.Done.TrySetResult(); }
+    }
+
+    private bool SessionMatches(Request request)
+    {
+        if (string.Equals(request.Path, _logger?.GetCurrentLogFilePath(), StringComparison.OrdinalIgnoreCase)) return true;
+        _ = RefreshAsync(request.Note);
+        return false;
+    }
+
+    public async Task ClearAsync()
+    {
+        _dispatcher.VerifyAccess();
+        if (Volatile.Read(ref _disposed) != 0 || _clearing) return;
+        _clearing = true;
+        Interlocked.Increment(ref _version);
+        _status = "Clearing current log...";
+        OnPropertyChanged(null);
+        DebugLogClearResult result;
+        try { result = await Task.Run(() => _logger?.ClearLogFile() ?? new(DebugLogClearStatus.Inactive)); }
+        catch (Exception ex) { result = new(DebugLogClearStatus.Failed, Error: ex.Message); }
+        if (Volatile.Read(ref _disposed) != 0) return;
+        _clearing = false;
+        if (result.Status == DebugLogClearStatus.Cleared)
+        {
+            _content = "";
+            await RefreshAsync("Log clear completed.");
+        }
+        else
+        {
+            _status = result.Status == DebugLogClearStatus.Inactive ? "No active log file to clear" :
+                "Could not clear log: " + result.Error;
+            OnPropertyChanged(null);
+        }
+    }
+
+    public void ReportAction(string status)
+    {
+        _dispatcher.VerifyAccess();
+        if (Volatile.Read(ref _disposed) != 0) return;
+        _status = status; OnPropertyChanged(nameof(Status));
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void OnPropertyChanged([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        Interlocked.Increment(ref _version);
+        _requests.Writer.TryComplete(); _stop.Cancel();
+        _ = _worker.ContinueWith(_ => _stop.Dispose(), TaskScheduler.Default);
+    }
+    private sealed record Request(long Version, string? Path, LogLevel? Level, string? Note, TaskCompletionSource Done);
+}

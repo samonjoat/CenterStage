@@ -1,0 +1,199 @@
+using System.IO;
+using CenterStage.Core.Services;
+using Microsoft.Extensions.Logging;
+
+namespace CenterStage.Core.Tests;
+
+public sealed class DebugFileLoggerTests : IDisposable
+{
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
+
+    [Fact]
+    public void StopAndRestart_CachedLoggerWritesOnlyToTheCurrentSession()
+    {
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        var logger = factory.CreateLogger("ExistingCategory");
+        using var service = CreateService(factory);
+
+        logger.LogInformation("before-enable");
+        var firstPath = Assert.IsType<string>(service.EnableDebugLogging());
+        Assert.Equal(firstPath, service.EnableDebugLogging());
+        logger.LogInformation("first-session");
+        service.DisableDebugLogging();
+        var firstContent = File.ReadAllText(firstPath);
+        Assert.Contains("first-session", firstContent);
+        Assert.DoesNotContain("before-enable", firstContent);
+        Assert.False(service.IsEnabled);
+        Assert.Null(service.GetCurrentLogFilePath());
+
+        logger.LogInformation("after-disable");
+        var secondPath = Assert.IsType<string>(service.EnableDebugLogging());
+        logger.LogInformation("second-session");
+        service.DisableDebugLogging();
+
+        Assert.NotEqual(firstPath, secondPath);
+        Assert.Equal(firstContent, File.ReadAllText(firstPath));
+        var secondContent = File.ReadAllText(secondPath);
+        Assert.Single(secondContent.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("second-session", secondContent);
+        Assert.DoesNotContain("after-disable", secondContent);
+    }
+
+    [Fact]
+    public void Clear_IsOrderedWithWrites_AndActiveLogsCanBeRead()
+    {
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var service = CreateService(factory);
+        var logger = factory.CreateLogger("ClearTest");
+        var path = Assert.IsType<string>(service.EnableDebugLogging());
+        logger.LogInformation("before-clear");
+        var cleared = service.ClearLogFile();
+        Assert.Equal(DebugLogClearStatus.Cleared, cleared.Status);
+        Assert.Equal(path, cleared.Path);
+
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var reader = new StreamReader(stream))
+            Assert.Equal(string.Empty, reader.ReadToEnd());
+
+        logger.LogInformation("after-clear");
+        service.DisableDebugLogging();
+        var content = File.ReadAllText(path);
+        Assert.DoesNotContain("before-clear", content);
+        Assert.Contains("after-clear", content);
+    }
+
+    [Fact]
+    public void ClearWithoutSession_IsInactive_AndFilesystemFailureIsExplicit()
+    {
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var service = CreateService(factory);
+        Assert.Equal(DebugLogClearStatus.Inactive, service.ClearLogFile().Status);
+        var path = Assert.IsType<string>(service.EnableDebugLogging());
+        var archived = Path.Combine(_directory, "owned-before-clear.log");
+        File.Move(path, archived);
+        Directory.CreateDirectory(path); // Only this isolated fixture path; force writer reopen to fail.
+        var result = service.ClearLogFile();
+        Assert.Equal(DebugLogClearStatus.Failed, result.Status);
+        Assert.NotNull(result.Error);
+        Assert.NotNull(service.LastError);
+        Assert.True(File.Exists(archived));
+    }
+
+    [Fact]
+    public void RotationAndRetention_BoundUnicodeFiles_AndKeepTheNewestEntry()
+    {
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var service = CreateService(factory, size: 256, retained: 3);
+        var logger = factory.CreateLogger("RotationTest");
+        service.EnableDebugLogging();
+        for (var index = 0; index < 20; index++)
+            logger.LogInformation("{Payload}", new string('\u754C', 300));
+        logger.LogInformation("newest-marker");
+        service.DisableDebugLogging();
+
+        var files = Directory.GetFiles(_directory, "debug_*.log");
+        Assert.InRange(files.Length, 1, 3);
+        Assert.All(files, path => Assert.InRange(new FileInfo(path).Length, 1, 256));
+        Assert.Contains(files, path => File.ReadAllText(path).Contains("newest-marker", StringComparison.Ordinal));
+        Assert.Equal(0, service.DroppedMessageCount);
+        Assert.Null(service.LastError);
+    }
+
+    [Fact]
+    public void Retention_AppliesAcrossSessions_AndLeavesUnrelatedFilesAlone()
+    {
+        Directory.CreateDirectory(_directory);
+        var unrelated = Path.Combine(_directory, "user-notes.txt");
+        File.WriteAllText(unrelated, "preserve");
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var service = CreateService(factory, retained: 2);
+        var logger = factory.CreateLogger("RetentionTest");
+        for (var session = 0; session < 5; session++)
+        {
+            service.EnableDebugLogging();
+            logger.LogInformation("Session {Session}", session);
+            service.DisableDebugLogging();
+        }
+        Assert.Equal(2, Directory.GetFiles(_directory, "debug_*.log").Length);
+        Assert.Equal("preserve", File.ReadAllText(unrelated));
+    }
+
+    [Fact]
+    public void Dispose_DrainsAcceptedEntries_AndCannotRestart()
+    {
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        var service = CreateService(factory);
+        var path = Assert.IsType<string>(service.EnableDebugLogging());
+        factory.CreateLogger("DisposeTest").LogInformation("accepted-before-dispose");
+        service.Dispose();
+        service.Dispose();
+
+        Assert.Contains("accepted-before-dispose", File.ReadAllText(path));
+        Assert.Null(service.EnableDebugLogging());
+        Assert.False(service.IsEnabled);
+    }
+
+    [Fact]
+    public void UnwritableDestination_ReportsFailureWithoutEnablingLogging()
+    {
+        Directory.CreateDirectory(_directory);
+        var file = Path.Combine(_directory, "not-a-directory");
+        File.WriteAllText(file, "preserve");
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var service = new DebugFileLogger(factory, new DebugLogOptions { DirectoryPath = file });
+
+        Assert.Null(service.EnableDebugLogging());
+        Assert.False(service.IsEnabled);
+        Assert.NotNull(service.LastError);
+        Assert.Equal("preserve", File.ReadAllText(file));
+    }
+
+    private DebugFileLogger CreateService(ILoggerFactory factory, int size = 1024 * 1024, int retained = 5) =>
+        new(factory, new DebugLogOptions
+        {
+            DirectoryPath = _directory,
+            FileSizeLimitBytes = size,
+            RetainedFileCount = retained,
+            QueueCapacity = 128
+        });
+
+    [Fact]
+    public void QueuePressure_AccountsForEveryAcceptedOrDroppedEntry()
+    {
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var service = new DebugFileLogger(factory, new DebugLogOptions
+        {
+            DirectoryPath = _directory,
+            QueueCapacity = 1,
+            FileSizeLimitBytes = 4 * 1024 * 1024
+        });
+        var logger = factory.CreateLogger("PressureTest");
+        var path = Assert.IsType<string>(service.EnableDebugLogging());
+        const int count = 2000;
+        Parallel.For(0, count, index => logger.LogInformation("Entry {Index}", index));
+        service.DisableDebugLogging();
+
+        Assert.Equal(count, File.ReadLines(path).LongCount() + service.DroppedMessageCount);
+        Assert.Null(service.LastError);
+    }
+
+    [Fact]
+    public void DisabledProvider_DoesNotFormatMessages_AndNoneIsNeverWritten()
+    {
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var service = CreateService(factory);
+        var logger = factory.CreateLogger("DisabledTest");
+        logger.Log(LogLevel.Information, new EventId(1), "ignored", null,
+            (_, _) => throw new InvalidOperationException("Disabled logging should not format input"));
+        var path = Assert.IsType<string>(service.EnableDebugLogging());
+        logger.Log(LogLevel.None, new EventId(2), "ignored", null,
+            (_, _) => throw new InvalidOperationException("LogLevel.None should not format input"));
+        service.DisableDebugLogging();
+        Assert.Empty(File.ReadAllText(path));
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
+    }
+}

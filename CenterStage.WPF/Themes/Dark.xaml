@@ -1,0 +1,140 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Tone ramp -->
+    <Color x:Key="Tone.Black">#000000</Color>
+    <Color x:Key="Tone.900">#F7F7F7</Color>
+    <Color x:Key="Tone.700">#DADADA</Color>
+    <Color x:Key="Tone.600">#B0B0B0</Color>
+    <Color x:Key="Tone.500">#8C8C8C</Color>
+    <Color x:Key="Tone.250">#333333</Color>
+    <Color x:Key="Tone.100">#1F1F1F</Color>
+    <Color x:Key="Tone.050">#141414</Color>
+    <Color x:Key="Tone.White">#FFFFFF</Color>
+
+    <!-- Accents -->
+    <Color x:Key="Accent.Primary">#F7F7F7</Color>
+    <Color x:Key="Danger.600">#F7F7F7</Color>
+    <Color x:Key="Danger.700">#DADADA</Color>
+    <Color x:Key="Danger.Focus">#B0B0B0</Color>
+
+    <!-- Surface brushes -->
+    <SolidColorBrush x:Key="App.Background" Color="#FF141414" />
+    <SolidColorBrush x:Key="App.Surface" Color="#FF1E1E1E" />
+    <SolidColorBrush x:Key="App.SurfaceAlt" Color="#FF1F1F1F" />
+
+    <!-- Text brushes -->
+    <SolidColorBrush x:Key="Text.Primary" Color="#FFF7F7F7" />
+    <SolidColorBrush x:Key="Text.Muted" Color="#FF8C8C8C" />
+    <SolidColorBrush x:Key="Text.Inverse" Color="#FF141414" />
+
+    <!-- Button brushes -->
+    <SolidColorBrush x:Key="BtnBg" Color="#FF1F1F1F" />
+    <SolidColorBrush x:Key="BtnFg" Color="#FFF7F7F7" />
+    <SolidColorBrush x:Key="BtnBorder" Color="#FF333333" />
+    <SolidColorBrush x:Key="BtnHover" Color="#FF2A2A2A" />
+    <SolidColorBrush x:Key="BtnPressed" Color="#FF3A3A3A" />
+    <SolidColorBrush x:Key="BtnFocus" Color="#FFDADADA" />
+    <SolidColorBrush x:Key="BtnDisabledFg" Color="#66FFFFFF" />
+    <SolidColorBrush x:Key="BtnDisabledBg" Color="#FF333333" />
+
+    <!-- Danger buttons -->
+    <SolidColorBrush x:Key="BtnDangerBg" Color="#FFF7F7F7" />
+    <SolidColorBrush x:Key="BtnDangerHover" Color="#FFDADADA" />
+    <SolidColorBrush x:Key="BtnDangerPressed" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="BtnDangerBorder" Color="#FFF7F7F7" />
+    <SolidColorBrush x:Key="BtnDangerFocus" Color="#FFB0B0B0" />
+    <SolidColorBrush x:Key="BtnDangerFg" Color="#FF141414" />
+
+    <!-- Borders -->
+    <SolidColorBrush x:Key="Border.Default" Color="#FF333333" />
+    <SolidColorBrush x:Key="Border.DefaultBrush" Color="#FF333333" />
+    <SolidColorBrush x:Key="Border.Strong" Color="#4DFFFFFF" />
+    <SolidColorBrush x:Key="Border.StrongBrush" Color="#4D4D4D" />
+
+    <!-- Separators -->
+    <Color x:Key="Separator.Default">#2A2A2A</Color>
+    <SolidColorBrush x:Key="Separator.DefaultBrush" Color="#FF2A2A2A" />
+
+    <!-- Control surfaces -->
+    <SolidColorBrush x:Key="Control.Outline" Color="#FF8C8C8C" />
+    <SolidColorBrush x:Key="Surface.Control.Idle" Color="#FF1F1F1F" />
+    <SolidColorBrush x:Key="Surface.Control.Hover" Color="#FF2A2A2A" />
+    <SolidColorBrush x:Key="Surface.Control.Pressed" Color="#FF3A3A3A" />
+    <SolidColorBrush x:Key="Surface.Control.Selected" Color="#FFF7F7F7" />
+    <SolidColorBrush x:Key="Surface.Control.Disabled" Color="#664D4D4D" />
+    <SolidColorBrush x:Key="Text.Control.Selected" Color="#FF141414" />
+
+    <!-- Material Design compatibility brushes -->
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Primary" Color="#FFDADADA" />
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Primary.Foreground" Color="#FF141414" />
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Primary.Light" Color="#FF2A2A2A" />
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Primary.Light.Foreground" Color="#FFF7F7F7" />
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Primary.Dark" Color="#FFF7F7F7" />
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Primary.Dark.Foreground" Color="#FF141414" />
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Secondary" Color="#FFDADADA" />
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Secondary.Foreground" Color="#FF141414" />
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Secondary.Light" Color="#FF2A2A2A" />
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Secondary.Light.Foreground" Color="#FFF7F7F7" />
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Secondary.Dark" Color="#FFF7F7F7" />
+    <SolidColorBrush x:Key="MaterialDesign.Brush.Secondary.Dark.Foreground" Color="#FF141414" />
+
+    <!-- Navigation -->
+    <SolidColorBrush x:Key="Nav.Selected" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="Nav.Selected.Text" Color="#FF000000" />
+
+    <!-- Title Bar -->
+    <SolidColorBrush x:Key="TitleBar.Background" Color="#FF1E1E1E" />
+    <SolidColorBrush x:Key="TitleBar.Foreground" Color="#FFF7F7F7" />
+    <SolidColorBrush x:Key="TitleBar.CloseButtonForeground" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="TitleBar.ButtonHover" Color="#FF2A2A2A" />
+    <SolidColorBrush x:Key="TitleBar.ButtonPressed" Color="#FF3A3A3A" />
+    <SolidColorBrush x:Key="TitleBar.CloseButtonHover" Color="#FFE81123" />
+    <SolidColorBrush x:Key="TitleBar.CloseButtonPressed" Color="#FFC50F1F" />
+
+    <!-- Elevation Effects (Dark Mode uses subtle glows via borders) -->
+    <!-- Card Elevation Colors (used for layered border elevation) -->
+    <Color x:Key="Elevation.Card.Glow">#0AFFFFFF</Color>
+    <Color x:Key="Elevation.Hover.Glow">#14FFFFFF</Color>
+
+    <!-- Elevation Brushes -->
+    <SolidColorBrush x:Key="Elevation.Card" Color="#0AFFFFFF"/>
+    <SolidColorBrush x:Key="Elevation.Hover" Color="#14FFFFFF"/>
+
+    <!-- Legacy Effect Aliases (for backward compatibility - effects removed for performance) -->
+    <!-- Use Elevation.Card and Elevation.Hover brushes in Border.BorderBrush instead -->
+    <SolidColorBrush x:Key="Glow.Card" Color="Transparent"/>
+    <SolidColorBrush x:Key="Glow.Hover" Color="Transparent"/>
+    <SolidColorBrush x:Key="Shadow.Card" Color="Transparent"/>
+    <SolidColorBrush x:Key="Shadow.Hover" Color="Transparent"/>
+
+    <!-- Legacy aliases -->
+    <SolidColorBrush x:Key="Brush.Background" Color="#FF141414" />
+    <SolidColorBrush x:Key="Brush.Surface" Color="#FF1E1E1E" />
+    <SolidColorBrush x:Key="Brush.Surface.Secondary" Color="#FF1F1F1F" />
+    <SolidColorBrush x:Key="Brush.Text" Color="#FFF7F7F7" />
+    <SolidColorBrush x:Key="Brush.Text.Subtle" Color="#FF8C8C8C" />
+    <SolidColorBrush x:Key="Brush.Text.Inverse" Color="#FF141414" />
+    <SolidColorBrush x:Key="Brush.Icon" Color="#FFB0B0B0" />
+    <SolidColorBrush x:Key="Brush.Border" Color="#FF333333" />
+    <SolidColorBrush x:Key="Brush.Focus.Inner" Color="#FF141414" />
+    <SolidColorBrush x:Key="Brush.Focus.Outer" Color="#FFDADADA" />
+    <SolidColorBrush x:Key="Surface.Window" Color="#FF141414" />
+    <SolidColorBrush x:Key="Surface.Card" Color="#FF1E1E1E" />
+    <SolidColorBrush x:Key="Accent" Color="#FFF7F7F7" />
+
+
+    <!-- Complete app-switch states; no opacity or inherited generic control colors. -->
+    <SolidColorBrush x:Key="Switch.Track.Off" Color="#FF333333"/>
+    <SolidColorBrush x:Key="Switch.Track.OffHover" Color="#FF404040"/>
+    <SolidColorBrush x:Key="Switch.Track.OffPressed" Color="#FF4A4A4A"/>
+    <SolidColorBrush x:Key="Switch.Border.Off" Color="#FF8C8C8C"/>
+    <SolidColorBrush x:Key="Switch.Thumb.Off" Color="#FFDADADA"/>
+    <SolidColorBrush x:Key="Switch.Track.On" Color="#FFF7F7F7"/>
+    <SolidColorBrush x:Key="Switch.Track.OnHover" Color="#FFDADADA"/>
+    <SolidColorBrush x:Key="Switch.Track.OnPressed" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="Switch.Thumb.On" Color="#FF141414"/>
+    <SolidColorBrush x:Key="Switch.Track.Disabled" Color="#FF292929"/>
+    <SolidColorBrush x:Key="Switch.Border.Disabled" Color="#FF555555"/>
+    <SolidColorBrush x:Key="Switch.Thumb.Disabled" Color="#FF666666"/>
+</ResourceDictionary>

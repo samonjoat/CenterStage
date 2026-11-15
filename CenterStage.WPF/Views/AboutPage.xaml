@@ -1,0 +1,47 @@
+<UserControl x:Class="CenterStage.WPF.Views.AboutPage" x:Name="AboutRoot"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:services="clr-namespace:CenterStage.WPF.Services"
+             Background="{DynamicResource Surface.Window}">
+    <ScrollViewer x:Name="AboutScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="24">
+            <TextBlock Text="About" Style="{StaticResource TitleText}" Margin="0,0,0,20"/>
+            <Border Style="{StaticResource CardSurface}">
+                <StackPanel>
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Image x:Name="AboutAppIcon" Source="{x:Static services:AppBranding.Icon}" Width="40" Height="40" Margin="0,0,14,0"
+                               VerticalAlignment="Center" IsHitTestVisible="False" Focusable="False" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="CenterStage" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary}"/>
+                            <TextBlock x:Name="AboutVersion" Text="{Binding DisplayVersion, ElementName=AboutRoot}"
+                                       Style="{StaticResource CaptionText}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Keep new windows centered, or center the active window with a shortcut."
+                               Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardSurface}">
+                <StackPanel>
+                    <TextBlock Text="CENTER A WINDOW" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
+                    <TextBlock x:Name="AboutShortcut" Text="{Binding HotkeySummaryText}" Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
+                    <TextBlock Text="Change the key, press count and timing in General. Use Exclusions to leave selected apps out of automatic centering."
+                               Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <TextBlock Text="KEEP IT RUNNING IN THE TRAY" Style="{StaticResource SectionHeader}" Margin="0,20,0,12"/>
+                    <TextBlock Text="Closing this window keeps CenterStage running in the tray. Choose Open Settings from the tray menu to bring it back, or Exit to stop the app."
+                               Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardSurface}">
+                <StackPanel>
+                    <TextBlock Text="YOUR WORKSPACE, YOUR SETTINGS" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
+                    <TextBlock Text="Settings and activity history are stored locally on this computer. File logging is optional. View logs, activity and logging controls in Diagnostics."
+                               Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="AboutCredit" Text="Created by SJ" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

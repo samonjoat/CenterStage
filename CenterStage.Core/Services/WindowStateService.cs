@@ -1,0 +1,148 @@
+using System.Drawing;
+using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging;
+using CenterStage.Core.Settings;
+using CenterStage.Core.Monitoring;
+using CenterStage.Core.Native;
+
+namespace CenterStage.Core.Services;
+
+/// <summary>
+/// Provides window state detection and filtering for centering operations.
+/// </summary>
+public class WindowStateService : IWindowStateService
+{
+    private readonly ILogger<WindowStateService>? _logger;
+    private readonly IMonitorService _monitorService;
+    private readonly IWindowDetectionService _windowDetectionService;
+    private readonly IApplicationExclusionService _applicationExclusionService;
+    private readonly ISettingsService _settingsService;
+    private readonly IWindowBoundsService _boundsService;
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsZoomed(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+
+        public Rectangle ToRectangle()
+        {
+            return new Rectangle(Left, Top, Right - Left, Bottom - Top);
+        }
+    }
+
+    public WindowStateService(
+        IWindowDetectionService windowDetectionService,
+        IApplicationExclusionService applicationExclusionService,
+        ISettingsService settingsService,
+        IMonitorService? monitorService = null,
+        ILogger<WindowStateService>? logger = null,
+        IWindowBoundsService? boundsService = null)
+    {
+        _windowDetectionService = windowDetectionService ?? throw new ArgumentNullException(nameof(windowDetectionService));
+        _applicationExclusionService = applicationExclusionService ?? throw new ArgumentNullException(nameof(applicationExclusionService));
+        _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
+        _monitorService = monitorService ?? new MonitorService(null);
+        _logger = logger;
+        _boundsService = boundsService ?? new WindowBoundsService();
+    }
+
+    public WindowState GetWindowState(IntPtr windowHandle)
+    {
+        if (windowHandle == IntPtr.Zero || !IsWindow(windowHandle))
+        {
+            _logger?.LogDebug("Invalid window handle: {Handle}", windowHandle);
+            return WindowState.Invalid;
+        }
+
+        try
+        {
+            if (IsIconic(windowHandle))
+                return WindowState.Minimized;
+
+            if (IsZoomed(windowHandle))
+                return WindowState.Maximized;
+
+            if (IsFullscreen(windowHandle))
+                return WindowState.Fullscreen;
+
+            return WindowState.Normal;
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Error getting window state for {Handle}", windowHandle);
+            return WindowState.Invalid;
+        }
+    }
+
+    public bool CanCenterWindow(IntPtr windowHandle, bool isManual = false)
+        => EvaluateWindow(windowHandle, isManual) == CenteringEligibility.Allowed;
+
+    public CenteringEligibility EvaluateWindow(IntPtr windowHandle, bool isManual = false)
+    {
+        var state = GetWindowState(windowHandle);
+        if (state is WindowState.Invalid or WindowState.Minimized or WindowState.Fullscreen ||
+            (!isManual && state == WindowState.Maximized)) return CenteringEligibility.Ineligible;
+
+        var settings = _settingsService.LoadSettings();
+        var processName = NativeMethods.GetProcessName(windowHandle);
+        if (string.IsNullOrEmpty(processName)) return CenteringEligibility.Ineligible;
+        var rule = settings.FindRule(processName);
+        if (!_windowDetectionService.IsEligibleWindow(windowHandle, isManual || rule?.AllowDialogs != false))
+            return CenteringEligibility.Ineligible;
+
+        var options = WindowWatchOptions.FromSettings(settings, processName);
+        var excluded = !options.Enabled || _applicationExclusionService.IsExcluded(processName);
+        if (excluded && !(isManual && settings.AllowManualCenteringOfExcludedApps)) return CenteringEligibility.Excluded;
+        if (isManual) return CenteringEligibility.Allowed;
+        var bounds = _boundsService.GetWindowBounds(windowHandle);
+        return bounds.Width >= options.MinWidth && bounds.Height >= options.MinHeight
+            ? CenteringEligibility.Allowed : CenteringEligibility.Ineligible;
+    }
+
+    public bool IsFullscreen(IntPtr windowHandle)
+    {
+        if (windowHandle == IntPtr.Zero || !IsWindow(windowHandle))
+            return false;
+
+        try
+        {
+            // Get window bounds
+            if (!GetWindowRect(windowHandle, out RECT windowRect))
+                return false;
+
+            var windowBounds = windowRect.ToRectangle();
+
+            // Get monitor containing the window
+            var monitor = _monitorService.GetMonitorFromWindow(windowHandle);
+            if (monitor == null)
+                return false;
+
+            // Check if window covers the entire monitor
+            var tolerance = 10; // Allow small differences due to rounding
+            return Math.Abs(windowBounds.Left - monitor.Bounds.Left) <= tolerance &&
+                   Math.Abs(windowBounds.Top - monitor.Bounds.Top) <= tolerance &&
+                   Math.Abs(windowBounds.Right - monitor.Bounds.Right) <= tolerance &&
+                   Math.Abs(windowBounds.Bottom - monitor.Bounds.Bottom) <= tolerance;
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Error checking fullscreen state for {Handle}", windowHandle);
+            return false;
+        }
+    }
+}

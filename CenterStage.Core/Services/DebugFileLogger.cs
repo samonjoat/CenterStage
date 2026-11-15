@@ -1,0 +1,257 @@
+using System.IO;
+using System.Text;
+using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
+
+namespace CenterStage.Core.Services;
+
+public sealed class DebugLogOptions
+{
+    public string DirectoryPath { get; init; } = ApplicationDataPaths.DirectoryPath;
+    public int QueueCapacity { get; init; } = 1024;
+    public int FileSizeLimitBytes { get; init; } = 1024 * 1024;
+    public int RetainedFileCount { get; init; } = 5;
+}
+
+/// <summary>
+/// One switchable provider with a bounded queue. Only its worker writes log files.
+/// Disable drains the current session before returning, so stopped logs cannot grow.
+/// </summary>
+public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
+{
+    private readonly object _gate = new();
+    private readonly object _lifecycleGate = new();
+    private readonly DebugLogOptions _options;
+    private Session? _session;
+    private bool _disposed;
+    private long _droppedMessageCount;
+    private string? _lastError;
+
+    public DebugFileLogger(ILoggerFactory loggerFactory, DebugLogOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+        _options = options ?? new DebugLogOptions();
+        if (string.IsNullOrWhiteSpace(_options.DirectoryPath) || _options.QueueCapacity < 1 ||
+            _options.FileSizeLimitBytes < 128 || _options.RetainedFileCount < 1)
+            throw new ArgumentException("Log directory, queue capacity, file size, and retention must be valid.", nameof(options));
+
+        // Register once: cached ILogger instances consult this provider's current session.
+        loggerFactory.AddProvider(this);
+    }
+
+    public bool IsEnabled { get { lock (_gate) return _session != null; } }
+    public long DroppedMessageCount => Interlocked.Read(ref _droppedMessageCount);
+    public string? LastError => Volatile.Read(ref _lastError);
+    public string? GetCurrentLogFilePath() { lock (_gate) return _session?.Path; }
+
+    public string? EnableDebugLogging()
+    {
+        lock (_lifecycleGate)
+        lock (_gate)
+        {
+            if (_disposed) return null;
+            if (_session != null) return _session.Path;
+            try
+            {
+                Directory.CreateDirectory(_options.DirectoryPath);
+                var path = Path.Combine(_options.DirectoryPath,
+                    $"debug_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Guid.NewGuid():N}.log");
+                var writer = OpenWriter(path, FileMode.CreateNew);
+                Volatile.Write(ref _lastError, null);
+                _session = new Session(path, writer, _options.QueueCapacity);
+                var session = _session;
+                session.Worker = Task.Run(() => WriteSessionAsync(session));
+                return path;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Volatile.Write(ref _lastError, ex.Message);
+                return null;
+            }
+        }
+    }
+
+    public void DisableDebugLogging()
+    {
+        lock (_lifecycleGate)
+        {
+            Session? session;
+            lock (_gate) { session = _session; _session = null; }
+            Drain(session);
+        }
+    }
+
+    public DebugLogClearResult ClearLogFile()
+    {
+        lock (_lifecycleGate) return ClearCurrentSession();
+    }
+
+    private DebugLogClearResult ClearCurrentSession()
+    {
+        Session? session;
+        lock (_gate) session = _session;
+        if (session == null) return new(DebugLogClearStatus.Inactive);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            // A control operation waits for queue space; hook-originated logs never wait.
+            session.Queue.Writer.WriteAsync(new LogEntry(null, completion)).AsTask().GetAwaiter().GetResult();
+            completion.Task.GetAwaiter().GetResult();
+            return new(DebugLogClearStatus.Cleared, session.Path);
+        }
+        catch (Exception ex) when (ex is ChannelClosedException or IOException or UnauthorizedAccessException)
+        {
+            Volatile.Write(ref _lastError, ex.Message);
+            return new(DebugLogClearStatus.Failed, session.Path, ex.Message);
+        }
+    }
+
+    public ILogger CreateLogger(string categoryName) => new SessionLogger(this, categoryName);
+
+    private void Enqueue(LogLevel level, string category, string message, Exception? exception)
+    {
+        Session? session;
+        lock (_gate) session = _session;
+        if (session == null) return;
+        var entry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] [{category}] {message}";
+        if (exception != null) entry += Environment.NewLine + exception;
+        if (!session.Queue.Writer.TryWrite(new LogEntry(LimitEntry(entry), null)))
+            Interlocked.Increment(ref _droppedMessageCount);
+    }
+
+    private async Task WriteSessionAsync(Session session)
+    {
+        var writer = session.Writer;
+        long length = 0;
+        var part = 0;
+        try
+        {
+            PruneFiles(session.Path);
+            while (await session.Queue.Reader.WaitToReadAsync().ConfigureAwait(false))
+            {
+                while (session.Queue.Reader.TryRead(out var entry))
+                {
+                    if (entry.ClearCompletion != null)
+                    {
+                        try
+                        {
+                            writer.Dispose();
+                            writer = OpenWriter(session.Path, FileMode.Create);
+                            length = 0;
+                            entry.ClearCompletion.TrySetResult();
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            entry.ClearCompletion.TrySetException(ex);
+                            throw;
+                        }
+                        continue;
+                    }
+
+                    var line = entry.Text!;
+                    var bytes = Encoding.UTF8.GetByteCount(line) + Encoding.UTF8.GetByteCount(Environment.NewLine);
+                    if (length + bytes > _options.FileSizeLimitBytes)
+                    {
+                        writer.Dispose();
+                        File.Move(session.Path, Path.ChangeExtension(session.Path, $"{++part}.log"));
+                        writer = OpenWriter(session.Path, FileMode.CreateNew);
+                        length = 0;
+                        PruneFiles(session.Path);
+                    }
+                    writer.WriteLine(line);
+                    length += bytes;
+                }
+                writer.Flush();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Volatile.Write(ref _lastError, ex.Message);
+            lock (_gate) { if (ReferenceEquals(_session, session)) _session = null; }
+            session.Queue.Writer.TryComplete();
+            while (session.Queue.Reader.TryRead(out var pending))
+            {
+                Interlocked.Increment(ref _droppedMessageCount);
+                pending.ClearCompletion?.TrySetException(ex);
+            }
+        }
+        finally
+        {
+            try { writer.Dispose(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { Volatile.Write(ref _lastError, ex.Message); }
+        }
+    }
+
+    private string LimitEntry(string text)
+    {
+        var budget = Math.Min(16 * 1024,
+            _options.FileSizeLimitBytes - Encoding.UTF8.GetByteCount(Environment.NewLine));
+        if (Encoding.UTF8.GetByteCount(text) <= budget) return text;
+        var buffer = new byte[budget];
+        Encoding.UTF8.GetEncoder().Convert(text.AsSpan(), buffer, true,
+            out _, out var usedBytes, out _);
+        return Encoding.UTF8.GetString(buffer, 0, usedBytes);
+    }
+
+    private void PruneFiles(string activePath)
+    {
+        foreach (var file in new DirectoryInfo(_options.DirectoryPath).GetFiles("debug_*.log")
+            .Where(file => !string.Equals(file.FullName, activePath, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(file => file.LastWriteTimeUtc).ThenByDescending(file => file.Name)
+            .Skip(_options.RetainedFileCount - 1))
+        {
+            try { file.Delete(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            { Volatile.Write(ref _lastError, ex.Message); }
+        }
+    }
+
+    private static StreamWriter OpenWriter(string path, FileMode mode) => new(
+        new FileStream(path, mode, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), new UTF8Encoding(false));
+
+    private static void Drain(Session? session)
+    {
+        if (session == null) return;
+        session.Queue.Writer.TryComplete();
+        session.Worker.GetAwaiter().GetResult();
+    }
+
+    public void Dispose()
+    {
+        lock (_lifecycleGate)
+        {
+            Session? session;
+            lock (_gate)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                session = _session;
+                _session = null;
+            }
+            Drain(session);
+        }
+    }
+
+    private sealed class Session(string path, StreamWriter writer, int capacity)
+    {
+        public string Path { get; } = path;
+        public StreamWriter Writer { get; } = writer;
+        public Channel<LogEntry> Queue { get; } = Channel.CreateBounded<LogEntry>(
+            new BoundedChannelOptions(capacity) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
+        public Task Worker { get; set; } = Task.CompletedTask;
+    }
+
+    private sealed record LogEntry(string? Text, TaskCompletionSource? ClearCompletion);
+
+    private sealed class SessionLogger(DebugFileLogger owner, string category) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel level) => level is >= LogLevel.Trace and < LogLevel.None && owner.IsEnabled;
+        public void Log<TState>(LogLevel level, EventId eventId, TState state,
+            Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(level)) owner.Enqueue(level, category, formatter(state, exception), exception);
+        }
+    }
+}

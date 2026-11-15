@@ -1,0 +1,37 @@
+using System;
+
+namespace CenterStage.WPF.Models;
+
+/// <summary>
+/// Represents a single data point in the activity timeline chart.
+/// Contains the aggregated count and calculated display properties.
+/// </summary>
+public class TimelineDataPoint
+{
+    /// <summary>
+    /// The time this data point represents.
+    /// </summary>
+    public DateTime Time { get; set; }
+
+    /// <summary>
+    /// Number of centering events in this time bucket.
+    /// </summary>
+    public int Count { get; set; }
+
+    /// <summary>
+    /// Display label for this data point (e.g., "12 PM", "Monday", "Jan 15").
+    /// </summary>
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Calculated bar height for visual display (proportional to max count).
+    /// Formula: (Count / MaxCount) * 150
+    /// </summary>
+    public double BarHeight { get; set; }
+
+    /// <summary>
+    /// Formatted tooltip text to display on hover.
+    /// Format: "{Label}\n{Count} centerings"
+    /// </summary>
+    public string TooltipText { get; set; } = string.Empty;
+}

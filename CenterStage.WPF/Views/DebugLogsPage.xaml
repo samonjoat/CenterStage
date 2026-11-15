@@ -1,0 +1,82 @@
+<UserControl x:Class="CenterStage.WPF.Views.DebugLogsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:helpers="clr-namespace:CenterStage.WPF.Helpers"
+             xmlns:controls="clr-namespace:CenterStage.WPF.Controls"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             Background="{DynamicResource Surface.Window}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Title -->
+            <TextBlock Grid.Row="0"
+                       Text="Logs"
+                       Style="{StaticResource TitleText}"
+                       Margin="0,0,0,24"/>
+
+            <!-- Controls Bar -->
+            <Border Grid.Row="1"
+                    Style="{StaticResource CardSurface}"
+                    Margin="0,0,0,16">
+                <StackPanel>
+                    <WrapPanel Margin="0,0,0,12">
+                        <TextBlock Text="Filter:" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <ComboBox Name="LogLevelFilter" AutomationProperties.Name="Log level filter" Width="120" Height="32"
+                                  SelectionChanged="LogLevelFilter_SelectionChanged" SelectedIndex="0">
+                            <ComboBoxItem Content="All Levels"/><ComboBoxItem Content="Trace"/><ComboBoxItem Content="Debug"/>
+                            <ComboBoxItem Content="Information"/><ComboBoxItem Content="Warning"/><ComboBoxItem Content="Error"/><ComboBoxItem Content="Critical"/>
+                        </ComboBox>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <Button Content="Refresh" IsEnabled="{Binding CanRefresh}" Click="Refresh_Click" Height="36" MinWidth="90" Margin="0,0,8,8" ToolTip="Reload log file"/>
+                        <Button Content="Clear" IsEnabled="{Binding CanClear}" Click="Clear_Click" Style="{StaticResource Button.Secondary}" Height="36" MinWidth="80" Margin="0,0,8,8" ToolTip="Clear all logs"/>
+                        <Button Content="Open Folder" Click="OpenFolder_Click" Height="36" MinWidth="110" Margin="0,0,0,8" ToolTip="Open log file folder in File Explorer"/>
+                        <Button Content="Open File" Click="OpenFile_Click" IsEnabled="{Binding CanOpenFile}" Height="36" MinWidth="100" Margin="8,0,0,8" ToolTip="Open the complete log file in your editor"/>
+                    </WrapPanel>
+                    <TextBlock Name="LogPathText" Text="{Binding DisplayPath}" FontSize="12" Foreground="{DynamicResource Text.Muted}"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Log Display -->
+            <Border Grid.Row="2"
+                    Style="{StaticResource CardSurface}"
+                    Height="320"
+                    Padding="0">
+                <controls:ScrollChainingViewer Style="{StaticResource {x:Type ScrollViewer}}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                    <TextBox Name="LogTextBox"
+                             Text="{Binding Content, Mode=OneWay}"
+                             AutomationProperties.Name="Diagnostic log contents"
+                             FontFamily="Consolas, Courier New"
+                             FontSize="11"
+                             Background="Transparent"
+                             Foreground="{DynamicResource Text.Primary}"
+                             BorderThickness="0"
+                             IsReadOnly="True"
+                             IsReadOnlyCaretVisible="False" Cursor="Arrow"
+                             VerticalContentAlignment="Top"
+                             TextWrapping="NoWrap"
+                             Padding="16"
+                             VerticalScrollBarVisibility="Disabled"
+                             HorizontalScrollBarVisibility="Disabled"/>
+                </controls:ScrollChainingViewer>
+            </Border>
+
+            <!-- Status Bar -->
+            <TextBlock Grid.Row="3"
+                       Name="StatusText"
+                       Text="{Binding Status}"
+                       AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HelpText="Log viewer status" helpers:StatusAnnouncement.Enabled="True"
+                       FontSize="12"
+                       Foreground="{DynamicResource Text.Muted}"
+                       Margin="0,12,0,0"/>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

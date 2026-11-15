@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>Resources/main-app-icon.ico</ApplicationIcon>
+    <AssemblyName>CenterStage</AssemblyName>
+    <StartupObject>CenterStage.WPF.Program</StartupObject>
+    
+    <!-- Assembly metadata for proper notification source naming -->
+    <AssemblyTitle>CenterStage</AssemblyTitle>
+    <AssemblyProduct>CenterStage</AssemblyProduct>
+    <AssemblyCompany>CenterStage</AssemblyCompany>
+    <AssemblyDescription>Window centering application for Windows</AssemblyDescription>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <AssemblyFileVersion>1.0.0.0</AssemblyFileVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MaterialDesignThemes" Version="5.1.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.13" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CenterStage.Core\CenterStage.Core.csproj" />
+  </ItemGroup>
+
+  
+
+<ItemGroup>
+    <Resource Include="Resources/main-app-icon.ico" BuildAction="Resource" />
+    <Resource Include="Resources/app-icon-active.ico" />
+    <Resource Include="Resources/app-icon-inactive.ico" />
+    <None Include="Resources/app-icon-inactive.ico" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Resources/app-icon-active.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
