@@ -23,13 +23,21 @@ CenterStage is a Windows tray utility for centering eligible new windows and man
 
 OS restrictions vary by application. Compatibility with every third-party window, mixed-DPI hardware setup or elevated target is not guaranteed.
 
-## Build and test locally
+## Availability and requirements
+
+CenterStage is in development. There is currently no release download or installer.
+The current application targets Windows x64 and uses WPF/Windows Forms. Building
+from source requires the stable .NET 10 SDK selected by [global.json](global.json).
+Compatibility with a particular Windows version or third-party application should
+be checked before relying on automatic centering.
+
+## Build and test from source
 
 Use Windows and the stable .NET 10 SDK selected by [global.json](global.json). Core depends on WindowsDesktop/WPF/WinForms; it is not a portable headless library.
 
-Inspect Git status first. Create a work branch from develop; do not edit, test or build directly on main or develop. Keep focused commits on the work branch. Merging into develop and promoting/pushing to main require separate user confirmation.
-
-Run from that work branch:
+Run these commands in your own development checkout. Project maintainers use the
+separate private development repository; the maintained CenterStage publication
+mirror receives verified source copies and is never used for development or builds.
 
 ```powershell
 dotnet restore CenterStage.sln
@@ -39,7 +47,7 @@ dotnet test CenterStage.sln --no-restore --verbosity minimal
 
 The development executable is CenterStage.WPF/bin/Debug/net10.0-windows/win-x64/CenterStage.exe. Keep the complete output folder together for manual use. Starting the normal executable installs hooks and can move eligible windows. Tests use temporary storage, fake boundaries and owned nonactivating windows/processes.
 
-The startup preference is enabled by default. Normal application startup applies it through the current-user Run entry with the background-start argument; disable it in General Settings when unwanted. Manual unsigned installation is accepted. Publishing, installers, signing and store submission are outside current work.
+The startup preference is enabled by default. Normal application startup applies it through the current-user Run entry with the background-start argument; disable it in General Settings when unwanted.
 
 ## Local data
 
@@ -65,3 +73,21 @@ Diagnostic files use a bounded worker queue and rotate at approximately 1 MiB wi
 Release builds use generic compiler source paths and omit debugging-symbol files. Keep local Debug builds, user data and diagnostic logs out of published artifacts.
 
 No representative hardware benchmark has been completed. Real keyboard-hook delivery/removal, Narrator, OS preference notifications, custom contrast palettes, hardware monitor changes and broad third-party behavior still need manual validation.
+
+## Reporting problems
+
+Use [GitHub Issues](https://github.com/samonjoat/CenterStage/issues) when you have
+access to the repository. Include the app version from About, your Windows
+version, the affected application and steps to reproduce the problem. Check
+diagnostic files before sharing them: executable names, file paths and other
+local details may reveal private information. Share only the relevant, sanitized
+excerpt.
+
+## License and credits
+
+CenterStage's original code is licensed under the [MIT License](LICENSE).
+Copyright (c) 2026 Samon Joat. The app credit remains **SJ**.
+
+Third-party libraries, fonts and tools retain their own licenses and credits;
+see [third-party notices](THIRD-PARTY-NOTICES.txt). Include the applicable license
+and notices when redistributing the app or its dependencies.
