@@ -1,43 +1,103 @@
-![CenterStage — Find your center. Automatic window centering for Windows.](assets/readme-header.png)
+![CenterStage — Find your center.](assets/readme-header.png)
 
 # CenterStage
 
-CenterStage is a Windows tray utility for centering eligible new windows and manually centering the foreground window with a configurable modifier shortcut. Release downloads will be published after release validation.
+**Find your center.**
 
-## Current behavior
+Center new windows automatically, or bring the window you're using to the center
+with three taps of Shift. Choose which apps to leave alone, set your shortcut,
+and let CenterStage work from the Windows tray.
 
-- Automatic centering watches new window lifetimes, waits for stable geometry and avoids replaying windows already present at startup.
-- Manual centering defaults to three separate Shift taps within one second. General Settings can choose Control, 2–5 taps and a 200–2000 ms window. Repeats, overlapping modifiers, chords and long holds do not count as separate taps.
-- Centering uses the target window's monitor working area and preserves size. Oversized targets keep their top-left visible.
-- Shell surfaces, hidden/cloaked, child, minimized/maximized/full-screen and application-owned settings windows are conservatively excluded. Per-app rules and explicit exclusions further restrict eligibility. Ordinary File Explorer windows are eligible.
-- The tray's **Enabled** switch controls manual and automatic centering. General Settings can pause automatic centering while leaving manual centering available.
-- **Minimize to tray** in General controls whether minimizing hides the window in the tray or leaves it on the taskbar. **Close to tray** closes the settings window while centering continues. Double-click the tray icon or choose **Open Settings** to reopen it; choose **Exit** to stop the app. Windows may place the tray icon in its hidden-icons overflow.
-- **Launch on startup** starts the app in the tray at sign-in. Manually opening CenterStage shows its window, including when it is already running. There is no separate open-window-on-startup switch.
-- The main window stays at 720 × 560 display-scaled units. Its minimum and maximum sizes match; resizing and maximizing are disabled. Minimize and Close remain available.
-- Exclusions accept executable names such as chrome.exe. Enter adds, Delete removes a selected entry, and search filters the list. Changes save immediately; errors remain visible.
-- **Diagnostics**, the last navigation item, contains Logs, Statistics and Logging tabs. Statistics retain confirmed moves, successful per-app counts, response time, local-day/week/month activity, reset and CSV export. Skips/cancellations do not become failures.
-- Logs preview the latest 200 matching entries, keeping multiline records together. Short logs let the surrounding page scroll; longer contents scroll inside the bounded log section. **Open File** opens the complete log.
-- Light, Dark and System appearance are available. Windows high contrast overrides colors while active and preserves the saved preference.
-- Notifications and logging are optional. File logging can be switched in **Diagnostics → Logging** or the tray and takes effect immediately. Console logging and verbosity are also under Diagnostics; console changes require restart.
-- The monochrome bracket icon appears in the app, title bar and About page. The tray uses a white bracket when enabled and a gray bracket when disabled.
+**Windows x64 · Free and open source · [MIT](LICENSE)**
 
-OS restrictions vary by application. Compatibility with every third-party window, mixed-DPI hardware setup or elevated target is not guaranteed.
+[How it works](#how-it-works) · [Build from source](#build-from-source) · [Report a problem](https://github.com/samonjoat/CenterStage/issues)
 
-## Availability and requirements
+> **In development.** A release download is not available yet.
 
-CenterStage is in development. There is currently no release download or installer.
-The current application targets Windows x64 and uses WPF/Windows Forms. Building
-from source requires the stable .NET 10 SDK selected by [global.json](global.json).
-Compatibility with a particular Windows version or third-party application should
-be checked before relying on automatic centering.
+![CenterStage settings in Dark mode, showing automatic centering and the three-tap Shift shortcut.](assets/screenshots/settings-dark.png)
 
-## Build and test from source
+## Why CenterStage?
 
-Use Windows and the stable .NET 10 SDK selected by [global.json](global.json). Core depends on WindowsDesktop/WPF/WinForms; it is not a portable headless library.
+- **Skip the dragging.** Automatically bring supported new windows to the center
+  of their monitor without changing their size.
+- **Recenter on command.** Tap Shift three times to center the active window.
+  Prefer Control or a different tap count? Change the shortcut in General.
+- **Leave chosen apps alone.** Exclude apps you prefer to position yourself.
+  Changes save as you make them.
+- **Keep it in the background.** Run from the tray, pause centering when you
+  need to, and choose whether to launch at sign-in.
 
-Run these commands in your own development checkout. Project maintainers use the
-separate private development repository; the maintained CenterStage publication
-mirror receives verified source copies and is never used for development or builds.
+Light, Dark and System appearance are available, with support for Windows high contrast.
+
+## How it works
+
+1. **Open CenterStage.** Review your preferences in General. Automatic centering
+   is on by default.
+2. **Open a new window.** CenterStage centers supported windows within the
+   monitor's usable area and keeps their existing size.
+3. **Bring a window back.** Focus it and tap Shift three separate times within
+   one second. You can change the key, tap count and timing in General.
+
+Use **Exclusions** for apps you want to leave alone. The tray's **Enabled** switch
+pauses both automatic and manual centering; the automatic-centering switch in
+General lets you keep just the shortcut.
+
+## A few things to know
+
+<details>
+<summary>Which windows can it center?</summary>
+
+CenterStage centers ordinary application windows. It leaves minimized, maximized
+and full-screen windows, desktop/system surfaces and its own settings window alone.
+Automatic centering leaves windows that were already open at startup in place;
+you can still center them with the shortcut. Oversized windows keep their size
+and their top-left corner visible.
+
+Some applications, elevated windows and display setups may behave differently.
+Compatibility with every window is not guaranteed.
+
+</details>
+
+<details>
+<summary>How do I keep it running or stop it?</summary>
+
+Close the settings window to keep centering active in the tray. Double-click its icon or choose
+**Open Settings** to reopen the window; choose **Exit** to stop CenterStage.
+Windows may put the icon in the tray's hidden-icons menu.
+
+**Minimize to tray** and **Launch on startup** are controlled in General.
+Launch on startup is enabled by default and starts CenterStage in the tray.
+Opening the app manually shows its settings, even if it's already running.
+
+</details>
+
+<details>
+<summary>Where are my settings and activity stored?</summary>
+
+Data stays in local files under `%APPDATA%/CenterStage/`:
+
+| File | Purpose |
+|---|---|
+| `settings.json` | Your preferences and exclusions |
+| `statistics.json` | Centering activity |
+| `debug_*.log` | Optional diagnostic logs |
+
+Statistics and CSV export are in **Diagnostics → Statistics**. Optional logging
+is in **Diagnostics → Logging**. Settings and statistics keep recoverable backups.
+Restart the app after editing JSON files directly.
+
+Executable names can appear in activity and diagnostic files. Raw keystrokes and
+window titles are not recorded. Check files for private details before sharing them.
+
+</details>
+
+## Build from source
+
+<details>
+<summary>Windows and .NET development instructions</summary>
+
+Use Windows x64 and the .NET 10 SDK selected by [global.json](global.json).
+The app uses WPF/Windows Forms. In your own development checkout:
 
 ```powershell
 dotnet restore CenterStage.sln
@@ -45,49 +105,25 @@ dotnet build CenterStage.sln --no-restore
 dotnet test CenterStage.sln --no-restore --verbosity minimal
 ```
 
-The development executable is CenterStage.WPF/bin/Debug/net10.0-windows/win-x64/CenterStage.exe. Keep the complete output folder together for manual use. Starting the normal executable installs hooks and can move eligible windows. Tests use temporary storage, fake boundaries and owned nonactivating windows/processes.
+Open `CenterStage.WPF/bin/Debug/net10.0-windows/win-x64/CenterStage.exe` after
+building. Keep the complete output folder together. Starting the app enables
+its centering behavior and applies your startup preference.
 
-The startup preference is enabled by default. Normal application startup applies it through the current-user Run entry with the background-start argument; disable it in General Settings when unwanted.
+Maintainer development and verification happen in a separate private development
+checkout. The maintained CenterStage mirror receives reviewed source snapshots;
+it is never used for development or builds.
 
-## Local data
+</details>
 
-| Data | Default location |
-|---|---|
-| Settings | %APPDATA%/CenterStage/settings.json |
-| Statistics | %APPDATA%/CenterStage/statistics.json |
-| Optional diagnostic files | %APPDATA%/CenterStage/debug_*.log |
+## Found a problem?
 
-Settings/statistics retain recoverable backups and expose persistence errors. Direct JSON edits take effect after restart. Advanced per-app/sensitivity fields exist in the schema; the current UI does not edit every field.
+[Open an issue](https://github.com/samonjoat/CenterStage/issues) with your Windows
+version, the CenterStage version shown in About, the affected app and the steps
+to reproduce it. If sharing logs, include only a relevant excerpt after removing
+private file paths and other personal details.
 
-Diagnostic files use a bounded worker queue and rotate at approximately 1 MiB with five retained files by default. Drops/errors are exposed. The viewer reads a bounded tail off the UI thread. Executable names can appear locally in statistics/diagnostics; raw key events and window titles are not recorded.
+## License
 
-## Architecture and verification
-
-| Project | Responsibility |
-|---|---|
-| CenterStage.Core | Windows/native policy, geometry, observation, bounded centering, settings/statistics, hotkeys and lifecycle |
-| CenterStage.WPF | Navigation/settings, tray, themes, accessible activity bars, icons and log viewer |
-| CenterStage.Core.Tests / CenterStage.WPF.Tests | Isolated services, concurrency, native fixtures and actual WPF surfaces |
-| CenterStage.NativeTestHost | Build-only foreign-process placement and mutex fixtures |
-
-Release builds use generic compiler source paths and omit debugging-symbol files. Keep local Debug builds, user data and diagnostic logs out of published artifacts.
-
-No representative hardware benchmark has been completed. Real keyboard-hook delivery/removal, Narrator, OS preference notifications, custom contrast palettes, hardware monitor changes and broad third-party behavior still need manual validation.
-
-## Reporting problems
-
-Use [GitHub Issues](https://github.com/samonjoat/CenterStage/issues) when you have
-access to the repository. Include the app version from About, your Windows
-version, the affected application and steps to reproduce the problem. Check
-diagnostic files before sharing them: executable names, file paths and other
-local details may reveal private information. Share only the relevant, sanitized
-excerpt.
-
-## License and credits
-
-CenterStage's original code is licensed under the [MIT License](LICENSE).
-Copyright (c) 2026 Samon Joat. The app credit remains **SJ**.
-
-Third-party libraries, fonts and tools retain their own licenses and credits;
-see [third-party notices](THIRD-PARTY-NOTICES.txt). Include the applicable license
-and notices when redistributing the app or its dependencies.
+Created by **Samon Joat (SJ)**. CenterStage's original code is available under the
+[MIT License](LICENSE). Dependencies retain their own terms and credits; see
+[third-party notices](THIRD-PARTY-NOTICES.txt).
