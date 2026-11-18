@@ -40,6 +40,44 @@ public sealed class WindowEligibilityTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StandardPopupMenu_IsNeverAnApplicationWindow_EvenWhenDialogsAreAllowed(bool allowDialogs)
+    {
+        var service = new WindowDetectionService(_ => Normal with
+        { ClassName = "#32768", Owner = new IntPtr(2) });
+        Assert.False(service.IsEligibleWindow(new IntPtr(1), allowDialogs));
+    }
+
+    [Theory]
+    [InlineData(0x808u)] // Menu without drop shadow.
+    [InlineData(0x20808u)] // Menu with drop shadow, as observed in AirType.
+    public void WindowsFormsDropDown_IsRejectedWithoutDependingOnItsProcessOrClassSuffix(uint classStyle)
+    {
+        var service = new WindowDetectionService(_ => Normal with
+        {
+            ClassName = "WindowsForms10.Window.20808.app.0.fixture_r3_ad1",
+            Style = 0x80000000, ClassStyle = classStyle, Owner = new IntPtr(2)
+        });
+        Assert.False(service.IsEligibleWindow(new IntPtr(1), allowDialogs: true));
+    }
+
+    [Theory]
+    [InlineData("WindowsForms10.Window.8.app.0.fixture", 0x80000000u, 8u, 0u)]
+    [InlineData("WindowsForms10.Window.20808.app.0.fixture", 0x80000000u, 0x20808u, 0x40000u)]
+    [InlineData("WindowsForms10.Window.20808.app.0.fixture", 0x80000000u, 0x20808u, 1u)]
+    [InlineData("WindowsForms10.Window.20808.app.0.fixture", 0x80C00000u, 0x20808u, 0u)]
+    [InlineData("WindowsForms10.Window.20808.app.0.fixture", 0x80040000u, 0x20808u, 0u)]
+    [InlineData("CustomBorderlessApplication", 0x80000000u, 0x20808u, 0u)]
+    public void MenuSafeguard_PreservesOrdinaryBorderlessTaskbarAndDialogWindows(
+        string name, uint style, uint classStyle, uint extendedStyle)
+    {
+        var service = new WindowDetectionService(_ => Normal with
+        { ClassName = name, Style = style, ClassStyle = classStyle, ExtendedStyle = extendedStyle, Owner = new IntPtr(2) });
+        Assert.True(service.IsEligibleWindow(new IntPtr(1), allowDialogs: true));
+    }
+
+    [Theory]
     [InlineData("#32770", 0u, 0)]
     [InlineData("ApplicationWindow", 1u, 0)]
     [InlineData("ApplicationWindow", 0u, 2)]

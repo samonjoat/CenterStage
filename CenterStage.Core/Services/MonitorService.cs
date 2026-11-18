@@ -107,6 +107,10 @@ public class MonitorService : IMonitorService
         return monitors;
     }
 
+    // Win32 virtual-screen metrics avoid enumerating displays and querying each display's DPI
+    // on every window observation. Program establishes PerMonitorV2 before native window work.
+    public Rectangle GetVirtualScreenBounds() => System.Windows.Forms.SystemInformation.VirtualScreen;
+
     public MonitorInfo GetPrimaryMonitor()
     {
         return GetAllMonitors().FirstOrDefault(m => m.IsPrimary) 

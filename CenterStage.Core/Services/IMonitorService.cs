@@ -32,6 +32,14 @@ public interface IMonitorService
     /// <returns>Collection of monitor information</returns>
     IEnumerable<MonitorInfo> GetAllMonitors();
 
+    /// <summary>Gets the physical-pixel rectangle enclosing all displays, including gaps between them.</summary>
+    Rectangle GetVirtualScreenBounds()
+    {
+        var displays = GetAllMonitors().Select(monitor => monitor.Bounds)
+            .Where(bounds => bounds.Width > 0 && bounds.Height > 0).ToArray();
+        return displays.Length == 0 ? Rectangle.Empty : displays.Aggregate(Rectangle.Union);
+    }
+
     /// <summary>
     /// Gets the primary monitor information.
     /// </summary>

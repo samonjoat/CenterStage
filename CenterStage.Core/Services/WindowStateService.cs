@@ -132,17 +132,27 @@ public class WindowStateService : IWindowStateService
             if (monitor == null)
                 return false;
 
-            // Check if window covers the entire monitor
-            var tolerance = 10; // Allow small differences due to rounding
-            return Math.Abs(windowBounds.Left - monitor.Bounds.Left) <= tolerance &&
-                   Math.Abs(windowBounds.Top - monitor.Bounds.Top) <= tolerance &&
-                   Math.Abs(windowBounds.Right - monitor.Bounds.Right) <= tolerance &&
-                   Math.Abs(windowBounds.Bottom - monitor.Bounds.Bottom) <= tolerance;
+            if (MatchesFullscreenBounds(windowBounds, monitor.Bounds)) return true;
+
+            // Capture overlays can span the combined desktop rather than any single monitor.
+            // Require matching edges, not mere intersection/coverage: ordinary oversized
+            // windows must keep their existing centering behavior.
+            var desktop = _monitorService.GetVirtualScreenBounds();
+            return desktop.Width > 0 && desktop.Height > 0 && MatchesFullscreenBounds(windowBounds, desktop);
         }
         catch (Exception ex)
         {
             _logger?.LogError(ex, "Error checking fullscreen state for {Handle}", windowHandle);
             return false;
         }
+    }
+
+    private static bool MatchesFullscreenBounds(Rectangle window, Rectangle screen)
+    {
+        const int tolerance = 10; // Preserve the existing physical-pixel rounding allowance.
+        return Math.Abs((long)window.Left - screen.Left) <= tolerance &&
+               Math.Abs((long)window.Top - screen.Top) <= tolerance &&
+               Math.Abs((long)window.Right - screen.Right) <= tolerance &&
+               Math.Abs((long)window.Bottom - screen.Bottom) <= tolerance;
     }
 }
