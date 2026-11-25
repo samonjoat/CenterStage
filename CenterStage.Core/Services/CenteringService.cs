@@ -126,7 +126,9 @@ public class CenteringService : ICenteringService
             if (frame == null || monitor == null || frame.Value.VisibleBounds.Width <= 0 || frame.Value.VisibleBounds.Height <= 0)
                 return Finish(new(CenteringStatus.Failed, true));
             var target = frame.Value.GetOuterOrigin(GetCenterPosition(frame.Value.VisibleBounds.Size, monitor.WorkArea));
-            return Finish(_placement.Place(windowHandle, frame.Value, target, canMove, isActive));
+            // Ownership and maximized state can change while Windows answers the responsiveness probe.
+            bool CanStillMove() => canMove() && _stateService.CanCenterWindow(windowHandle, isManual);
+            return Finish(_placement.Place(windowHandle, frame.Value, target, CanStillMove, isActive));
         }
         catch (Exception ex)
         {

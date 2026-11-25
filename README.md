@@ -47,8 +47,12 @@ General lets you keep just the shortcut.
 <details>
 <summary>Which windows can it center?</summary>
 
-CenterStage centers ordinary application windows. It leaves minimized, maximized
-and full-screen windows, desktop/system surfaces and its own settings window alone.
+CenterStage centers independent application windows in the space Windows leaves
+available around the taskbar on each monitor. Both automatic centering and the
+shortcut skip minimized, maximized and full-screen windows, desktop/system
+surfaces, and CenterStage's own settings window. Embedded windows and dialogs
+owned by another window, such as an editor's Save As dialog, stay in place.
+A second independent document window can still be centered.
 Automatic centering leaves windows that were already open at startup in place;
 you can still center them with the shortcut. Oversized windows keep their size
 and their top-left corner visible.

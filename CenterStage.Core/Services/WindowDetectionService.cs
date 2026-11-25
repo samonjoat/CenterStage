@@ -25,11 +25,11 @@ public sealed class WindowDetectionService : IWindowDetectionService
         try
         {
             var facts = _read(window);
-            if (facts == null || !facts.Visible || facts.Child || facts.Cloaked != false ||
+            if (facts == null || !facts.Visible || facts.Child || facts.Owner != IntPtr.Zero || facts.Cloaked != false ||
                 (facts.ExtendedStyle & (0x80u | 0x08000000u)) != 0) return false; // TOOLWINDOW / NOACTIVATE
             if (facts.ClassName == "#32768" || IsWindowsFormsDropDown(facts)) return false;
             if (ShellClasses.Contains(facts.ClassName) || ShellProcesses.Contains(facts.ProcessName)) return false;
-            var dialog = facts.Owner != IntPtr.Zero || facts.ClassName == "#32770" || (facts.ExtendedStyle & 1u) != 0;
+            var dialog = facts.ClassName == "#32770" || (facts.ExtendedStyle & 1u) != 0;
             return allowDialogs || !dialog;
         }
         catch (Exception ex)

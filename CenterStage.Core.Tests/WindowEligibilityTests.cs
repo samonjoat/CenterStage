@@ -45,7 +45,7 @@ public sealed class WindowEligibilityTests
     public void StandardPopupMenu_IsNeverAnApplicationWindow_EvenWhenDialogsAreAllowed(bool allowDialogs)
     {
         var service = new WindowDetectionService(_ => Normal with
-        { ClassName = "#32768", Owner = new IntPtr(2) });
+        { ClassName = "#32768" });
         Assert.False(service.IsEligibleWindow(new IntPtr(1), allowDialogs));
     }
 
@@ -57,7 +57,7 @@ public sealed class WindowEligibilityTests
         var service = new WindowDetectionService(_ => Normal with
         {
             ClassName = "WindowsForms10.Window.20808.app.0.fixture_r3_ad1",
-            Style = 0x80000000, ClassStyle = classStyle, Owner = new IntPtr(2)
+            Style = 0x80000000, ClassStyle = classStyle
         });
         Assert.False(service.IsEligibleWindow(new IntPtr(1), allowDialogs: true));
     }
@@ -73,21 +73,31 @@ public sealed class WindowEligibilityTests
         string name, uint style, uint classStyle, uint extendedStyle)
     {
         var service = new WindowDetectionService(_ => Normal with
-        { ClassName = name, Style = style, ClassStyle = classStyle, ExtendedStyle = extendedStyle, Owner = new IntPtr(2) });
+        { ClassName = name, Style = style, ClassStyle = classStyle, ExtendedStyle = extendedStyle });
         Assert.True(service.IsEligibleWindow(new IntPtr(1), allowDialogs: true));
     }
 
     [Theory]
-    [InlineData("#32770", 0u, 0)]
-    [InlineData("ApplicationWindow", 1u, 0)]
-    [InlineData("ApplicationWindow", 0u, 2)]
-    [InlineData("ApplicationWindow", 0x40000u, 2)]
-    public void DialogPolicy_CoversStandardModalStyleAndOwnedWindows(string name, uint style, int owner)
+    [InlineData("#32770", 0u)]
+    [InlineData("ApplicationWindow", 1u)]
+    public void UnownedDialogWindows_RetainTheirExistingAppPolicy(string name, uint style)
     {
         var service = new WindowDetectionService(_ => Normal with
-        { ClassName = name, ExtendedStyle = style, Owner = new IntPtr(owner) });
+        { ClassName = name, ExtendedStyle = style });
         Assert.False(service.IsEligibleWindow(new IntPtr(1), allowDialogs: false));
         Assert.True(service.IsEligibleWindow(new IntPtr(1), allowDialogs: true));
+    }
+
+    [Theory]
+    [InlineData("ApplicationWindow", 0u)]
+    [InlineData("ApplicationWindow", 0x40000u)]
+    [InlineData("#32770", 0u)]
+    public void OwnedWindows_AreIneligibleWithEitherDialogSetting(string name, uint style)
+    {
+        var service = new WindowDetectionService(_ => Normal with
+        { ClassName = name, ExtendedStyle = style, Owner = new IntPtr(2) });
+        Assert.False(service.IsEligibleWindow(new IntPtr(1), allowDialogs: false));
+        Assert.False(service.IsEligibleWindow(new IntPtr(1), allowDialogs: true));
     }
 
     [Fact]

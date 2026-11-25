@@ -95,7 +95,8 @@ public class AppRule
     public int CooldownMsAfterCreate { get; set; } = 300;
     
     /// <summary>
-    /// Whether automatic centering may include owned top-level or standard dialog windows.
+    /// Whether automatic centering may include unowned windows with standard dialog styles.
+    /// Child windows and windows with an owner are always excluded.
     /// </summary>
     public bool AllowDialogs { get; set; } = true;
     

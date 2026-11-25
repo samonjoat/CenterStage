@@ -94,9 +94,7 @@ public class WindowStateService : IWindowStateService
 
     public CenteringEligibility EvaluateWindow(IntPtr windowHandle, bool isManual = false)
     {
-        var state = GetWindowState(windowHandle);
-        if (state is WindowState.Invalid or WindowState.Minimized or WindowState.Fullscreen ||
-            (!isManual && state == WindowState.Maximized)) return CenteringEligibility.Ineligible;
+        if (GetWindowState(windowHandle) != WindowState.Normal) return CenteringEligibility.Ineligible;
 
         var settings = _settingsService.LoadSettings();
         var processName = NativeMethods.GetProcessName(windowHandle);
