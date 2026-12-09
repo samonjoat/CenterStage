@@ -35,7 +35,7 @@
                                        Margin="0,0,6,0"/>
                             <ComboBox Name="LogLevelFilter"
                                       AutomationProperties.Name="Log level filter"
-                                      Width="106"
+                                      Width="122"
                                       Height="32"
                                       SelectionChanged="LogLevelFilter_SelectionChanged"
                                       SelectedIndex="0">
