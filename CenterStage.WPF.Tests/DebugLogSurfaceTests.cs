@@ -336,6 +336,50 @@ public sealed class DebugLogSurfaceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("Dark")]
+    [InlineData("Light")]
+    [InlineData("HighContrast")]
+    public Task SelectedLogFilterItem_UsesContrastingTextForegroundOverSelectedBackground(string theme) => WpfTestThread.Run(async () =>
+    {
+        var resources = WpfTestResources.Create();
+        resources.MergedDictionaries.Add(new ResourceDictionary
+        { Source = new Uri($"/CenterStage;component/Themes/{theme}.xaml", UriKind.Relative) });
+        var page = new DebugLogsPage(new LoggerStub(Path.Combine(_directory, "contrast.log")), resources);
+        var window = new Window { Content = page, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var filter = Assert.IsType<ComboBox>(page.FindName("LogLevelFilter"));
+            filter.IsDropDownOpen = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+            var selected = Assert.IsType<ComboBoxItem>(filter.SelectedItem);
+            var border = Assert.IsType<Border>(selected.Template.FindName("ItemBorder", selected));
+            var text = VisualDescendants(border).OfType<TextBlock>().Single();
+            var bg = Assert.IsType<System.Windows.Media.SolidColorBrush>(border.Background).Color;
+            var fg = Assert.IsType<System.Windows.Media.SolidColorBrush>(text.Foreground).Color;
+            var expectedBg = Assert.IsType<System.Windows.Media.SolidColorBrush>(resources["Surface.Control.Selected"]).Color;
+            var expectedFg = Assert.IsType<System.Windows.Media.SolidColorBrush>(resources["Text.Control.Selected"]).Color;
+
+            Assert.Equal(expectedBg, bg);
+            Assert.Equal(expectedFg, fg);
+            Assert.NotEqual(bg, fg);
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    private static IEnumerable<DependencyObject> VisualDescendants(DependencyObject parent)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            yield return child;
+            foreach (var nested in VisualDescendants(child)) yield return nested;
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public Task LogLocationFollowsTheActiveFile(bool dialog)

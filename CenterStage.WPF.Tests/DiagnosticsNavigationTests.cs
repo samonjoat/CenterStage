@@ -214,6 +214,35 @@ public sealed class DiagnosticsNavigationTests
         finally { window.Close(); }
     }, TestContext.Current.CancellationToken);
 
+    [Theory]
+    [InlineData("Dark")]
+    [InlineData("Light")]
+    public Task DiagnosticsTabs_DistinguishSelectedFromUnselectedText(string theme) => WpfTestThread.Run(async () =>
+    {
+        var resources = WpfTestResources.Create();
+        resources.MergedDictionaries.Add(new ResourceDictionary
+        { Source = new Uri($"/CenterStage;component/Themes/{theme}.xaml", UriKind.Relative) });
+        var page = new DiagnosticsPage();
+        page.Resources.MergedDictionaries.Add(resources);
+        var window = new Window { Content = page, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show(); await Idle();
+            var tabs = Assert.Single(Descendants(page).OfType<TabControl>());
+            var selected = Assert.IsType<TabItem>(tabs.Items[0]);
+            var unselected = Assert.IsType<TabItem>(tabs.Items[1]);
+            var selectedText = Descendants(Assert.IsType<Border>(selected.Template.FindName("TabSurface", selected))).OfType<TextBlock>().Single();
+            var unselectedText = Descendants(Assert.IsType<Border>(unselected.Template.FindName("TabSurface", unselected))).OfType<TextBlock>().Single();
+
+            var expectedPrimary = Assert.IsType<SolidColorBrush>(resources["Text.Primary"]).Color;
+            var expectedMuted = Assert.IsType<SolidColorBrush>(resources["Text.Muted"]).Color;
+            Assert.Equal(expectedPrimary, Assert.IsType<SolidColorBrush>(selectedText.Foreground).Color);
+            Assert.Equal(expectedMuted, Assert.IsType<SolidColorBrush>(unselectedText.Foreground).Color);
+            Assert.NotEqual(expectedPrimary, expectedMuted);
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
     private static async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
     private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
     {
