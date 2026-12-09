@@ -18,10 +18,10 @@ public sealed class ApplicationLifecycleTests : IDisposable
     private SettingsService CreateSettings() => new(Path.Combine(_directory, "settings.json"));
 
     private static CenterStageApplication Create(SettingsService settings, Keyboard keyboard, Hotkeys hotkeys,
-        Centering centering, MonitorFake monitor, bool ownWindow = false, Func<IntPtr>? foreground = null,
+        Centering centering, MonitorFake monitor, Func<IntPtr>? foreground = null,
         Func<IntPtr, ManualWindowTarget?>? capture = null, TimeProvider? clock = null) => new(keyboard, hotkeys, centering, settings,
             new ApplicationExclusionService(), monitor, NullLogger<CenterStageApplication>.Instance,
-            foreground ?? (() => new IntPtr(1)), _ => ownWindow,
+            foreground ?? (() => new IntPtr(1)),
             capture ?? (window => new(new(window, 1, 1), new Rectangle(100, 100, 500, 400))), clock);
 
     [Fact]
@@ -148,7 +148,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
     }
 
     [Fact]
-    public async Task SettingsCanPauseMonitoring_ManualCenteringStillWorks_AndOwnWindowsAreSkipped()
+    public async Task SettingsCanPauseMonitoring_ManualCenteringStillWorks_IncludingOwnProcessWindow()
     {
         using var settings = CreateSettings();
         var monitor = new MonitorFake();
@@ -167,11 +167,13 @@ public sealed class ApplicationLifecycleTests : IDisposable
         hotkeys.Trigger();
         Assert.Single(centering.Calls);
 
-        using var ownApp = Create(settings, new Keyboard(), hotkeys = new Hotkeys(), centering = new Centering(), new MonitorFake(), ownWindow: true);
+        using var ownApp = Create(settings, new Keyboard(), hotkeys = new Hotkeys(), centering = new Centering(), new MonitorFake(),
+            capture: window => new(new(window, (uint)Environment.ProcessId, 1), new Rectangle(100, 100, 720, 560)));
         settings.UpdateSettings(value => value.IsEnabled = true);
         Assert.True(ownApp.Start());
         hotkeys.Trigger();
-        Assert.Empty(centering.Calls);
+        await ownApp.ManualIdle.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.True(Assert.Single(centering.Calls).Manual);
     }
 
     [Fact]
@@ -408,7 +410,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         services.AddSingleton<CenterStageApplication>(sp => new CenterStageApplication(
             sp.GetRequiredService<IKeyboardHook>(), sp.GetRequiredService<IHotkeyDetector>(), sp.GetRequiredService<ICenteringService>(),
             settings, new ApplicationExclusionService(), sp.GetRequiredService<IWindowMonitor>(), NullLogger<CenterStageApplication>.Instance,
-            () => new IntPtr(1), _ => false, window => new(new(window, 1, 1), new Rectangle(100, 100, 500, 400))));
+            () => new IntPtr(1), window => new(new(window, 1, 1), new Rectangle(100, 100, 500, 400))));
         using var provider = services.BuildServiceProvider();
         var app = CenterStageApplication.FromOwnedProvider(provider);
         var disposedInsideOperation = -1;
@@ -440,7 +442,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         var centering = new Centering();
         using var app = new CenterStageApplication(new Keyboard(), detector, centering, settings,
             new ApplicationExclusionService(), new MonitorFake(), logger,
-            () => { capturedOn = Environment.CurrentManagedThreadId; return new IntPtr(1); }, _ => false,
+            () => { capturedOn = Environment.CurrentManagedThreadId; return new IntPtr(1); },
             window => new(new(window, 1, 1), new Rectangle(100, 100, 500, 400)));
         Assert.True(app.Start());
         for (var press = 0; press < 3; press++)
@@ -452,6 +454,28 @@ public sealed class ApplicationLifecycleTests : IDisposable
         await app.ManualIdle.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.True(Assert.Single(centering.Calls).Manual);
         Assert.Equal("Manual centering shortcut recognized", Assert.Single(logger.Messages));
+    }
+
+    [Fact]
+    public void UnrelatedPreferenceChanges_PreserveHeldKeysAndPartialShortcut()
+    {
+        using var settings = CreateSettings();
+        using var detector = new HotkeyDetector();
+        var calls = 0;
+        detector.HotkeyDetected += () => calls++;
+        using var app = new CenterStageApplication(new Keyboard(), detector, new Centering(), settings,
+            new ApplicationExclusionService(), new MonitorFake(), new ActionLogger(), () => IntPtr.Zero);
+        Assert.True(app.Start());
+        void Tap() { detector.ProcessKeyEvent(0xA0, 0x100, 0); detector.ProcessKeyEvent(0xA0, 0x101, 0); }
+        detector.ProcessKeyEvent(0xA2, 0x100, 0);
+        settings.UpdateSettings(s => s.IsSidebarCollapsed = !s.IsSidebarCollapsed);
+        Tap(); Tap(); Tap();
+        Assert.Equal(0, calls);
+        detector.ProcessKeyEvent(0xA2, 0x101, 0);
+        Tap(); Tap();
+        settings.UpdateSettings(s => s.ShowNotifications = !s.ShowNotifications);
+        Tap();
+        Assert.Equal(1, calls);
     }
 
     private sealed class ActionLogger : ILogger<CenterStageApplication>

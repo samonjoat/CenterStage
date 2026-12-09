@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace CenterStage.WPF.Tests;
 
+[Collection("Application resources")]
 public sealed class DebugLogViewModelTests
 {
     private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);

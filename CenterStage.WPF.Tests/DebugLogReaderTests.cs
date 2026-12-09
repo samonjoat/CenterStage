@@ -115,6 +115,27 @@ public sealed class DebugLogReaderTests : IDisposable
             throw new InvalidOperationException("Cancelled work must not open a file")).ReadAsync("fixture", null, cancelled.Token));
     }
 
+    [Fact]
+    public async Task ShortReads_PreserveCompleteSnapshot()
+    {
+        var text = Entry("Information", "first") + Environment.NewLine +
+            Entry("Error", "界 final") + Environment.NewLine;
+        var bytes = Encoding.UTF8.GetBytes(text);
+        var token = TestContext.Current.CancellationToken;
+        var baseline = await new DebugLogReader(open: _ => new MemoryStream(bytes)).ReadAsync("fixture", null, token);
+        var fragmented = await new DebugLogReader(open: _ => new OneByteStream(bytes)).ReadAsync("fixture", null, token);
+
+        Assert.Equal(text, fragmented.Text);
+        Assert.Equal(2, fragmented.Entries);
+        Assert.Equal(baseline, fragmented);
+    }
+
+    private sealed class OneByteStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            base.ReadAsync(buffer[..Math.Min(1, buffer.Length)], cancellationToken);
+    }
+
     private sealed class GrowingStream : MemoryStream
     {
         private readonly byte[] _append;

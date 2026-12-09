@@ -55,9 +55,15 @@ public sealed class DiagnosticsNavigationTests
                     Assert.Equal(new[] { "Logs", "Statistics", "Logging" }, tabs.Items.Cast<TabItem>().Select(item => (string)item.Header));
                     var logs = Assert.Single(Descendants(page).OfType<DebugLogsPage>());
                     var oldReader = Assert.IsType<CenterStage.WPF.ViewModels.DebugLogViewModel>(logs.DataContext);
-                    foreach (var width in new[] { 720d, 560d })
+                    var expandedWidth = page.ActualWidth;
+                    foreach (var collapsed in new[] { false, true })
                     {
-                        window.Width = width; await Idle();
+                        if (collapsed)
+                        {
+                            ((Button)window.FindName("ToggleSidebarButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                            await Idle();
+                            Assert.True(page.ActualWidth > expandedWidth);
+                        }
                         foreach (var label in new[] { "Refresh", "Clear", "Open Folder", "Open File" })
                         {
                             var button = Descendants(logs).OfType<Button>().Single(candidate => Equals(candidate.Content, label));
@@ -66,7 +72,6 @@ public sealed class DiagnosticsNavigationTests
                             Assert.InRange(bounds.Right, 0, page.ActualWidth + 1);
                         }
                     }
-                    window.Width = 720; await Idle();
                     tabs.SelectedIndex = 1; await Idle();
                     var statistics = Assert.Single(Descendants(page).OfType<StatisticsPage>());
                     var oldStatistics = Assert.IsType<StatisticsViewModel>(statistics.DataContext);
@@ -115,6 +120,73 @@ public sealed class DiagnosticsNavigationTests
             finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
         }, TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public Task ActivityPeriodButtons_KeepOneSelectionMatchingTheModel()
+    {
+        var token = TestContext.Current.CancellationToken;
+        return WpfTestThread.Run(async () =>
+        {
+            var page = new StatisticsPage();
+            var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+            try
+            {
+                window.Show(); await Idle();
+                var model = Assert.IsType<StatisticsViewModel>(page.DataContext);
+                var periods = new[] { ("TodayButton", TimePeriod.Today, 24), ("WeekButton", TimePeriod.Week, 7),
+                    ("MonthButton", TimePeriod.Month, 30) };
+                var buttons = periods.Select(p => Assert.IsType<ToggleButton>(page.FindName(p.Item1))).ToArray();
+                // OnClick toggles the control before raising Click, just like a user activation.
+                var click = typeof(ToggleButton).GetMethod("OnClick", System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance)!;
+                for (int i = 0; i < buttons.Length; i++)
+                {
+                    for (int press = 0; press < 2; press++)
+                    {
+                        click.Invoke(buttons[i], null);
+                        await model.PendingTimelineUpdate.WaitAsync(TimeSpan.FromSeconds(5), token);
+                        Assert.Same(buttons[i], Assert.Single(buttons, button => button.IsChecked == true));
+                        Assert.Equal(periods[i].Item2, model.SelectedTimePeriod);
+                        Assert.Equal(periods[i].Item3, model.TimelineData.Count);
+                    }
+                }
+            }
+            finally { window.Close(); }
+        }, token);
+    }
+
+    [Fact]
+    public Task ActivityButtonsNameTheirFullTimeRanges() => WpfTestThread.Run(async () =>
+    {
+        var page = new StatisticsPage();
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show(); await Idle();
+            foreach (var (id, name) in new[] { ("TodayButton", "24h, Last 24 hours"),
+                ("WeekButton", "7d, Last 7 days"), ("MonthButton", "30d, Last 30 days") })
+            {
+                var button = Assert.IsType<ToggleButton>(page.FindName(id));
+                Assert.Equal(name, new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(button).GetName());
+            }
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task DiagnosticsTitleIsLevelOne() => WpfTestThread.Run(async () =>
+    {
+        var page = new DiagnosticsPage();
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show(); await Idle();
+            var title = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "Diagnostics");
+            var peer = new System.Windows.Automation.Peers.TextBlockAutomationPeer(title);
+            Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level1, peer.GetHeadingLevel());
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
 
     private static async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
     private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)

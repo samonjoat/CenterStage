@@ -42,6 +42,40 @@ public sealed class TrayMenuRenderingTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ContrastMenuCheck_UsesWindowsForegroundForSelection(bool selected)
+    {
+        return WpfTestThread.Run(() =>
+        {
+            using var menu = new Forms.ContextMenuStrip();
+            var item = new Forms.ToolStripMenuItem("Enabled") { Checked = true };
+            menu.Items.Add(item);
+            CenterStage.WPF.SystemTrayManager.ApplyContextMenuTheme(menu, false, true);
+            menu.CreateControl();
+            menu.PerformLayout();
+            if (selected) item.Select();
+            Assert.Equal(selected, item.Selected);
+
+            var background = selected ? SystemColors.Highlight : SystemColors.Menu;
+            var foreground = selected ? SystemColors.HighlightText : SystemColors.MenuText;
+            using var bitmap = new Bitmap(48, 48);
+            using var graphics = Graphics.FromImage(bitmap);
+            graphics.Clear(background);
+            var slot = new Rectangle(8, 8, 32, 32);
+            menu.Renderer.DrawItemCheck(new Forms.ToolStripItemImageRenderEventArgs(graphics, item, slot));
+
+            // Allow anti-aliased edges without depending on the exact shape of the mark.
+            var solidInk = 0;
+            for (int y = slot.Top; y < slot.Bottom; y++)
+                for (int x = slot.Left; x < slot.Right; x++)
+                    if (bitmap.GetPixel(x, y).ToArgb() == foreground.ToArgb()) solidInk++;
+            Assert.True(solidInk > 5, "The check must use the Windows foreground for this menu state.");
+            return Task.CompletedTask;
+        }, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]

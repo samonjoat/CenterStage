@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using System.Windows.Threading;
@@ -39,7 +40,11 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     public string Status => _status;
     public string DisplayPath => _path ?? "No log file active";
     public string? LogFilePath => _path;
-    public bool CanOpenFile => !string.IsNullOrEmpty(_path);
+    public string? LogFolderPath => ResolveFolder(_path);
+    public bool CanOpenFolder { get; private set; }
+    private static string? ResolveFolder(string? path) => path != null ? Path.GetDirectoryName(path) :
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CenterStage");
+    public bool CanOpenFile { get; private set; }
     public bool CanClear => Volatile.Read(ref _disposed) == 0 && !_clearing && _logger?.IsEnabled == true;
     public bool CanRefresh => Volatile.Read(ref _disposed) == 0 && !_clearing;
     public Task PendingRead { get; private set; } = Task.CompletedTask;
@@ -75,15 +80,19 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
         {
             await foreach (var request in _requests.Reader.ReadAllAsync(token).ConfigureAwait(false))
             {
+                var folderExists = false;
                 try
                 {
                     if (!Current(request)) continue;
+                    folderExists = Directory.Exists(ResolveFolder(request.Path));
                     var result = request.Path == null ? null : await _read(request.Path, request.Level, token).ConfigureAwait(false);
                     await _dispatcher.InvokeAsync(() =>
                     {
                         if (!Current(request)) return;
                         if (!SessionMatches(request)) return;
                         _path = request.Path;
+                        CanOpenFolder = folderExists;
+                        CanOpenFile = result != null;
                         _content = result?.Text ?? "File logging is off.\n\nEnable 'Save diagnostic logs to file'\nunder Diagnostics > Logging.\n\nThis is separate from console logging.";
                         _status = result == null ? "No active log file" :
                             $"Showing {result.VisibleEntries:N0} of {result.Entries:N0} entries ({result.Lines:N0} lines)" +
@@ -99,6 +108,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
                 catch (Exception ex)
                 {
+                    var fileExists = System.IO.File.Exists(request.Path);
                     try
                     {
                         await _dispatcher.InvokeAsync(() =>
@@ -106,6 +116,8 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                             if (!Current(request)) return;
                             if (!SessionMatches(request)) return;
                             _path = request.Path; _content = "";
+                            CanOpenFolder = folderExists;
+                            CanOpenFile = fileExists;
                             _status = "Could not load log: " + ex.Message;
                             OnPropertyChanged(null);
                         }).Task.ConfigureAwait(false);

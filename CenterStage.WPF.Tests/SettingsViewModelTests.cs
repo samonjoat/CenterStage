@@ -60,7 +60,7 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Null(model.AutomaticCenteringStatus);
     }
 
-    private sealed class DetectionMonitor : IWindowMonitor
+    internal sealed class DetectionMonitor : IWindowMonitor
     {
         public bool IsMonitoring => true;
         public string? DetectionError { get; private set; }

@@ -139,6 +139,11 @@ public sealed class NativeCenteringTests
         Assert.InRange(Math.Abs(after.VisibleBounds.X - expected.X), 0, 1);
         Assert.InRange(Math.Abs(after.VisibleBounds.Y - expected.Y), 0, 1);
         Assert.Equal(1, service.GetStats().SuccessfulCenterings);
+        var alreadyCentered = service.CenterWindowGuarded(window.Handle, true, () => true, () => true);
+        Assert.True(alreadyCentered.Success);
+        Assert.False(alreadyCentered.Attempted);
+        Assert.Equal(1, service.GetStats().SuccessfulCenterings);
+        Assert.Single(service.GetStats().CenteringEvents);
         // This service has no stats store, so the synthetic settings path is never created.
         Assert.False(File.Exists(settingsPath));
     }

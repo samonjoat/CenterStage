@@ -28,11 +28,14 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
+            <Button x:Name="ResumeButton" Content="Resume CenterStage" HorizontalAlignment="Left" Margin="0,0,0,12"
+                    Visibility="{Binding IsPaused, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Click="Resume_Click"/>
             <!-- BEHAVIOR Card -->
             <Border Style="{StaticResource CardSurface}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SectionHeader}"
-                               Text="BEHAVIOR"
+                               Text="BEHAVIOR" AutomationProperties.HeadingLevel="Level2"
                                Margin="0,0,0,12"/>
 
                     <!-- Minimize behavior -->
@@ -68,6 +71,11 @@
                                       IsChecked="{Binding StartWithWindows, Mode=TwoWay}"
                                       ToolTip="Start CenterStage in the tray when you sign in to Windows. Opening the app yourself shows its window."/>
                     </Grid>
+
+                    <StackPanel Visibility="{Binding HasStartupRepair, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding StartupRepairDescription}" Style="{StaticResource CaptionText}" TextWrapping="Wrap"/>
+                        <Button x:Name="RepairStartupButton" Content="Use this copy at sign-in" HorizontalAlignment="Left" Click="RepairStartup_Click"/>
+                    </StackPanel>
 
                     <!-- Automatically center new windows -->
                     <Grid Margin="0,8">
@@ -126,7 +134,7 @@
             <Border Style="{StaticResource CardSurface}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SectionHeader}"
-                               Text="HOTKEY CONFIGURATION"
+                               Text="HOTKEY CONFIGURATION" AutomationProperties.HeadingLevel="Level2"
                                Margin="0,0,0,12"/>
 
                     <TextBlock Text="{Binding HotkeyDescriptionText}"
@@ -160,7 +168,7 @@
                                    Grid.Column="0"
                                    Style="{StaticResource BodyText}"
                                    VerticalAlignment="Center"/>
-                        <Slider x:Name="pressCountSlider" AutomationProperties.Name="Shortcut press count"
+                        <Slider Thumb.DragStarted="ShortcutDragStarted" Thumb.DragCompleted="ShortcutDragCompleted" x:Name="pressCountSlider" AutomationProperties.Name="Shortcut press count"
                                 Grid.Column="1"
                                 Minimum="2" Maximum="5"
                                 Value="{Binding HotkeyPressCount, Mode=TwoWay}"
@@ -185,14 +193,14 @@
                                    Grid.Column="0"
                                    Style="{StaticResource BodyText}"
                                    VerticalAlignment="Center"/>
-                        <Slider x:Name="timeoutSlider" AutomationProperties.Name="Shortcut timeout in milliseconds"
+                        <Slider Thumb.DragStarted="ShortcutDragStarted" Thumb.DragCompleted="ShortcutDragCompleted" x:Name="timeoutSlider" AutomationProperties.Name="Shortcut timeout in milliseconds"
                                 Grid.Column="1"
-                                Minimum="200" Maximum="2000"
+                                Minimum="1" Maximum="2000"
                                 Value="{Binding HotkeyTimeoutMilliseconds, Mode=TwoWay}"
-                                TickFrequency="100"
+                                Ticks="1,100,200,300,400,500,600,700,800,900,1000,1100,1200,1300,1400,1500,1600,1700,1800,1900,2000" SmallChange="1" LargeChange="100"
                                 IsSnapToTickEnabled="True"
                                 Margin="0,0,12,0"
-                                ToolTip="Maximum time allowed between key presses for hotkey detection"/>
+                                ToolTip="Complete all taps within this time. Holding the key longer cancels the gesture."/>
                         <TextBlock Grid.Column="2"
                                    Text="{Binding ElementName=timeoutSlider, Path=Value, StringFormat={}{0:F0}ms}"
                                    Style="{StaticResource BodyText}"
@@ -206,7 +214,7 @@
             <Border Style="{StaticResource CardSurface}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SectionHeader}"
-                               Text="APPEARANCE"
+                               Text="APPEARANCE" AutomationProperties.HeadingLevel="Level2"
                                Margin="0,0,0,12"/>
 
                     <TextBlock Style="{StaticResource CaptionText}"

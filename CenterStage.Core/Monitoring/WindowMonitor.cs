@@ -46,7 +46,8 @@ public sealed class WindowMonitor : IWindowMonitor
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_current != null) return;
-            var session = new Session(++_nextSession, _settings(), _clock.GetTimestamp());
+            var session = new Session(++_nextSession, _settings(), _clock.GetTimestamp(),
+                _logger != null ? message => { if (_logger.IsEnabled(LogLevel.Debug)) _logger.LogDebug("{Message}", message); } : null);
             _current = session;
             _sessions.Add(session);
             try
@@ -67,8 +68,15 @@ public sealed class WindowMonitor : IWindowMonitor
                             .Where(item => item.Signal.Kind == WindowSignalKind.Created)
                             .Select(item => item.Signal.Handle).ToHashSet());
                         session.Initialized = true;
+                        _logger?.LogInformation("Window monitoring started (session={Session}, baselineWindows={Count}, signalsActive={SignalsActive})",
+                            session.Id, baseline.Windows.Count, _signals.IsActive);
                     }
-                    else SetError("Could not establish a complete window baseline.");
+                    else
+                    {
+                        SetError("Could not establish a complete window baseline.");
+                        _logger?.LogWarning("Window monitoring started without complete baseline (session={Session}, signalsActive={SignalsActive})",
+                            session.Id, _signals.IsActive);
+                    }
                     foreach (var item in queued) session.Tracker.Signal(item.Signal);
                     if (!_signals.IsActive) session.Tracker.SuppressPending();
                 }
@@ -93,6 +101,8 @@ public sealed class WindowMonitor : IWindowMonitor
         {
             var session = _current;
             _current = null;
+            if (session != null)
+                _logger?.LogInformation("Window monitoring stopped (session={Session})", session.Id);
             session?.Cancellation.Cancel();
             _signals.Stop();
         }
@@ -142,15 +152,18 @@ public sealed class WindowMonitor : IWindowMonitor
                 observed?.Identity == reservation.Identity && observed.Eligible && !observed.SuppressAutomatic && !observed.IsMoving;
     }
 
-    public void Complete(CenteringReservation reservation, bool success, bool attempted)
+    public void Complete(CenteringReservation reservation, bool success, bool attempted) =>
+        CompleteAttempt(reservation, success, attempted, retryable: true);
+
+    public AutomaticCompletionOutcome CompleteAttempt(CenteringReservation reservation, bool success, bool attempted, bool retryable)
     {
         var session = Volatile.Read(ref _current);
-        if (session?.Id != reservation.Session) return;
+        if (session?.Id != reservation.Session) return AutomaticCompletionOutcome.Completed;
         lock (session.Gate)
         {
             if (session.Moved.ContainsKey(reservation.Identity.Handle))
                 session.Tracker.Signal(new(reservation.Identity.Handle, WindowSignalKind.MoveStarted));
-            session.Tracker.Complete(reservation, success, attempted, Now(session));
+            return session.Tracker.Complete(reservation, success, attempted, Now(session), retryable);
         }
     }
 
@@ -190,13 +203,23 @@ public sealed class WindowMonitor : IWindowMonitor
                     var healthy = _signals.IsActive;
                     if (!healthy) SetSessionError(session, "Window lifecycle signals are unavailable.");
                     var captureCutoff = session.Sequence;
-                    var scan = _source.Capture();
+                    // Consume safety events even if obtaining the subsequent snapshot throws.
+                    lock (session.Gate)
+                    {
+                        foreach (var item in queued) session.Tracker.Signal(item.Signal);
+                        if (overflow || !healthy) session.Tracker.SuppressPending();
+                    }
+                    WindowScan scan;
+                    try { scan = _source.Capture(); }
+                    catch
+                    {
+                        if (overflow) Interlocked.Exchange(ref session.Overflow, 1);
+                        throw;
+                    }
                     List<IntPtr> candidates;
                     lock (session.Gate)
                     {
                         session.Settings = settings;
-                        foreach (var item in queued) session.Tracker.Signal(item.Signal);
-                        if (overflow || !healthy) session.Tracker.SuppressPending();
                         if (!session.Initialized && scan.Success)
                         {
                             session.Tracker.Initialize(scan, Now(session), new HashSet<IntPtr>());
@@ -267,10 +290,10 @@ public sealed class WindowMonitor : IWindowMonitor
     private sealed record QueuedSignal(long Sequence, WindowSignal Signal);
     private sealed class Session : IDisposable
     {
-        public Session(long id, AppSettings settings, long timestamp)
+        public Session(long id, AppSettings settings, long timestamp, Action<string>? trace = null)
         {
             Id = id; Settings = settings; StartTimestamp = timestamp;
-            Tracker = new(process => WindowWatchOptions.FromSettings(Settings, process));
+            Tracker = new(process => WindowWatchOptions.FromSettings(Settings, process), trace);
         }
         public long Id { get; }
         public long StartTimestamp { get; }

@@ -5,6 +5,9 @@ namespace CenterStage.Core.Settings;
 /// </summary>
 public interface ISettingsService : IDisposable
 {
+    Services.StartupRepair? GetStartupRepair() => null;
+    void RepairStartup(Services.StartupRepair repair) => throw new NotSupportedException();
+
     /// <summary>
     /// Returns a copy of the authoritative settings snapshot, loading storage once on first use.
     /// </summary>

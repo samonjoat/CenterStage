@@ -6,7 +6,7 @@
              Background="{DynamicResource Surface.Window}">
     <ScrollViewer x:Name="AboutScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="24">
-            <TextBlock Text="About" Style="{StaticResource TitleText}" Margin="0,0,0,20"/>
+            <TextBlock Text="About" AutomationProperties.HeadingLevel="Level1" Style="{StaticResource TitleText}" Margin="0,0,0,20"/>
             <Border Style="{StaticResource CardSurface}">
                 <StackPanel>
                     <Grid Margin="0,0,0,16">
@@ -25,18 +25,18 @@
             </Border>
             <Border Style="{StaticResource CardSurface}">
                 <StackPanel>
-                    <TextBlock Text="CENTER A WINDOW" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
+                    <TextBlock Text="CENTER A WINDOW" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
                     <TextBlock x:Name="AboutShortcut" Text="{Binding HotkeySummaryText}" Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
                     <TextBlock Text="Change the key, press count and timing in General. Use Exclusions to leave selected apps out of automatic centering."
                                Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                    <TextBlock Text="KEEP IT RUNNING IN THE TRAY" Style="{StaticResource SectionHeader}" Margin="0,20,0,12"/>
+                    <TextBlock Text="KEEP IT RUNNING IN THE TRAY" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Margin="0,20,0,12"/>
                     <TextBlock Text="Closing this window keeps CenterStage running in the tray. Choose Open Settings from the tray menu to bring it back, or Exit to stop the app."
                                Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource CardSurface}">
                 <StackPanel>
-                    <TextBlock Text="YOUR WORKSPACE, YOUR SETTINGS" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
+                    <TextBlock Text="YOUR WORKSPACE, YOUR SETTINGS" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
                     <TextBlock Text="Settings and activity history are stored locally on this computer. File logging is optional. View logs, activity and logging controls in Diagnostics."
                                Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
                 </StackPanel>

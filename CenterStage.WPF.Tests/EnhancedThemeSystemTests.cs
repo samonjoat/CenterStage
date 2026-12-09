@@ -4,6 +4,7 @@ using Color = System.Windows.Media.Color;
 
 namespace CenterStage.WPF.Tests;
 
+[Collection("Application resources")]
 public sealed class EnhancedThemeSystemTests
 {
     public static IEnumerable<object[]> ColorPairs()

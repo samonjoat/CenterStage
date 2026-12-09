@@ -32,11 +32,12 @@ internal static class TimelineAggregation
                 TimePeriod.Week => time.ToString("ddd"),
                 _ => time.Day % 5 == 0 || time.Day == 1 ? time.Day.ToString() : " "
             };
+            var bucketLabel = period == TimePeriod.Today ? time.ToString("MMM d, h tt") : time.ToString("MMM d, yyyy");
             return new TimelineDataPoint
             {
                 Time = time, Count = count, Label = label,
                 BarHeight = maximum == 0 ? 0 : count * 150.0 / maximum,
-                TooltipText = $"{time:MMM d, h tt} (local)\n{count} centering{(count == 1 ? "" : "s")}"
+                TooltipText = $"{bucketLabel} (local)\n{count} centering{(count == 1 ? "" : "s")}"
             };
         }).ToList();
     }

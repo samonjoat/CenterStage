@@ -111,6 +111,7 @@ public class AppRule
 /// </summary>
 public class AppSettings
 {
+    public Guid Revision { get; set; }
     public int SchemaVersion { get; set; } = 1;
     /// <summary>
     /// Timeout for hotkey detection (default: 1000ms).
@@ -187,9 +188,10 @@ public class AppSettings
     /// </summary>
     public List<AppRule> PerAppRules { get; set; } = new()
     {
-        new AppRule { ProcessName = "chrome.exe", MinWidth = 240, MinHeight = 160, CooldownMsAfterCreate = 400, AllowDialogs = false },
-        new AppRule { ProcessName = "msedge.exe", MinWidth = 240, MinHeight = 160, CooldownMsAfterCreate = 400, AllowDialogs = false },
-        new AppRule { ProcessName = "firefox.exe", MinWidth = 240, MinHeight = 160, CooldownMsAfterCreate = 350, AllowDialogs = false },
+        // Browser extension popups use normal top-level browser window styles; 750px skips narrow popups automatically.
+        new AppRule { ProcessName = "chrome.exe", MinWidth = 750, MinHeight = 160, CooldownMsAfterCreate = 400, AllowDialogs = false },
+        new AppRule { ProcessName = "msedge.exe", MinWidth = 750, MinHeight = 160, CooldownMsAfterCreate = 400, AllowDialogs = false },
+        new AppRule { ProcessName = "firefox.exe", MinWidth = 750, MinHeight = 160, CooldownMsAfterCreate = 350, AllowDialogs = false },
         new AppRule { ProcessName = "code.exe", MinWidth = 400, MinHeight = 300, CooldownMsAfterCreate = 200, AllowDialogs = true }
     };
 
@@ -252,6 +254,7 @@ public class AppSettings
     {
         return new AppSettings
         {
+            Revision = Revision,
             SchemaVersion = SchemaVersion,
             HotkeyTimeout = HotkeyTimeout,
             Hotkey = Hotkey,

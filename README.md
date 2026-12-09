@@ -70,7 +70,7 @@ Close the settings window to keep centering active in the tray. Double-click its
 Windows may put the icon in the tray's hidden-icons menu.
 
 **Minimize to tray** and **Launch on startup** are controlled in General.
-Launch on startup is enabled by default and starts CenterStage in the tray.
+Enable Launch on startup to start this copy in the tray at sign-in. General can also help repair a registration left by another copy.
 Opening the app manually shows its settings, even if it's already running.
 
 </details>
@@ -84,11 +84,12 @@ Data stays in local files under `%APPDATA%/CenterStage/`:
 |---|---|
 | `settings.json` | Your preferences and exclusions |
 | `statistics.json` | Centering activity |
+| `statistics.json.reset` | Identifies the latest statistics reset across Windows sessions |
 | `debug_*.log` | Optional diagnostic logs |
 
 Statistics and CSV export are in **Diagnostics → Statistics**. Optional logging
 is in **Diagnostics → Logging**. Settings and statistics keep recoverable backups.
-Restart the app after editing JSON files directly.
+Updated copies running in separate Windows sessions for the same account share preferences and activity. A window already at the center adds no new move to Statistics. Older totals are preserved. Restart the app after editing JSON files directly.
 
 Executable names can appear in activity and diagnostic files. Raw keystrokes and
 window titles are not recorded. Check files for private details before sharing them.

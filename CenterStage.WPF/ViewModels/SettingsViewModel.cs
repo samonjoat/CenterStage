@@ -17,12 +17,18 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     private readonly SynchronizationContext? _context = SynchronizationContext.Current;
     private readonly ObservableCollection<string> _exclusions = new();
     private bool _disposed;
+    private double _dragStart;
+    private double? _timeoutDraft;
+    private int? _countDraft;
+    private StartupRepair? _startupRepair;
     private string? _saveError;
 
     public SettingsViewModel(AppSettings settings, ISettingsService settingsService, IThemeService themeService,
         IWindowMonitor? monitor = null)
+        : this(settings == null ? throw new ArgumentNullException(nameof(settings)) : settingsService, themeService, monitor) { }
+
+    public SettingsViewModel(ISettingsService settingsService, IThemeService themeService, IWindowMonitor? monitor = null)
     {
-        ArgumentNullException.ThrowIfNull(settings);
         _settingsService = settingsService;
         _themeService = themeService;
         _monitor = monitor;
@@ -33,10 +39,22 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
             ConsoleLogLevel.Standard, ConsoleLogLevel.Detailed, ConsoleLogLevel.Verbose
         };
         _saveError = _settingsService.LastError;
-        Refresh();
+        Refresh(_settings);
         _settingsService.OnSettingsChanged += SettingsChanged;
         _themeService.ThemeChanged += ThemeChanged;
         if (_monitor != null) _monitor.DetectionStateChanged += ScheduleRefresh;
+    }
+
+    public bool HasStartupRepair => _startupRepair != null;
+    public string? StartupRepairDescription => _startupRepair is { } repair
+        ? $"Existing sign-in entry: {string.Join(" and ", new[] { repair.RunCommand, repair.ShortcutTarget }.Where(s => s != null))}. Replace it with {repair.CurrentPath}?"
+        : null;
+    public void RepairStartup()
+    {
+        if (_startupRepair is not { } repair) return;
+        Execute(() => _settingsService.RepairStartup(repair));
+        _startupRepair = _settingsService.GetStartupRepair();
+        OnPropertyChanged(null);
     }
 
     public bool StartWithWindows { get => _settings.StartWithWindows; set { if (value != StartWithWindows) Update(s => s.StartWithWindows = value); } }
@@ -45,15 +63,55 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     public bool AutoCenterNewWindows { get => _settings.AutoCenterNewWindows; set { if (value != AutoCenterNewWindows) Update(s => s.AutoCenterNewWindows = value); } }
     public bool ShowNotifications { get => _settings.ShowNotifications; set { if (value != ShowNotifications) Update(s => s.ShowNotifications = value); } }
     public bool AllowManualCenteringOfExcludedApps { get => _settings.AllowManualCenteringOfExcludedApps; set { if (value != AllowManualCenteringOfExcludedApps) Update(s => s.AllowManualCenteringOfExcludedApps = value); } }
-    public double HotkeyTimeoutMilliseconds { get => _settings.HotkeyTimeout.TotalMilliseconds; set { if (value != HotkeyTimeoutMilliseconds) Update(s => s.HotkeyTimeout = TimeSpan.FromMilliseconds(value)); } }
+    public double HotkeyTimeoutMilliseconds
+    {
+        get => _timeoutDraft ?? _settings.HotkeyTimeout.TotalMilliseconds;
+        set
+        {
+            if (_timeoutDraft.HasValue) _timeoutDraft = value;
+            else if (value != HotkeyTimeoutMilliseconds) Update(s => s.HotkeyTimeout = TimeSpan.FromMilliseconds(value));
+        }
+    }
     public string Hotkey { get => _settings.Hotkey; set { if (value != Hotkey) Update(s => s.Hotkey = value); } }
-    public int HotkeyPressCount { get => _settings.HotkeyPressCount; set { if (value != HotkeyPressCount) Update(s => s.HotkeyPressCount = value); } }
+    public int HotkeyPressCount
+    {
+        get => _countDraft ?? _settings.HotkeyPressCount;
+        set
+        {
+            if (_countDraft.HasValue) _countDraft = value;
+            else if (value != HotkeyPressCount) Update(s => s.HotkeyPressCount = value);
+        }
+    }
+
+    internal void BeginShortcutDrag(bool editsTimeout)
+    {
+        _dragStart = editsTimeout ? HotkeyTimeoutMilliseconds : HotkeyPressCount;
+        if (editsTimeout) _timeoutDraft = _dragStart;
+        else _countDraft = (int)_dragStart;
+    }
+
+    internal void FinishShortcutDrag(bool commit)
+    {
+        var timeout = _timeoutDraft;
+        var count = _countDraft;
+        if (timeout == null && count == null) return;
+        _timeoutDraft = null;
+        _countDraft = null;
+        if (commit && timeout.HasValue && timeout.Value != _dragStart) HotkeyTimeoutMilliseconds = timeout.Value;
+        if (commit && count.HasValue && count.Value != _dragStart) HotkeyPressCount = count.Value;
+        OnPropertyChanged(null);
+    }
     public string HotkeyDescriptionText => $"Configure the hotkey used to center windows. Press the selected key {HotkeyPressCount} times quickly to center the active window.";
     public string HotkeySummaryText => $"Press {Hotkey} {HotkeyPressCount} times quickly to center the active window.";
     public ReadOnlyObservableCollection<string> ExcludedApplications { get; }
     public ObservableCollection<ConsoleLogLevel> LogLevels { get; }
     public string? SaveError => _saveError;
-    public string? AutomaticCenteringStatus => _settings.IsEnabled && _settings.AutoCenterNewWindows && _monitor?.DetectionError != null
+    public bool IsSidebarCollapsed => _settings.IsSidebarCollapsed;
+    public bool IsPaused => !_settings.IsEnabled;
+    public void Resume() => Update(settings => settings.IsEnabled = true);
+    public string? AutomaticCenteringStatus => IsPaused
+        ? "CenterStage is paused. Automatic centering and the keyboard shortcut are off."
+        : _settings.AutoCenterNewWindows && _monitor?.DetectionError != null
         ? "Automatic centering is unavailable. Restart CenterStage or use the manual shortcut." : null;
 
     public ThemeMode Theme
@@ -130,10 +188,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         else Refresh();
     }
 
-    private void Refresh()
+    private void Refresh(AppSettings? snapshot = null)
     {
         if (_disposed) return;
-        _settings = _settingsService.LoadSettings();
+        _settings = snapshot ?? _settingsService.LoadSettings();
+        _startupRepair = _settingsService.GetStartupRepair();
         var exclusions = _settings.GetExcludedApplications();
         if (!_exclusions.SequenceEqual(exclusions))
         {
@@ -150,6 +209,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     public void Dispose()
     {
         if (_disposed) return;
+        FinishShortcutDrag(true);
         _disposed = true;
         _settingsService.OnSettingsChanged -= SettingsChanged;
         _themeService.ThemeChanged -= ThemeChanged;

@@ -69,6 +69,71 @@ public sealed class NativePlacementTests
     }
 
     [Fact]
+    public async Task RealManualQueue_CentersOwnProcessWindow_AndAutomaticSnapshotStillSuppressesOwnProcess()
+    {
+        using var fixture = new PumpedPlacementWindow();
+        using var settings = new SettingsService(Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"), "settings.json"));
+        var bounds = new WindowBoundsService();
+        var exclusions = new ApplicationExclusionService();
+        var state = new WindowStateService(new WindowDetectionService(), exclusions, settings, new Region(), boundsService: bounds);
+        var snapshot = new NativeWindowSnapshotSource(state, bounds, exclusions);
+        var observed = snapshot.Observe(fixture.Handle);
+        Assert.NotNull(observed);
+        Assert.True(observed.SuppressAutomatic);
+        Assert.False(observed.Eligible);
+
+        using var service = new CenteringService(bounds, new Region(), new Allowed(), new NotificationService(), settings);
+        using var hotkeys = new HotkeyDetector();
+        using var monitor = new Monitor();
+        using var app = new CenterStageApplication(new Keyboard(), hotkeys, new NativeAutomaticCenteringTests.PhysicalCentering(service),
+            settings, exclusions, monitor, NullLogger<CenterStageApplication>.Instance,
+            foreground: () => fixture.Handle, captureManual: window =>
+            {
+                using var pixels = new PumpedPlacementWindow.PhysicalPixels();
+                var thread = NativeMethods.GetWindowThreadProcessId(window, out var process);
+                Assert.Equal((uint)Environment.ProcessId, process);
+                return new ManualWindowTarget(new(window, process, thread), NativeMethods.GetOuterBounds(window)!.Value);
+            });
+        Assert.True(app.Start());
+        for (var press = 0; press < 3; press++)
+        {
+            hotkeys.ProcessKeyEvent(0xA0, new IntPtr(0x0100), IntPtr.Zero);
+            hotkeys.ProcessKeyEvent(0xA0, new IntPtr(0x0101), IntPtr.Zero);
+        }
+        await app.ManualIdle.WaitAsync(TimeSpan.FromSeconds(3), TestContext.Current.CancellationToken);
+        app.Stop();
+        Assert.Equal(1, service.GetStats().SuccessfulCenterings);
+        Assert.Equal(1, service.GetStats().ManualCenteredWindows);
+        Assert.Equal(0, service.GetStats().AutoCenteredWindows);
+    }
+
+    [Theory]
+    [InlineData(1460, "Windows timed out waiting for the window")]
+    [InlineData(5, "Access denied")]
+    [InlineData(1400, "Window is no longer available")]
+    [InlineData(156, "Windows error 156")]
+    public void PlacementFailureMessages_IdentifyTheExactNativeCode(int error, string expected) =>
+        Assert.Equal(expected, new CenteringOutcome(CenteringStatus.Failed, true, error).FailureDescription);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnePixelMoveMustActuallyChangeTheOrigin(bool reject)
+    {
+        using var fixture = new PumpedPlacementWindow();
+        if (reject) fixture.RejectMove();
+        var result = await Task.Run(() =>
+        {
+            using var pixels = new PumpedPlacementWindow.PhysicalPixels();
+            var frame = new WindowBoundsService().GetWindowFrameBounds(fixture.Handle)!.Value;
+            var target = new Point(frame.OuterBounds.Left + 1, frame.OuterBounds.Top);
+            return new NativeWindowPlacement().Place(fixture.Handle, frame, target, () => true, () => true);
+        }, TestContext.Current.CancellationToken);
+        Assert.Equal(!reject, result.Success);
+        Assert.True(result.Attempted);
+    }
+
+    [Fact]
     public async Task ResponsiveOwner_ConfirmsActualPositionWithoutResizing()
     {
         using var fixture = new PumpedPlacementWindow();

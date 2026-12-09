@@ -2,7 +2,6 @@ using System.Drawing;
 using System.Windows.Forms;
 using System.Windows;
 using System.IO;
-using CenterStage.Core;
 using CenterStage.Core.Settings;
 using CenterStage.Core.Services;
 using CenterStage.Core.Monitoring;
@@ -16,7 +15,6 @@ namespace CenterStage.WPF;
 /// </summary>
 public class SystemTrayManager : IDisposable
 {
-    private readonly CenterStageApplication _app;
     private readonly ISettingsService _settingsService;
     private readonly IServiceProvider _serviceProvider;
     private readonly IDebugFileLogger _debugFileLogger;
@@ -25,15 +23,16 @@ public class SystemTrayManager : IDisposable
     private Icon? _trayIcon;
     private NotificationService? _notifications;
     private ContextMenuStrip? _contextMenu;
+    private ToolStripMenuItem? _enabledItem;
     private ToolStripMenuItem? _debugLoggingItem;
     private bool _disposed = false;
     private bool? _enabledState;
 
     public bool IsVisible => _notifyIcon?.Visible == true;
+    internal NotifyIcon? NotificationIcon => _notifyIcon;
 
-    public SystemTrayManager(CenterStageApplication app, ISettingsService settingsService, IServiceProvider serviceProvider, IThemeService? themeService = null)
+    public SystemTrayManager(ISettingsService settingsService, IServiceProvider serviceProvider, IThemeService? themeService = null)
     {
-        _app = app ?? throw new ArgumentNullException(nameof(app));
         _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
         _debugFileLogger = _serviceProvider.GetRequiredService<IDebugFileLogger>();
@@ -50,12 +49,12 @@ public class SystemTrayManager : IDisposable
             // Create context menu
             _contextMenu = new ContextMenuStrip();
 
-            var enabledItem = new ToolStripMenuItem("Enabled")
+            _enabledItem = new ToolStripMenuItem("Enabled")
             {
                 Checked = _settingsService.LoadSettings().IsEnabled,
                 CheckOnClick = true
             };
-            enabledItem.Click += EnabledItem_Click;
+            _enabledItem.Click += EnabledItem_Click;
             
             var settingsItem = new ToolStripMenuItem("Open Settings");
             settingsItem.Click += SettingsItem_Click;
@@ -75,7 +74,7 @@ public class SystemTrayManager : IDisposable
 
             _contextMenu.Items.AddRange(new ToolStripItem[]
             {
-                enabledItem,
+                _enabledItem,
                 new ToolStripSeparator(),
                 settingsItem,
                 _debugLoggingItem,
@@ -87,7 +86,7 @@ public class SystemTrayManager : IDisposable
             {
                 ApplyThemeToContextMenu(_themeService.IsDarkMode);
                 if (_debugLoggingItem != null) _debugLoggingItem.Checked = _debugFileLogger.IsEnabled;
-                if (_contextMenu.Items[0] is ToolStripMenuItem enabled) enabled.Checked = _settingsService.LoadSettings().IsEnabled;
+                _enabledItem.Checked = _settingsService.LoadSettings().IsEnabled;
             };
             ApplyThemeToContextMenu(_themeService.IsDarkMode);
 
@@ -142,9 +141,9 @@ public class SystemTrayManager : IDisposable
 
     public void UpdateEnabledState(bool isEnabled)
     {
-        if (_contextMenu?.Items[0] is ToolStripMenuItem enabledItem)
+        if (_enabledItem != null)
         {
-            enabledItem.Checked = isEnabled;
+            _enabledItem.Checked = isEnabled;
         }
 
         if (_notifyIcon != null)
@@ -220,23 +219,23 @@ public class SystemTrayManager : IDisposable
         ShowSettingsWindow(navigateToGeneral: true);
     }
 
-    private void DebugLoggingItem_Click(object? sender, EventArgs e)
+    private async void DebugLoggingItem_Click(object? sender, EventArgs e)
     {
-        if (sender is not ToolStripMenuItem item) return;
-        try
-        {
-            if (item.Checked)
-            {
-                if (_debugFileLogger.EnableDebugLogging() == null)
-                    throw new IOException(_debugFileLogger.LastError ?? "File logging could not be enabled.");
-            }
-            else _debugFileLogger.DisableDebugLogging();
-        }
+        if (sender is not ToolStripMenuItem item || !item.Enabled) return;
+        item.Enabled = false;
+        try { await FileLoggingChange.ApplyAsync(_debugFileLogger, item.Checked, _serviceProvider); }
         catch (Exception ex)
         {
-            System.Windows.Forms.MessageBox.Show(ex.Message, "File logging", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!_disposed) System.Windows.Forms.MessageBox.Show(ex.Message, "File logging", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
-        finally { item.Checked = _debugFileLogger.IsEnabled; }
+        finally
+        {
+            if (!_disposed)
+            {
+                item.Checked = _debugFileLogger.IsEnabled;
+                item.Enabled = true;
+            }
+        }
     }
 
     private void ExitItem_Click(object? sender, EventArgs e)
@@ -264,7 +263,7 @@ public class SystemTrayManager : IDisposable
         {
             _notifyIcon = null;
             try { _trayIcon?.Dispose(); }
-            finally { _trayIcon = null; _contextMenu?.Dispose(); _contextMenu = null; }
+            finally { _trayIcon = null; _contextMenu?.Dispose(); _contextMenu = null; _enabledItem = null; }
         }
         GC.SuppressFinalize(this);
     }

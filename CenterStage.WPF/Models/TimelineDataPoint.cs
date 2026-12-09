@@ -6,8 +6,20 @@ namespace CenterStage.WPF.Models;
 /// Represents a single data point in the activity timeline chart.
 /// Contains the aggregated count and calculated display properties.
 /// </summary>
-public class TimelineDataPoint
+public class TimelineDataPoint : System.ComponentModel.INotifyPropertyChanged
 {
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+    internal void UpdateFrom(TimelineDataPoint point)
+    {
+        if (Count == point.Count && BarHeight == point.BarHeight && Label == point.Label && TooltipText == point.TooltipText) return;
+        Count = point.Count;
+        BarHeight = point.BarHeight;
+        Label = point.Label;
+        TooltipText = point.TooltipText;
+        PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(null));
+    }
+
     /// <summary>
     /// The time this data point represents.
     /// </summary>

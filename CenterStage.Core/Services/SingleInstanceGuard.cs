@@ -1,7 +1,4 @@
 using System.Security.Principal;
-using System.ComponentModel;
-using System.Runtime.InteropServices;
-using Microsoft.Win32.SafeHandles;
 
 namespace CenterStage.Core.Services;
 
@@ -29,14 +26,7 @@ public sealed class SingleInstanceGuard : IDisposable
         {
             // Mutex.WaitOne(0) is alertable: a queued APC can become a timeout without
             // observing an available mutex. Startup needs one nonalertable native probe.
-            var result = WaitForSingleObject(_mutex.SafeWaitHandle, 0);
-            IsOwner = result switch
-            {
-                0 or 0x80 => true, // WAIT_OBJECT_0 / WAIT_ABANDONED both grant ownership.
-                0x102 => false,    // WAIT_TIMEOUT: another thread still owns it.
-                uint.MaxValue => throw new Win32Exception(Marshal.GetLastWin32Error()),
-                _ => throw new InvalidOperationException($"Unexpected mutex wait result: 0x{result:X}")
-            };
+            IsOwner = Native.NativeMethods.TryAcquireMutex(_mutex, 0);
             _ownerThread = Environment.CurrentManagedThreadId;
         }
         catch { _mutex.Dispose(); throw; }
@@ -51,7 +41,4 @@ public sealed class SingleInstanceGuard : IDisposable
         try { if (IsOwner) _mutex.ReleaseMutex(); }
         finally { _mutex.Dispose(); }
     }
-
-    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-    private static extern uint WaitForSingleObject(SafeWaitHandle handle, uint milliseconds);
 }

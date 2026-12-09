@@ -96,9 +96,37 @@ public sealed class WindowCandidateTrackerTests
             var now = 300 + attempt * 150;
             Assert.Single(tracker.Observe(Scan(window), now));
             var reservation = Assert.IsType<CenteringReservation>(tracker.Reserve(window, 1, now));
-            tracker.Complete(reservation, false, true, now);
+            var expected = attempt < 2 ? AutomaticCompletionOutcome.RetryScheduled : AutomaticCompletionOutcome.Exhausted;
+            Assert.Equal(expected, tracker.Complete(reservation, false, true, now));
         }
         Assert.Empty(tracker.Observe(Scan(window), 1000));
+        Assert.False(tracker.HasPending);
+    }
+
+    [Fact]
+    public void PermanentFailure_ExpiresImmediatelyWithoutRetrying()
+    {
+        var tracker = Create();
+        var window = WindowTestSource.Window();
+        tracker.Observe(Scan(window), 0);
+        Assert.Single(tracker.Observe(Scan(window), 300));
+        var reservation = Assert.IsType<CenteringReservation>(tracker.Reserve(window, 1, 300));
+        Assert.Equal(AutomaticCompletionOutcome.Exhausted, tracker.Complete(reservation, false, true, 300, retryable: false));
+        Assert.False(tracker.HasPending);
+        Assert.Empty(tracker.Observe(Scan(window), 500));
+    }
+
+    [Fact]
+    public void TransientFailure_PastNextRetryWatchDeadline_ReturnsExhausted()
+    {
+        var tracker = Create();
+        var window = WindowTestSource.Window(eligible: false);
+        tracker.Observe(Scan(window), 0);
+        var eligible = WindowTestSource.Window();
+        Assert.Empty(tracker.Observe(Scan(eligible), 4750));
+        Assert.Single(tracker.Observe(Scan(eligible), 4860));
+        var reservation = Assert.IsType<CenteringReservation>(tracker.Reserve(eligible, 1, 4860));
+        Assert.Equal(AutomaticCompletionOutcome.Exhausted, tracker.Complete(reservation, false, true, 4860, retryable: true));
         Assert.False(tracker.HasPending);
     }
 

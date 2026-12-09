@@ -12,6 +12,7 @@
                 <StackPanel>
                     <TextBlock Style="{StaticResource SectionHeader}"
                                Text="EXCLUSION LIST"
+                               AutomationProperties.HeadingLevel="Level2"
                                Margin="0,0,0,8"/>
 
                     <TextBlock Text="Applications that should not be automatically centered when 'Auto-center new windows' is enabled."
@@ -35,6 +36,7 @@
                              Background="{DynamicResource Surface.Card}"
                              Foreground="{DynamicResource Text.Primary}"
                              TextChanged="SearchTextBox_TextChanged"
+                             KeyDown="SearchTextBox_KeyDown"
                              ToolTip="Type to search exclusions">
                         <TextBox.Style>
                             <Style TargetType="TextBox">
@@ -225,6 +227,7 @@
                         </TextBox>
 
                         <Button Grid.Column="1"
+                                Name="AddButton" IsEnabled="False"
                                 Content="Add" AutomationProperties.Name="Add exclusion"
                                 Click="AddExclusion_Click"
                                 Style="{StaticResource Button.Primary}"
@@ -236,10 +239,19 @@
                         <Button Grid.Column="2"
                                 Content="Remove" AutomationProperties.Name="Remove selected exclusion"
                                 Click="RemoveExclusion_Click"
-                                Style="{StaticResource Button.Secondary}"
                                 Height="36"
                                 MinWidth="70"
-                                ToolTip="Remove selected application from the exclusion list"/>
+                                ToolTip="Remove selected application from the exclusion list">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedItem, ElementName=ExclusionListBox}" Value="{x:Null}">
+                                            <Setter Property="IsEnabled" Value="False"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                     </Grid>
                 </StackPanel>
             </Border>

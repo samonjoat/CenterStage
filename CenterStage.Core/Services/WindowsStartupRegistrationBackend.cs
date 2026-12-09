@@ -11,6 +11,7 @@ internal interface IStartupRegistrationBackend
     string? ReadRunCommand();
     void WriteRunCommand(string? command);
     string? ReadLegacyShortcutTarget();
+    Action CaptureShortcutRestore(string expectedTarget);
     void RemoveLegacyShortcut(string expectedTarget);
 }
 
@@ -25,7 +26,11 @@ internal sealed class WindowsStartupRegistrationBackend : IStartupRegistrationBa
     public string? ReadRunCommand()
     {
         using var key = Registry.CurrentUser.OpenSubKey(StartupManager.RunKey);
-        return key?.GetValue(StartupManager.ApplicationName) as string;
+        var value = key?.GetValue(StartupManager.ApplicationName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (value == null) return null;
+        if (value is not string command || key!.GetValueKind(StartupManager.ApplicationName) != RegistryValueKind.String)
+            throw new InvalidOperationException("The existing sign-in entry is not a plain application command.");
+        return command;
     }
 
     public void WriteRunCommand(string? command)
@@ -54,6 +59,21 @@ internal sealed class WindowsStartupRegistrationBackend : IStartupRegistrationBa
             return target.ToString();
         }
         finally { Marshal.FinalReleaseComObject(link); }
+    }
+
+    public Action CaptureShortcutRestore(string expectedTarget)
+    {
+        if (!string.Equals(ReadLegacyShortcutTarget(), expectedTarget, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The startup shortcut changed during inspection.");
+        var info = new FileInfo(_shortcutPath);
+        if (info.Length > 1024 * 1024) throw new IOException("The startup shortcut is too large to restore safely.");
+        var bytes = File.ReadAllBytes(_shortcutPath);
+        return () =>
+        {
+            using var file = new FileStream(_shortcutPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            file.Write(bytes);
+            file.Flush(true);
+        };
     }
 
     public void RemoveLegacyShortcut(string expectedTarget)

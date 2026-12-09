@@ -4,6 +4,7 @@ using CenterStage.WPF.Services;
 
 namespace CenterStage.WPF.Tests;
 
+[Collection("Application resources")]
 public sealed class TrayIconFactoryTests
 {
     [Theory]

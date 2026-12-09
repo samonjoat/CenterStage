@@ -1,5 +1,7 @@
 namespace CenterStage.Core.Monitoring;
 
+public enum AutomaticCompletionOutcome { Completed, RetryScheduled, Exhausted }
+
 public interface IWindowMonitor : IDisposable
 {
     bool IsMonitoring { get; }
@@ -17,4 +19,9 @@ public interface IWindowMonitor : IDisposable
     /// <summary>Nonblocking metadata invalidation for a manually handled window lifetime.</summary>
     void SuppressAutomatic(WindowIdentity identity);
     void Complete(CenteringReservation reservation, bool success, bool attempted);
+    AutomaticCompletionOutcome CompleteAttempt(CenteringReservation reservation, bool success, bool attempted, bool retryable)
+    {
+        Complete(reservation, success, attempted);
+        return success || !attempted ? AutomaticCompletionOutcome.Completed : AutomaticCompletionOutcome.Exhausted;
+    }
 }

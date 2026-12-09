@@ -46,8 +46,7 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
     {
         try
         {
-            var folder = _viewer?.LogFilePath is string path ? Path.GetDirectoryName(path)! :
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CenterStage");
+            var folder = _viewer?.LogFolderPath;
             if (!Directory.Exists(folder)) { _viewer?.ReportAction("No log folder is available. Enable file logging first."); return; }
             Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true, Verb = "open" });
             _viewer?.ReportAction("Opened log folder in File Explorer");

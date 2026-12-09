@@ -25,6 +25,7 @@
         <!-- Title -->
         <TextBlock Grid.Row="0"
                    Text="Diagnostic Logs"
+                   AutomationProperties.HeadingLevel="Level1"
                    Style="{StaticResource TitleText}"
                    Margin="0,0,0,16"/>
 
@@ -152,6 +153,7 @@
                 <Button Grid.Column="4"
                         Content="Open File"
                         Click="OpenFile_Click"
+                        IsEnabled="{Binding CanOpenFile}"
                         Background="{StaticResource Accent}"
                         Foreground="White"
                         BorderThickness="0"

@@ -1,0 +1,26 @@
+using System.Text;
+using CenterStage.WPF.ViewModels;
+
+namespace CenterStage.WPF.Models;
+
+internal static class StatisticsExport
+{
+    internal static string Format(StatisticsViewModel? report)
+    {
+        var csv = new StringBuilder();
+        csv.AppendLine(CsvRow.Format("Metric", "Value"));
+        csv.AppendLine(CsvRow.Format("Windows Centered", (report?.WindowsCentered ?? 0).ToString()));
+        csv.AppendLine(CsvRow.Format("Manual Centerings", (report?.ManualCenterings ?? 0).ToString()));
+        csv.AppendLine(CsvRow.Format("Success Rate", report?.SuccessRate ?? "0%"));
+        csv.AppendLine(CsvRow.Format("Average Time", report?.AverageTime ?? "0ms"));
+        csv.AppendLine();
+        csv.AppendLine(CsvRow.Format("Top Applications"));
+        csv.AppendLine(CsvRow.Format("App Name", "Count"));
+        if (report != null)
+        {
+            foreach (var app in report.TopApplications)
+                csv.AppendLine(CsvRow.Format(app.AppName, app.Count.ToString()));
+        }
+        return csv.ToString();
+    }
+}

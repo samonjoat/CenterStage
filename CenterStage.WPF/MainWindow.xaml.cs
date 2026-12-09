@@ -77,13 +77,13 @@ namespace CenterStage.WPF
                 return;
             }
 
-            LoadSettings();
+            _viewModel = new SettingsViewModel(_settingsService, _themeService, _monitor);
+            DataContext = _viewModel;
 
             RefreshNavigationBrushes();
 
             // Load sidebar state from settings and apply initial UI state
-            var currentSettings = _settingsService!.LoadSettings();
-            _isSidebarCollapsed = currentSettings.IsSidebarCollapsed;
+            _isSidebarCollapsed = _viewModel.IsSidebarCollapsed;
             ApplySidebarState();
 
             // Pre-initialize all pages during startup for instant navigation
@@ -113,13 +113,6 @@ namespace CenterStage.WPF
             _aboutPage.DataContext = _viewModel;
             _diagnosticsPage.DataContext = _viewModel;
             // StatisticsPage and DebugLogsPage manage their own view-model lifetimes.
-        }
-
-        private void LoadSettings()
-        {
-            var currentSettings = _settingsService!.LoadSettings();
-            _viewModel = new SettingsViewModel(currentSettings.Clone(), _settingsService, _themeService!, _monitor);
-            this.DataContext = _viewModel;
         }
 
         private void RefreshNavigationBrushes()

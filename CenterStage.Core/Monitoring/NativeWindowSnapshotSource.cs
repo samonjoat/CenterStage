@@ -48,8 +48,11 @@ public sealed class NativeWindowSnapshotSource : IWindowSnapshotSource
         var windowState = _state.GetWindowState(window);
         var suppressed = windowState is WindowState.Minimized or WindowState.Maximized or WindowState.Fullscreen ||
             _exclusions.IsExcluded(name);
-        var eligible = !suppressed && !string.IsNullOrWhiteSpace(name) && _state.CanCenterWindow(window);
         var rectangle = _bounds.GetWindowBounds(window);
+        var eligible = !suppressed && !string.IsNullOrWhiteSpace(name) &&
+            (_state is WindowStateService native
+                ? windowState == WindowState.Normal && native.EvaluateNormalWindow(window, false, name, rectangle) == CenteringEligibility.Allowed
+                : _state.CanCenterWindow(window));
         return new(identity, rectangle, eligible, suppressed, IsMoving(window, thread), name);
     }
 

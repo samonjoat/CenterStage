@@ -53,15 +53,8 @@ public partial class DiagnosticsOptionsPage : System.Windows.Controls.UserContro
         _changing = true; _error = null; RefreshFileLogging();
         try
         {
-            await Task.Run(() =>
-            {
-                if (enabled)
-                {
-                    if (logger.EnableDebugLogging() == null)
-                        throw new InvalidOperationException(logger.LastError ?? "File logging could not be enabled.");
-                }
-                else logger.DisableDebugLogging();
-            });
+            var services = (System.Windows.Application.Current as App)?.ServiceProvider;
+            await Services.FileLoggingChange.ApplyAsync(logger, enabled, services);
         }
         catch (Exception ex) { _error = "File logging was not changed: " + ex.Message; }
         finally { _changing = false; if (IsLoaded) RefreshFileLogging(); }

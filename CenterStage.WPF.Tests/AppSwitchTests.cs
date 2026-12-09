@@ -16,6 +16,7 @@ using Color = System.Windows.Media.Color;
 
 namespace CenterStage.WPF.Tests;
 
+[Collection("Application resources")]
 public sealed class AppSwitchTests
 {
     [Fact]

@@ -22,6 +22,13 @@ public interface IHotkeyDetector : IDisposable
     /// <param name="hotkey">The hotkey to detect (e.g., "Shift" or "Control")</param>
     void SetHotkey(string hotkey);
 
+    void Configure(string hotkey, int presses, TimeSpan timeout)
+    {
+        SetTimeout(timeout);
+        SetHotkey(hotkey);
+        SetPressCount(presses);
+    }
+
     /// <summary>
     /// Sets the number of key presses required for hotkey detection.
     /// </summary>

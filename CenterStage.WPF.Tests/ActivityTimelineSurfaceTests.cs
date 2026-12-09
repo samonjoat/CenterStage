@@ -12,8 +12,53 @@ using System.Windows.Threading;
 
 namespace CenterStage.WPF.Tests;
 
+[Collection("Application resources")]
 public sealed class ActivityTimelineSurfaceTests
 {
+    [Fact]
+    public Task ChartExcludesUnsuccessfulAttempts() => WpfTestThread.Run(async () =>
+    {
+        var clock = new Clock();
+        var day = clock.Now.UtcDateTime.Date;
+        var stats = new CenteringStatistics();
+        void Record(int minute, bool success) => stats.CenteringEvents.Add(new CenteringEvent
+            { Timestamp = day.AddMinutes(minute), WasSuccessful = success });
+        Record(5, false);
+        Record(60, true);
+        Record(61, true);
+        using var model = new StatisticsViewModel(stats, clock);
+        var chart = new ActivityTimeline { DataContext = model };
+        var window = new Window { Content = chart, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await model.LoadTimelineDataAsync(TimePeriod.Today);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var bars = Assert.IsType<System.Windows.Controls.ListBox>(chart.FindName("ActivityBars"));
+            string BarName(int hour) => FrameworkElementAutomationPeer.CreatePeerForElement(
+                Assert.IsType<ListBoxItem>(bars.ItemContainerGenerator.ContainerFromIndex(hour)))!.GetName();
+            Assert.EndsWith("\n0 centerings", BarName(0));
+            Assert.EndsWith("\n2 centerings", BarName(1));
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task ActivityChartExplainsArrowKeyNavigation() => WpfTestThread.Run(async () =>
+    {
+        var chart = new ActivityTimeline();
+        var window = new Window { Content = chart, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var bars = Assert.IsType<System.Windows.Controls.ListBox>(chart.FindName("ActivityBars"));
+            Assert.Equal("Use arrow keys to inspect each time bucket.",
+                FrameworkElementAutomationPeer.CreatePeerForElement(bars)!.GetHelpText());
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
     [Fact]
     public Task RealTimeline_BindsAllPeriods_ExposesBucketsAndHeights_AndUpdatesContrastColors()
     {
@@ -46,7 +91,15 @@ public sealed class ActivityTimelineSurfaceTests
                         Assert.NotNull(item.FocusVisualStyle);
                         Assert.True(item.ActualWidth > 0);
                     }
-                    list.SelectedIndex = 0;
+                    list.SelectedIndex = 2;
+                    var selected = list.SelectedItem;
+                    clock.AdvancePastThrottle();
+                    model.UpdateStats(stats);
+                    await model.PendingTimelineUpdate;
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    Assert.Same(selected, list.SelectedItem);
+                    if (pair.Item1 != TimePeriod.Today)
+                        Assert.DoesNotContain("12 AM", ((TimelineDataPoint)selected).TooltipText);
                 }
                 await model.LoadTimelineDataAsync(TimePeriod.Today);
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
@@ -61,6 +114,7 @@ public sealed class ActivityTimelineSurfaceTests
                 Assert.Equal(SystemColors.WindowTextColor, Assert.IsType<SolidColorBrush>(bars[1].Background).Color);
                 var bitmap = new RenderTargetBitmap(430, 280, 96, 96, PixelFormats.Pbgra32);
                 bitmap.Render(window); Assert.Equal(430, bitmap.PixelWidth);
+                clock.AdvancePastThrottle();
                 model.UpdateStats(new CenteringStatistics());
                 await model.PendingTimelineUpdate;
                 Assert.Equal(1, model.ChartMaximum);
@@ -70,6 +124,241 @@ public sealed class ActivityTimelineSurfaceTests
             finally { window.Close(); }
         }, token);
     }
+
+    [Fact]
+    public Task LastCenteringClearsOnEmptySnapshot() => WpfTestThread.Run(async () =>
+    {
+        var clock = new Clock();
+        using var model = new StatisticsViewModel(new CenteringStatistics
+        {
+            LastCenteringTime = clock.Now.UtcDateTime
+        }, clock);
+        var page = new StatisticsPage();
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            page.DataContext = model;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var value = Assert.Single(Descendants(page).OfType<TextBlock>(), text =>
+                text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path.Path == "LastCentering");
+            Assert.Equal(clock.Now.UtcDateTime.ToString("h:mm tt"), value.Text);
+            model.UpdateStats(new CenteringStatistics());
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal("Never", value.Text);
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task CenteringCardsShowTotalAndManualCounts() => WpfTestThread.Run(async () =>
+    {
+        var stats = new CenteringStatistics { TotalCenteringAttempts = 5, SuccessfulCenterings = 5, ManualCenteredWindows = 2 };
+        using var model = new StatisticsViewModel(stats, new Clock());
+        var page = new StatisticsPage();
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            page.DataContext = model;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            TextBlock ValueFor(string label)
+            {
+                var caption = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == label);
+                var card = Assert.IsType<StackPanel>(caption.Parent);
+                return Assert.Single(card.Children.OfType<TextBlock>(), text => text != caption);
+            }
+            var total = ValueFor("Windows Centered");
+            var manual = ValueFor("Manual Centerings");
+            Assert.Equal(("5", "2"), (total.Text, manual.Text));
+            stats.TotalCenteringAttempts++;
+            stats.SuccessfulCenterings++;
+            model.UpdateStats(stats);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(("6", "2"), (total.Text, manual.Text));
+            stats.TotalCenteringAttempts++;
+            stats.SuccessfulCenterings++;
+            stats.ManualCenteredWindows++;
+            model.UpdateStats(stats);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(("7", "3"), (total.Text, manual.Text));
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task FailedAttemptsShowsOnlyFailures() => WpfTestThread.Run(async () =>
+    {
+        var stats = new CenteringStatistics { TotalCenteringAttempts = 7, SuccessfulCenterings = 5, FailedCenterings = 2 };
+        using var model = new StatisticsViewModel(stats, new Clock());
+        var page = new StatisticsPage();
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            page.DataContext = model;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var caption = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "Failed Attempts");
+            var card = Assert.IsType<StackPanel>(caption.Parent);
+            var value = Assert.Single(card.Children.OfType<TextBlock>(), text => text != caption);
+            Assert.Equal("2", value.Text);
+            stats.TotalCenteringAttempts++;
+            stats.FailedCenterings++;
+            model.UpdateStats(stats);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal("3", value.Text);
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task ChartDetailsFollowSelectedBar() => WpfTestThread.Run(async () =>
+    {
+        var clock = new Clock();
+        var day = clock.Now.UtcDateTime.Date;
+        var stats = new CenteringStatistics();
+        foreach (var minute in new[] { 0, 60, 61 })
+            stats.CenteringEvents.Add(new CenteringEvent { Timestamp = day.AddMinutes(minute), WasSuccessful = true });
+        using var model = new StatisticsViewModel(stats, clock);
+        var chart = new ActivityTimeline { DataContext = model };
+        var window = new Window { Content = chart, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await model.LoadTimelineDataAsync(TimePeriod.Today);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var bars = Assert.IsType<System.Windows.Controls.ListBox>(chart.FindName("ActivityBars"));
+            var detail = Assert.Single(Assert.IsType<DockPanel>(chart.Content).Children.OfType<TextBlock>(),
+                text => DockPanel.GetDock(text) == Dock.Bottom);
+            foreach (var (hour, count) in new[] { (0, "1 centering"), (1, "2 centerings") })
+            {
+                bars.SelectedIndex = hour;
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Assert.Equal($"{day.AddHours(hour):MMM d, h tt} (local)\n{count}", detail.Text);
+            }
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task StatisticsSaveWarningFollowsRecovery() => WpfTestThread.Run(async () =>
+    {
+        const string warning = "Statistics could not be saved.";
+        using var model = new StatisticsViewModel(new CenteringStatistics { PersistenceError = warning }, new Clock());
+        var page = new StatisticsPage();
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            page.DataContext = model;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var status = Assert.Single(Descendants(page).OfType<TextBlock>(), text =>
+                System.Windows.Automation.AutomationProperties.GetHelpText(text) == "Statistics persistence status");
+            var peer = FrameworkElementAutomationPeer.CreatePeerForElement(status)!;
+            Assert.Equal(warning, status.Text);
+            Assert.Equal(warning, peer.GetName());
+            model.UpdateStats(new CenteringStatistics());
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(string.Empty, status.Text);
+            Assert.Equal(string.Empty, peer.GetName());
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task ChartRetryMessageFollowsRecovery() => WpfTestThread.Run(async () =>
+    {
+        var clock = new Clock();
+        var stats = new CenteringStatistics();
+        stats.CenteringEvents.Add(new CenteringEvent { Timestamp = clock.Now.UtcDateTime, WasSuccessful = true });
+        var attempts = 0;
+        using var model = new StatisticsViewModel(stats, clock, (snapshot, period, now, zone, token) =>
+            ++attempts == 1 ? throw new InvalidOperationException("Test refresh failure") :
+                Task.FromResult(TimelineAggregation.Build(snapshot, period, now, zone, token)));
+        var page = new StatisticsPage();
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            page.DataContext = model;
+            await model.LoadTimelineDataAsync(TimePeriod.Today);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var status = Assert.Single(Descendants(page).OfType<TextBlock>(), text =>
+                System.Windows.Automation.AutomationProperties.GetHelpText(text) == "Activity chart status");
+            const string retry = "The activity chart could not be refreshed. Select a period to retry.";
+            Assert.Equal(retry, status.Text);
+            await model.LoadTimelineDataAsync(TimePeriod.Week);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var chart = Assert.Single(Descendants(page).OfType<ActivityTimeline>());
+            Assert.Contains(Descendants(chart).OfType<TextBlock>(), text => text.Text == "1 successful centerings (local time)");
+            Assert.Equal(string.Empty, status.Text);
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task ChartScaleFollowsBusiestHour() => WpfTestThread.Run(async () =>
+    {
+        var clock = new Clock();
+        var stats = new CenteringStatistics();
+        void AddSuccess(int minute) => stats.CenteringEvents.Add(new CenteringEvent
+        { Timestamp = clock.Now.UtcDateTime.AddMinutes(-minute), WasSuccessful = true });
+        AddSuccess(1);
+        AddSuccess(2);
+        using var model = new StatisticsViewModel(stats, clock);
+        var chart = new ActivityTimeline { DataContext = model };
+        var window = new Window { Content = chart, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await model.LoadTimelineDataAsync(TimePeriod.Today);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var scale = Assert.IsType<TextBlock>(chart.FindName("MaximumLabel"));
+            Assert.Equal("2", scale.Text);
+            AddSuccess(3);
+            clock.AdvancePastThrottle();
+            model.UpdateStats(stats);
+            await model.PendingTimelineUpdate;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal("3", scale.Text);
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task LastCenteringLabelTracksZoneChange() => WpfTestThread.Run(async () =>
+    {
+        static TimeZoneInfo Zone(int hours) => TimeZoneInfo.CreateCustomTimeZone(
+            $"test-{hours}", TimeSpan.FromHours(hours), "Test zone", "Test zone");
+        var clock = new Clock { Zone = Zone(1) };
+        using var model = new StatisticsViewModel(new CenteringStatistics
+            { LastCenteringTime = clock.Now.UtcDateTime }, clock);
+        var page = new StatisticsPage();
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            page.DataContext = model;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var value = Assert.Single(Descendants(page).OfType<TextBlock>(), text =>
+                text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path.Path == "LastCentering");
+            Assert.Equal("1:00 PM", value.Text);
+            clock.Zone = Zone(2);
+            model.RefreshCalendar();
+            await model.PendingTimelineUpdate;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal("2:00 PM", value.Text);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = culture; window.Close(); }
+    }, TestContext.Current.CancellationToken);
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
@@ -81,8 +370,13 @@ public sealed class ActivityTimelineSurfaceTests
     }
     private sealed class Clock : TimeProvider
     {
+        private long _timestamp;
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => Interlocked.Read(ref _timestamp);
+        public void AdvancePastThrottle() => Interlocked.Add(ref _timestamp, 1001);
         public DateTimeOffset Now => new(2026, 1, 2, 12, 0, 0, TimeSpan.Zero);
         public override DateTimeOffset GetUtcNow() => Now;
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+        public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+        public override TimeZoneInfo LocalTimeZone => Zone;
     }
 }

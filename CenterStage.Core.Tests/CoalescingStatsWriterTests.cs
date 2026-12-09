@@ -6,68 +6,59 @@ namespace CenterStage.Core.Tests;
 public sealed class CoalescingStatsWriterTests
 {
     [Fact]
-    public async Task Coalescing_PreservesResetBarrier_AndOwnsItsSnapshots()
+    public async Task UpdatesDuringWrite_ProduceOnePendingSaveOfLatestState()
     {
         using var release = new ManualResetEventSlim();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var written = new List<int>();
-        var calls = 0;
-        var token = TestContext.Current.CancellationToken;
-        using var writer = new CoalescingStatsWriter(stats =>
+        var current = 9;
+        using var writer = new CoalescingStatsWriter(() =>
         {
-            written.Add(stats.TotalCenteringAttempts);
-            if (Interlocked.Increment(ref calls) == 1)
+            written.Add(Volatile.Read(ref current));
+            if (written.Count == 1)
             {
                 entered.TrySetResult();
-                if (!release.Wait(TimeSpan.FromSeconds(5), token)) throw new TimeoutException();
+                if (!release.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
             }
         });
-
-        _ = writer.Enqueue(new CenteringStatistics { TotalCenteringAttempts = 9 });
+        writer.RequestSave();
         try
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
-            var reset = writer.Enqueue(new CenteringStatistics(), waitForSave: true);
-            var latest = new CenteringStatistics { TotalCenteringAttempts = 1 };
-            var saved = writer.Enqueue(latest, waitForSave: true);
-            latest.TotalCenteringAttempts = 999;
-            Assert.False(reset.IsCompleted);
-            release.Set();
-            await reset.WaitAsync(TimeSpan.FromSeconds(5), token);
-            await saved.WaitAsync(TimeSpan.FromSeconds(5), token);
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            for (int i = 0; i < 10; i++) { Volatile.Write(ref current, i + 10); writer.RequestSave(); }
         }
         finally { release.Set(); }
         writer.Dispose();
-        Assert.Equal(new[] { 9, 1 }, written);
+        Assert.Equal(new[] { 9, 19 }, written);
+        Assert.Throws<ObjectDisposedException>(writer.RequestSave);
     }
 
     [Fact]
-    public async Task FailedBarrier_IsReported_AndTheNextSaveCanRecover()
+    public async Task FailedWriteIsVisibleAndNextSaveCanRecover()
     {
-        var calls = 0;
-        using var writer = new CoalescingStatsWriter(_ =>
+        int calls = 0;
+        using var writer = new CoalescingStatsWriter(() =>
         {
             if (Interlocked.Increment(ref calls) == 1) throw new IOException("simulated full disk");
         });
-        var failed = writer.Enqueue(new CenteringStatistics(), waitForSave: true);
-        await Assert.ThrowsAsync<IOException>(async () =>
-            await failed.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        writer.ErrorChanged += () => failed.TrySetResult();
+        writer.RequestSave();
+        await failed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Equal("simulated full disk", writer.LastError);
-
-        await writer.Enqueue(new CenteringStatistics { TotalCenteringAttempts = 1 }, waitForSave: true)
-            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        writer.RequestSave();
+        writer.Dispose();
+        Assert.Equal(2, calls);
         Assert.Null(writer.LastError);
     }
 
     [Fact]
-    public void Dispose_DrainsLatestAcceptedSnapshot_AndRejectsNewWork()
+    public void ShutdownDrainsAnAcceptedSave()
     {
-        var last = -1;
-        var writer = new CoalescingStatsWriter(stats => last = stats.TotalCenteringAttempts);
-        for (var count = 0; count < 20; count++)
-            writer.Enqueue(new CenteringStatistics { TotalCenteringAttempts = count });
+        var saved = false;
+        var writer = new CoalescingStatsWriter(() => saved = true);
+        writer.RequestSave();
         writer.Dispose();
-        Assert.Equal(19, last);
-        Assert.Throws<ObjectDisposedException>(() => { _ = writer.Enqueue(new CenteringStatistics()); });
+        Assert.True(saved);
     }
 }

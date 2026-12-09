@@ -9,6 +9,26 @@ public sealed class DebugFileLoggerTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
 
     [Fact]
+    public void PeerRetentionPreservesAnIdleActiveSessionAcrossRotationAndClear()
+    {
+        using var firstFactory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var secondFactory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var first = CreateService(firstFactory, retained: 1);
+        using var second = CreateService(secondFactory, size: 256, retained: 1);
+        var path = Assert.IsType<string>(first.EnableDebugLogging());
+        var peer = secondFactory.CreateLogger("peer");
+        second.EnableDebugLogging();
+        for (int i = 0; i < 8; i++) peer.LogInformation("{Line}", new string('x', 170));
+        second.DisableDebugLogging();
+        Assert.True(File.Exists(path));
+        Assert.Equal(DebugLogClearStatus.Cleared, first.ClearLogFile().Status);
+        firstFactory.CreateLogger("first").LogInformation("survived");
+        first.DisableDebugLogging();
+        Assert.Contains("survived", File.ReadAllText(path));
+        Assert.Null(second.LastError);
+    }
+
+    [Fact]
     public void StopAndRestart_CachedLoggerWritesOnlyToTheCurrentSession()
     {
         using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));

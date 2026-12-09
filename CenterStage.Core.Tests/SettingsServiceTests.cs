@@ -11,6 +11,73 @@ public sealed class SettingsServiceTests : IDisposable
     private string SettingsPath => Path.Combine(_directory, "settings.json");
     private SettingsService Create(IStartupManager? startup = null) => new(SettingsPath, startupManager: startup);
 
+    [Theory]
+    [InlineData(1048576, false)]
+    [InlineData(1048577, false)]
+    [InlineData(1048577, true)]
+    public void SettingsSizeBoundary_RecoversOrDisablesWithoutChangingFiles(int size, bool oversizedBackup)
+    {
+        Directory.CreateDirectory(_directory);
+        var primary = "{\"hotkey\":\"Shift\"}".PadRight(size);
+        var backup = oversizedBackup ? primary : "{\"hotkey\":\"Control\",\"excludedApplications\":[\"fixture.exe\"]}";
+        File.WriteAllText(SettingsPath, primary);
+        File.WriteAllText(SettingsPath + ".bak", backup);
+        using var service = Create();
+        var settings = service.LoadSettings();
+        Assert.Equal(!oversizedBackup, settings.IsEnabled);
+        if (size > 1048576 && !oversizedBackup)
+        {
+            Assert.Equal("Control", settings.Hotkey);
+            Assert.Contains("fixture.exe", settings.ExcludedApplications);
+        }
+        Assert.Equal(size > 1048576, service.LastError != null);
+        Assert.Equal(primary, File.ReadAllText(SettingsPath));
+        Assert.Equal(backup, File.ReadAllText(SettingsPath + ".bak"));
+    }
+
+    [Fact]
+    public void IndependentWriters_PreserveDisjointEdits()
+    {
+        using var first = Create();
+        using var second = Create();
+        first.LoadSettings();
+        second.LoadSettings();
+        first.UpdateSettings(s => s.ExcludedApplications.Add("fixture.exe"));
+        second.UpdateSettings(s => s.ShowNotifications = true);
+        using var reopened = Create();
+        Assert.Contains("fixture.exe", reopened.LoadSettings().ExcludedApplications);
+        Assert.True(reopened.LoadSettings().ShowNotifications);
+    }
+
+    [Fact]
+    public async Task OpenPeer_PublishesAnotherSessionsCommittedSettings()
+    {
+        using var first = Create();
+        using var peer = Create();
+        peer.LoadSettings();
+        var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        peer.OnSettingsChanged += settings => { if (!settings.IsEnabled) observed.TrySetResult(); };
+        peer.ObserveSharedSettings();
+        first.UpdateSettings(s => s.IsEnabled = false);
+        await observed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.False(peer.LoadSettings().IsEnabled);
+    }
+
+    [Fact]
+    public void OlderPreferencesLockedAtStartup_AreRecoveredBeforeAFieldEdit()
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(SettingsPath, "{\"hotkey\":\"Control\",\"excludedApplications\":[\"owned.exe\"]}");
+        using var service = Create();
+        using (File.Open(SettingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.False(service.LoadSettings().IsEnabled);
+        service.UpdateSettings(value => value.ShowNotifications = true);
+        using var reopened = Create();
+        Assert.Equal("Control", reopened.LoadSettings().Hotkey);
+        Assert.Contains("owned.exe", reopened.LoadSettings().ExcludedApplications);
+        Assert.True(reopened.LoadSettings().ShowNotifications);
+    }
+
     [Fact]
     public void ExplicitSave_PersistsDefaultsEvenWhenNoFieldsChanged()
     {

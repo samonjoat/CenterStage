@@ -18,6 +18,29 @@ public sealed class StatisticsStoreTests : IDisposable
     private StatisticsStore CreateStore() => new(statsPath: StatsPath);
 
     [Fact]
+    public void ImpossibleCounts_UseValidLegacyBackup()
+    {
+        Directory.CreateDirectory(_tempDirectory);
+        File.WriteAllText(StatsPath, "{\"totalCenteringAttempts\":1,\"successfulCenterings\":3}");
+        File.WriteAllText(StatsPath + ".bak", "{\"totalCenteringAttempts\":10,\"successfulCenterings\":8}");
+        var store = CreateStore();
+        Assert.Equal(80, store.LoadStats().SuccessRate);
+        Assert.NotNull(store.LastError);
+    }
+
+    [Fact]
+    public void OversizedSave_LeavesReadablePrimaryIntact()
+    {
+        var store = new StatisticsStore(statsPath: StatsPath) { MaximumBytes = 1024 };
+        store.SaveStats(new CenteringStatistics { TotalCenteringAttempts = 1 });
+        var before = File.ReadAllBytes(StatsPath);
+        var large = new CenteringStatistics();
+        large.ApplicationCounts[new string('a', 1024)] = 1;
+        Assert.Throws<System.Text.Json.JsonException>(() => store.SaveStats(large));
+        Assert.Equal(before, File.ReadAllBytes(StatsPath));
+    }
+
+    [Fact]
     public void Saving_PrunesAnOwnedCopy_WithoutMutatingTheCaller()
     {
         var stats = new CenteringStatistics();

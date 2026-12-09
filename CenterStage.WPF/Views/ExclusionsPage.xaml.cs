@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Specialized;
 using System.Linq;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -16,7 +17,24 @@ namespace CenterStage.WPF.Views
         public ExclusionsPage()
         {
             InitializeComponent();
+            ExclusionTextBox.TextChanged += (_, _) => RefreshAddButton();
+            DataContextChanged += (_, e) =>
+            {
+                if (e.OldValue is SettingsViewModel oldModel)
+                    CollectionChangedEventManager.RemoveHandler(oldModel.ExcludedApplications, ExclusionsChanged);
+                if (e.NewValue is SettingsViewModel newModel)
+                    CollectionChangedEventManager.AddHandler(newModel.ExcludedApplications, ExclusionsChanged);
+                RefreshAddButton();
+            };
         }
+
+        private void ExclusionsChanged(object? sender, NotifyCollectionChangedEventArgs e) => RefreshAddButton();
+
+        private static bool CanAdd(SettingsViewModel model, string name) => name.Length > 0 &&
+            !model.ExcludedApplications.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+        private void RefreshAddButton() => AddButton.IsEnabled = DataContext is SettingsViewModel model &&
+            CanAdd(model, ApplicationName.Normalize(ExclusionTextBox.Text));
 
         private void ExclusionListBox_SizeChanged(object sender, System.Windows.SizeChangedEventArgs e)
         {
@@ -27,6 +45,13 @@ namespace CenterStage.WPF.Views
             list.Clip = new System.Windows.Media.RectangleGeometry(new System.Windows.Rect(e.NewSize),
                 Math.Max(0, frame.CornerRadius.TopLeft - frame.BorderThickness.Left),
                 Math.Max(0, frame.CornerRadius.TopLeft - frame.BorderThickness.Top));
+        }
+
+        private void SearchTextBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape || SearchTextBox.Text.Length == 0) return;
+            SearchTextBox.Clear();
+            e.Handled = true;
         }
 
         private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -68,11 +93,11 @@ namespace CenterStage.WPF.Views
             var viewModel = DataContext as SettingsViewModel;
             if (viewModel == null) return;
 
-            var appName = ExclusionTextBox.Text.Trim();
-            if (!string.IsNullOrEmpty(appName) && !viewModel.ExcludedApplications.Contains(appName, StringComparer.OrdinalIgnoreCase))
+            var appName = ApplicationName.Normalize(ExclusionTextBox.Text);
+            if (CanAdd(viewModel, appName))
             {
                 viewModel.AddExclusion(appName);
-                if (viewModel.ExcludedApplications.Contains(ApplicationName.Normalize(appName), StringComparer.OrdinalIgnoreCase))
+                if (viewModel.ExcludedApplications.Contains(appName, StringComparer.OrdinalIgnoreCase))
                     ExclusionTextBox.Clear();
             }
         }

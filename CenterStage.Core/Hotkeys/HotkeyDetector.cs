@@ -23,6 +23,21 @@ public sealed class HotkeyDetector : IHotkeyDetector
     public TimeSpan Timeout { get { lock (_gate) return _timeout; } }
     public event Action? HotkeyDetected;
 
+    public void Configure(string hotkey, int presses, TimeSpan timeout)
+    {
+        if (hotkey is not ("Shift" or "Control")) throw new ArgumentOutOfRangeException(nameof(hotkey));
+        if (presses is < 2 or > 5) throw new ArgumentOutOfRangeException(nameof(presses));
+        if (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromSeconds(2)) throw new ArgumentOutOfRangeException(nameof(timeout));
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _hotkey = hotkey;
+            _pressCount = presses;
+            _timeout = timeout;
+            Reset();
+        }
+    }
+
     public void SetTimeout(TimeSpan timeout)
     {
         if (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromSeconds(2))

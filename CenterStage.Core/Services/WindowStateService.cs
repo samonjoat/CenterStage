@@ -96,20 +96,59 @@ public class WindowStateService : IWindowStateService
     {
         if (GetWindowState(windowHandle) != WindowState.Normal) return CenteringEligibility.Ineligible;
 
-        var settings = _settingsService.LoadSettings();
-        var processName = NativeMethods.GetProcessName(windowHandle);
+        return EvaluateNormalWindow(windowHandle, isManual, NativeMethods.GetProcessName(windowHandle), null);
+    }
+
+    internal CenteringEligibility EvaluateNormalWindow(IntPtr windowHandle, bool isManual, string processName, Rectangle? observedBounds)
+    {
         if (string.IsNullOrEmpty(processName)) return CenteringEligibility.Ineligible;
+        var settings = _settingsService.LoadSettings();
         var rule = settings.FindRule(processName);
-        if (!_windowDetectionService.IsEligibleWindow(windowHandle, isManual || rule?.AllowDialogs != false))
+        var allowDialogs = isManual || rule?.AllowDialogs != false;
+        var eligible = _windowDetectionService is WindowDetectionService native
+            ? native.IsEligibleWindow(windowHandle, allowDialogs, processName)
+            : _windowDetectionService.IsEligibleWindow(windowHandle, allowDialogs);
+        if (!eligible)
             return CenteringEligibility.Ineligible;
 
         var options = WindowWatchOptions.FromSettings(settings, processName);
         var excluded = !options.Enabled || _applicationExclusionService.IsExcluded(processName);
         if (excluded && !(isManual && settings.AllowManualCenteringOfExcludedApps)) return CenteringEligibility.Excluded;
         if (isManual) return CenteringEligibility.Allowed;
-        var bounds = _boundsService.GetWindowBounds(windowHandle);
+        var bounds = observedBounds ?? _boundsService.GetWindowBounds(windowHandle);
         return bounds.Width >= options.MinWidth && bounds.Height >= options.MinHeight
             ? CenteringEligibility.Allowed : CenteringEligibility.Ineligible;
+    }
+
+    internal string DescribeDiagnosticMetadata(IntPtr windowHandle, bool isManual, string? observedProcess = null)
+    {
+        var state = GetWindowState(windowHandle);
+        var processName = string.IsNullOrEmpty(observedProcess) ? NativeMethods.GetProcessName(windowHandle) : observedProcess;
+        var settings = _settingsService.LoadSettings();
+        var rule = settings.FindRule(processName);
+        var allowDialogs = isManual || rule?.AllowDialogs != false;
+        var facts = _windowDetectionService is WindowDetectionService native
+            ? native.ReadDiagnosticFacts(windowHandle, processName)
+            : null;
+        var detectionReason = facts != null
+            ? WindowDetectionService.ClassifyEligibility(facts, allowDialogs)
+            : "Unknown";
+        var options = WindowWatchOptions.FromSettings(settings, processName);
+        var excluded = !options.Enabled || _applicationExclusionService.IsExcluded(processName);
+        var bounds = _boundsService.GetWindowBounds(windowHandle);
+        var reason = state != WindowState.Normal
+            ? $"State={state}"
+            : string.IsNullOrEmpty(processName)
+                ? "EmptyProcessName"
+                : detectionReason != "Eligible"
+                    ? detectionReason
+                    : excluded && !(isManual && settings.AllowManualCenteringOfExcludedApps)
+                        ? "Excluded"
+                        : !isManual && (bounds.Width < options.MinWidth || bounds.Height < options.MinHeight)
+                            ? $"BelowMinSize({bounds.Width}x{bounds.Height}<{options.MinWidth}x{options.MinHeight})"
+                            : "Allowed";
+        var factText = facts?.FormatDiagnosticSummary() ?? "facts=unavailable";
+        return $"state={state} reason={reason} {factText} visibleSize={bounds.Width}x{bounds.Height}";
     }
 
     public bool IsFullscreen(IntPtr windowHandle)

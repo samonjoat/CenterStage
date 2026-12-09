@@ -8,6 +8,60 @@ public sealed class WindowMonitorCandidateTests
     private static WindowMonitor Create(WindowTestSource source, WindowTestSignals signals) =>
         new(source, signals, () => new AppSettings(), TimeSpan.FromMilliseconds(10));
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InterruptedScan_RemembersUserMoveAndAcceptsLaterFreshWindow(bool throws)
+    {
+        var source = new WindowTestSource();
+        using var signals = new WindowTestSignals();
+        var clock = new ManualWindowClock();
+        using var monitor = new WindowMonitor(source, signals, () => new AppSettings(), TimeSpan.FromMinutes(1), clock);
+        var failure = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reserved = new System.Collections.Concurrent.ConcurrentQueue<IntPtr>();
+        var moved = WindowTestSource.Window();
+        var next = WindowTestSource.Window(handle: 2);
+        var fail = 0;
+        source.OnCapture = () =>
+        {
+            if (Interlocked.Exchange(ref fail, 0) != 0)
+            {
+                if (throws) throw new System.IO.IOException("capture interrupted");
+                return new(false, []);
+            }
+            clock.Advance(350);
+            return Volatile.Read(ref source.Current);
+        };
+        monitor.DetectionStateChanged += () =>
+        {
+            if (monitor.DetectionError != null) failure.TrySetResult();
+            else recovered.TrySetResult();
+        };
+        monitor.NewWindowsDetected += (_, handles) =>
+        {
+            foreach (var handle in handles)
+                if (monitor.TryReserve(handle) is { } reservation)
+                {
+                    reserved.Enqueue(handle);
+                    monitor.Complete(reservation, true, true);
+                    if (handle == next.Identity.Handle) fresh.TrySetResult();
+                }
+        };
+        monitor.StartMonitoring();
+        source.Set(moved);
+        Volatile.Write(ref fail, 1);
+        signals.Emit(new(moved.Identity.Handle, WindowSignalKind.MoveStarted, moved.Identity.ThreadId));
+        await failure.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        signals.Emit(new(moved.Identity.Handle, WindowSignalKind.MoveEnded, moved.Identity.ThreadId));
+        await recovered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        source.Set(moved, next);
+        signals.Emit(new(next.Identity.Handle, WindowSignalKind.Created));
+        await fresh.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(new[] { next.Identity.Handle }, reserved.ToArray());
+    }
+
     [Fact]
     public async Task MoveSignal_InvalidatesReadyCandidateBeforeTheWorkerProcessesAnotherScan()
     {

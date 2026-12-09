@@ -14,6 +14,48 @@ namespace CenterStage.WPF.Tests;
 [Collection("Application resources")]
 public sealed class ExclusionRenderingTests
 {
+    [Fact]
+    public Task ExclusionSearch_FiltersWithoutChangingSavedRules()
+    {
+        return WpfTestThread.Run(async () =>
+        {
+            var directory = System.IO.Directory.CreateTempSubdirectory("CenterStage.Tests.");
+            var path = System.IO.Path.Combine(directory.FullName, "settings.json");
+            try
+            {
+                using var settings = new CenterStage.Core.Settings.SettingsService(path);
+                using var theme = new CenterStage.Core.Services.ThemeService(settings, () => false, false);
+                using var model = new CenterStage.WPF.ViewModels.SettingsViewModel(settings.LoadSettings(), settings, theme);
+                string[] expected = ["editor.exe", "player.exe"];
+                foreach (var name in expected) model.AddExclusion(name);
+                var page = new ExclusionsPage { DataContext = model };
+                page.Resources.MergedDictionaries.Add(WpfTestResources.Create());
+                var window = new Window { Content = page, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
+                try
+                {
+                    window.Show(); await Idle();
+                    var search = Assert.IsType<TextBox>(page.FindName("SearchTextBox"));
+                    var list = Assert.IsType<ListBox>(page.FindName("ExclusionListBox"));
+                    Assert.Equal(expected, list.Items.Cast<string>().Order());
+                    search.Text = "  DiT  "; await Idle();
+                    Assert.Equal("editor.exe", Assert.Single(list.Items.Cast<string>()));
+                    AssertSavedRules();
+                    search.Clear(); await Idle();
+                    Assert.Equal(expected, list.Items.Cast<string>().Order());
+                    AssertSavedRules();
+                }
+                finally { window.Close(); }
+
+                void AssertSavedRules()
+                {
+                    using var reopened = new CenterStage.Core.Settings.SettingsService(path);
+                    Assert.Equal(expected, reopened.LoadSettings().GetExcludedApplications().Order());
+                }
+            }
+            finally { directory.Delete(true); }
+        }, TestContext.Current.CancellationToken);
+    }
+
     [Theory]
     [InlineData("Light")]
     [InlineData("Dark")]
@@ -64,8 +106,27 @@ public sealed class ExclusionRenderingTests
                     var last = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(9));
                     // Selection belongs to the item-data peer exposed by the list,
                     // rather than the realized container's visual-only peer.
-                    var peer = FrameworkElementAutomationPeer.CreatePeerForElement(list)!.GetChildren()
-                        .Single(child => child.GetName() == (string)list.Items[9]);
+                    var listPeer = FrameworkElementAutomationPeer.CreatePeerForElement(list)!;
+                    // The list peer caches its children between rounds. Each round replaces ItemsSource with
+                    // new, equal strings, so a cached item peer can outlive its weakly held data item and
+                    // report an empty name (seen on the GitHub runner). Read the list's current children.
+                    listPeer.ResetChildrenCache();
+                    var children = listPeer.GetChildren() ?? new List<AutomationPeer>();
+                    var matches = children.Where(child => child.GetName() == (string)list.Items[9]).ToList();
+                    if (matches.Count != 1)
+                    {
+                        // Diagnostics only: the failure below stands regardless of what a fresh read shows.
+                        var cached = string.Join(", ", children.Select(child => child is ItemAutomationPeer itemPeer
+                            ? $"'{child.GetName()}' item {(itemPeer.Item is null ? "gone" : "alive")}" : child.GetType().Name));
+                        var realized = string.Join(", ", Enumerable.Range(0, list.Items.Count).Where(i => list.ItemContainerGenerator.ContainerFromIndex(i) != null));
+                        listPeer.ResetChildrenCache();
+                        var fresh = listPeer.GetChildren() ?? new List<AutomationPeer>();
+                        Assert.Fail($"Expected exactly one automation child named '{list.Items[9]}' at width {width}, found {matches.Count}. " +
+                            $"ClientsAreListening={AutomationInteropProvider.ClientsAreListening}; cached children ({children.Count}): {cached}; " +
+                            $"realized indexes: {realized}; fresh read after ResetChildrenCache ({fresh.Count}): " +
+                            string.Join(", ", fresh.Select(child => $"'{child.GetName()}'")));
+                    }
+                    var peer = matches[0];
                     Assert.IsAssignableFrom<ISelectionItemProvider>(peer.GetPattern(PatternInterface.SelectionItem)).Select();
                     await Idle();
                     Assert.Equal(9, list.SelectedIndex);
@@ -108,8 +169,9 @@ public sealed class ExclusionRenderingTests
         foreach (var point in new[] { new Point(2, 2), new Point(frame.ActualWidth - 2, 2),
             new Point(2, frame.ActualHeight - 2), new Point(frame.ActualWidth - 2, frame.ActualHeight - 2) })
         {
-            int x = (int)Math.Floor((origin.X + point.X) * scale);
-            int y = (int)Math.Floor((origin.Y + point.Y) * scale);
+            double dx = (origin.X + point.X) * scale, dy = (origin.Y + point.Y) * scale;
+            int x = point.X > frame.ActualWidth / 2 ? (int)Math.Floor(dx) : (int)Math.Ceiling(dx) - 1;
+            int y = point.Y > frame.ActualHeight / 2 ? (int)Math.Floor(dy) : (int)Math.Ceiling(dy) - 1;
             var expected = Pixel(reference, x, y); var observed = Pixel(actual, x, y);
             if (expected.Zip(observed).Any(pair => Math.Abs(pair.First - pair.Second) > 2)) count++;
         }

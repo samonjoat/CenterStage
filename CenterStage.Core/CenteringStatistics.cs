@@ -10,6 +10,9 @@ namespace CenterStage.Core;
 /// </summary>
 public class CenteringStatistics
 {
+    public Guid ResetId { get; set; }
+    public Guid Revision { get; set; }
+
     [System.Text.Json.Serialization.JsonIgnore]
     public string? PersistenceError { get; set; }
     /// <summary>
@@ -140,13 +143,79 @@ public class CenteringStatistics
         CenteringEvents.Clear();
     }
 
+    // An acknowledged snapshot belongs to this writer only. Never subtract another desktop's counters.
+    internal CenteringStatistics ChangesSince(CenteringStatistics? acknowledged)
+    {
+        if (acknowledged == null || acknowledged.ResetId != ResetId) return Clone();
+        var attempts = TotalCenteringAttempts - acknowledged.TotalCenteringAttempts;
+        var change = new CenteringStatistics
+        {
+            ResetId = ResetId, TotalCenteringAttempts = attempts,
+            SuccessfulCenterings = SuccessfulCenterings - acknowledged.SuccessfulCenterings,
+            FailedCenterings = FailedCenterings - acknowledged.FailedCenterings,
+            AutoCenteredWindows = AutoCenteredWindows - acknowledged.AutoCenteredWindows,
+            ManualCenteredWindows = ManualCenteredWindows - acknowledged.ManualCenteredWindows,
+            SkippedDueToExclusions = SkippedDueToExclusions - acknowledged.SkippedDueToExclusions
+        };
+        if (attempts == 0) return change;
+        var ticks = (decimal)AverageResponseTime.Ticks * TotalCenteringAttempts -
+                    (decimal)acknowledged.AverageResponseTime.Ticks * acknowledged.TotalCenteringAttempts;
+        change.AverageResponseTime = TimeSpan.FromTicks((long)Math.Max(0, ticks / attempts));
+        if (change.SuccessfulCenterings > 0) change.LastCenteringTime = LastCenteringTime;
+        foreach (var (name, count) in ApplicationCounts)
+        {
+            var added = count - acknowledged.ApplicationCounts.GetValueOrDefault(name);
+            if (added > 0) change.ApplicationCounts[name] = added;
+        }
+        change.CenteringEvents = CenteringEvents.Where(e => e.SessionSequence > acknowledged.TotalCenteringAttempts)
+            .Select(CloneEvent).ToList();
+        return change;
+    }
+
+    internal static CenteringStatistics Combine(CenteringStatistics? history, CenteringStatistics activity)
+    {
+        var result = activity.Clone();
+        if (history == null) return result;
+        var total = checked(history.TotalCenteringAttempts + activity.TotalCenteringAttempts);
+        if (total > 0)
+            result.AverageResponseTime = TimeSpan.FromTicks((long)(
+                ((decimal)history.AverageResponseTime.Ticks * history.TotalCenteringAttempts +
+                 (decimal)activity.AverageResponseTime.Ticks * activity.TotalCenteringAttempts) / total));
+        result.TotalCenteringAttempts = total;
+        result.SuccessfulCenterings += history.SuccessfulCenterings;
+        result.FailedCenterings += history.FailedCenterings;
+        result.ManualCenteredWindows += history.ManualCenteredWindows;
+        result.AutoCenteredWindows += history.AutoCenteredWindows;
+        result.SkippedDueToExclusions += history.SkippedDueToExclusions;
+        if (history.LastCenteringTime > result.LastCenteringTime) result.LastCenteringTime = history.LastCenteringTime;
+        foreach (var (name, count) in history.ApplicationCounts)
+            result.ApplicationCounts[name] = checked(result.ApplicationCounts.GetValueOrDefault(name) + count);
+        result.CenteringEvents.InsertRange(0, history.CenteringEvents.Select(CloneEvent));
+        result.PruneOldEvents();
+        return result;
+    }
+
+    private static CenteringEvent CloneEvent(CenteringEvent item) => new()
+    {
+        Timestamp = item.Timestamp, ProcessName = item.ProcessName, SessionSequence = item.SessionSequence,
+        WasSuccessful = item.WasSuccessful, IsManual = item.IsManual
+    };
+
     /// <summary>
     /// Creates a copy of the current statistics.
     /// </summary>
     public CenteringStatistics Clone()
     {
+        var result = CopyCounters();
+        result.CenteringEvents = CenteringEvents.Select(CloneEvent).ToList();
+        return result;
+    }
+
+    internal CenteringStatistics CopyCounters()
+    {
         return new CenteringStatistics
         {
+            ResetId = ResetId, Revision = Revision,
             TotalCenteringAttempts = TotalCenteringAttempts,
             SuccessfulCenterings = SuccessfulCenterings,
             FailedCenterings = FailedCenterings,
@@ -157,14 +226,7 @@ public class CenteringStatistics
             SkippedDueToExclusions = SkippedDueToExclusions,
             Uptime = Uptime,
             PersistenceError = PersistenceError,
-            ApplicationCounts = new Dictionary<string, int>(ApplicationCounts),
-            CenteringEvents = CenteringEvents.Select(item => new CenteringEvent
-            {
-                Timestamp = item.Timestamp,
-                ProcessName = item.ProcessName,
-                WasSuccessful = item.WasSuccessful,
-                IsManual = item.IsManual
-            }).ToList()
+            ApplicationCounts = new Dictionary<string, int>(ApplicationCounts)
         };
     }
 }

@@ -8,6 +8,8 @@ using System.Windows.Media.Imaging;
 using CenterStage.Core.Native;
 using CenterStage.Core.Settings;
 using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
+using System.Text;
 
 namespace CenterStage.WPF.Services;
 
@@ -71,14 +73,49 @@ internal static class NativeApplicationIcon
 
     internal static ImageSource? ExtractLocal(string path)
     {
-        if (!IsLocalPath(path) || !File.Exists(path)) return null;
-        var handle = ExtractIconW(IntPtr.Zero, path, 0);
-        if (handle == IntPtr.Zero || handle == new IntPtr(1)) return null;
-        using var owned = new OwnedIconHandle(handle);
-        var bitmap = Imaging.CreateBitmapSourceFromHIcon(owned.DangerousGetHandle(), Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-        bitmap.Freeze();
-        return bitmap;
+        if (!IsLocalPath(path)) return null;
+        path = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(path)!;
+        var volume = new StringBuilder(64);
+        if (!GetVolumeNameForVolumeMountPointW(root, volume, volume.Capacity)) return null;
+        var current = volume.ToString();
+        if (!current.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase)) return null;
+
+        // Open each component without following redirects. Keep the chain pinned through shell extraction.
+        var handles = new List<SafeFileHandle>();
+        try
+        {
+            foreach (var part in path[root.Length..].Split(Path.DirectorySeparatorChar))
+            {
+                if (part.Length == 0 || part.Contains(':')) return null;
+                current = Path.Combine(current, part);
+                const uint readAttributes = 0x80, openExisting = 3;
+                const uint noFollow = 0x00200000, directorySupport = 0x02000000;
+                var file = CreateFileW(current, readAttributes, FileShare.Read, IntPtr.Zero, openExisting,
+                    noFollow | directorySupport, IntPtr.Zero);
+                handles.Add(file);
+                if (file.IsInvalid || !GetFileInformationByHandleEx(file, 9, out var attributes, 8) ||
+                    (attributes.Attributes & FileAttributes.ReparsePoint) != 0) return null;
+            }
+            var handle = ExtractIconW(IntPtr.Zero, current, 0);
+            if (handle == IntPtr.Zero || handle == new IntPtr(1)) return null;
+            using var owned = new OwnedIconHandle(handle);
+            var bitmap = Imaging.CreateBitmapSourceFromHIcon(owned.DangerousGetHandle(), Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            bitmap.Freeze();
+            return bitmap;
+        }
+        finally { foreach (var file in handles) file.Dispose(); }
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AttributeTag { public FileAttributes Attributes; public uint ReparseTag; }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern bool GetVolumeNameForVolumeMountPointW(string root, StringBuilder volume, int length);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share, IntPtr security,
+        uint creation, uint flags, IntPtr template);
+    [DllImport("kernel32.dll")]
+    private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int kind, out AttributeTag info, uint size);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr ExtractIconW(IntPtr instance, string file, uint index);

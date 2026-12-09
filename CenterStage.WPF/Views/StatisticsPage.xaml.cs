@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text;
+
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -20,10 +20,16 @@ namespace CenterStage.WPF.Views
     {
         private StatisticsViewModel? _viewModel;
         private ICenteringService? _centeringService;
+        private int _refreshQueued;
+        private bool _resetPending;
         private TimePeriod _selectedPeriod;
 
-        public StatisticsPage()
+        private readonly Services.StatisticsResetCommand _reset;
+        public StatisticsPage() : this((System.Windows.Application.Current as App)?.StatisticsReset ?? new()) { }
+
+        internal StatisticsPage(Services.StatisticsResetCommand reset)
         {
+            _reset = reset;
             InitializeComponent();
 
             // Subscribe to Loaded/Unloaded events for event management
@@ -52,7 +58,7 @@ namespace CenterStage.WPF.Views
 
                     // Subscribe to statistics changes AFTER ViewModel is set (prevents race condition)
                     _centeringService.StatisticsChanged += OnStatisticsChanged;
-                    _viewModel.UpdateStats(_centeringService.GetStats());
+                    _viewModel.AdoptStats(_centeringService.GetStats());
                 }
                 else
                 {
@@ -97,31 +103,13 @@ namespace CenterStage.WPF.Views
 
         private void OnStatisticsChanged(object? sender, EventArgs e)
         {
-            // Early null checks (safe from any thread)
-            if (_viewModel == null || _centeringService == null)
-                return;
-
-            // Update UI on UI thread
-            try
+            if (Dispatcher.HasShutdownStarted || Interlocked.Exchange(ref _refreshQueued, 1) != 0) return;
+            Dispatcher.BeginInvoke(new Action(() =>
             {
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    // Check if page is still loaded (must be done on UI thread)
-                    if (this.IsLoaded && _viewModel != null && _centeringService != null)
-                    {
-                        var updatedStats = _centeringService.GetStats();
-                        _viewModel.UpdateStats(updatedStats);
-                    }
-                }));
-            }
-            catch (System.Threading.Tasks.TaskCanceledException)
-            {
-                // Ignore - page was disposed during Dispatcher.Invoke
-            }
-            catch (Exception)
-            {
-                // Ignore any other exceptions (page might be disposing)
-            }
+                Volatile.Write(ref _refreshQueued, 0);
+                if (IsLoaded && _viewModel != null && _centeringService != null)
+                    _viewModel.AdoptStats(_centeringService.GetStats());
+            }));
         }
 
         private void TimePeriodButton_Click(object sender, RoutedEventArgs e)
@@ -152,51 +140,34 @@ namespace CenterStage.WPF.Views
             }
         }
 
-        private void ResetStats_Click(object sender, RoutedEventArgs e)
+        private async void ResetStats_Click(object sender, RoutedEventArgs e)
         {
+            if (_resetPending || _centeringService is not { } service) return;
+            var confirmed = System.Windows.MessageBox.Show(
+                "Clear all centering history and application counts for this Windows account?",
+                "Reset Statistics", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (confirmed == MessageBoxResult.Yes) await ResetConfirmedAsync(service.ResetStats);
+        }
+
+        internal async Task ResetConfirmedAsync(Action reset)
+        {
+            if (_resetPending) return;
+            _resetPending = true;
+            ResetButton.IsEnabled = false;
+            ResetStatus.Text = "Clearing statistics…";
+            Task? accepted = null;
             try
             {
-                // Show confirmation dialog
-                var result = System.Windows.MessageBox.Show(
-                    "Are you sure you want to reset all statistics?\n\n" +
-                    "This action cannot be undone. All centering history, " +
-                    "application counts, and metrics will be permanently cleared.",
-                    "Reset Statistics",
-                    System.Windows.MessageBoxButton.YesNo,
-                    System.Windows.MessageBoxImage.Warning,
-                    System.Windows.MessageBoxResult.No);
-
-                if (result == System.Windows.MessageBoxResult.Yes)
-                {
-                    // User confirmed - reset statistics
-                    if (_centeringService != null)
-                    {
-                        _centeringService.ResetStats();
-
-                        System.Windows.MessageBox.Show(
-                            "All statistics have been reset successfully.",
-                            "Reset Complete",
-                            System.Windows.MessageBoxButton.OK,
-                            System.Windows.MessageBoxImage.Information);
-                    }
-                    else
-                    {
-                        System.Windows.MessageBox.Show(
-                            "Unable to reset statistics: Service not available.",
-                            "Reset Error",
-                            System.Windows.MessageBoxButton.OK,
-                            System.Windows.MessageBoxImage.Error);
-                    }
-                }
-                // If user clicked No, do nothing
+                accepted = _reset.Start(reset);
+                await accepted;
+                ResetStatus.Text = "Statistics cleared.";
             }
-            catch (Exception ex)
+            catch (Exception ex) { ResetStatus.Text = ex.Message; }
+            finally
             {
-                System.Windows.MessageBox.Show(
-                    $"Failed to reset statistics:\n{ex.Message}",
-                    "Reset Error",
-                    System.Windows.MessageBoxButton.OK,
-                    System.Windows.MessageBoxImage.Error);
+                if (IsLoaded && accepted != null) _reset.Acknowledge(accepted);
+                _resetPending = false;
+                ResetButton.IsEnabled = true;
             }
         }
 
@@ -213,25 +184,7 @@ namespace CenterStage.WPF.Views
 
                 if (saveFileDialog.ShowDialog() == true)
                 {
-                    var csv = new StringBuilder();
-                    csv.AppendLine(CsvRow.Format("Metric", "Value"));
-                    csv.AppendLine(CsvRow.Format("Windows Centered", (_viewModel?.WindowsCentered ?? 0).ToString()));
-                    csv.AppendLine(CsvRow.Format("Manual Centerings", (_viewModel?.ManualCenterings ?? 0).ToString()));
-                    csv.AppendLine(CsvRow.Format("Success Rate", _viewModel?.SuccessRate ?? "0%"));
-                    csv.AppendLine(CsvRow.Format("Average Time", _viewModel?.AverageTime ?? "0ms"));
-                    csv.AppendLine();
-                    csv.AppendLine(CsvRow.Format("Top Applications"));
-                    csv.AppendLine(CsvRow.Format("App Name", "Count"));
-
-                    if (_viewModel?.TopApplications != null)
-                    {
-                        foreach (var app in _viewModel.TopApplications)
-                        {
-                            csv.AppendLine(CsvRow.Format(app.AppName, app.Count.ToString()));
-                        }
-                    }
-
-                    File.WriteAllText(saveFileDialog.FileName, csv.ToString());
+                    File.WriteAllText(saveFileDialog.FileName, StatisticsExport.Format(_viewModel));
 
                     System.Windows.MessageBox.Show(
                         $"Statistics exported successfully to:\n{saveFileDialog.FileName}",

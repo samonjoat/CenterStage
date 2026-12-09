@@ -6,6 +6,17 @@ public enum CenteringStatus { Centered, Skipped, Canceled, Failed, Unresponsive,
 public readonly record struct CenteringOutcome(CenteringStatus Status, bool Attempted, int NativeError = 0)
 {
     public bool Success => Status == CenteringStatus.Centered;
+    internal bool IsAccessDenied => Status == CenteringStatus.Failed && NativeError == 5;
+    internal bool IsPermanentFailure => Status == CenteringStatus.Failed && NativeError is 5 or 6 or 1400;
+    internal string FailureDescription => NativeError switch
+    {
+        5 => "Access denied",
+        6 or 1400 => "Window is no longer available",
+        1460 => "Windows timed out waiting for the window",
+        0 when Status == CenteringStatus.Unresponsive => "Window is not responding",
+        0 => Status.ToString(),
+        _ => $"Windows error {NativeError}"
+    };
 }
 
 /// <summary>

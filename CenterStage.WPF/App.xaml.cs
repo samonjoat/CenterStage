@@ -22,6 +22,7 @@ namespace CenterStage.WPF
         private IThemeService? _themeService;
         private ThemeResourceCoordinator? _themeCoordinator;
         public IServiceProvider? ServiceProvider { get; protected set; }
+        internal StatisticsResetCommand StatisticsReset { get; } = new();
         internal InstanceActivation? Activation { get; set; }
 
         protected override void OnStartup(StartupEventArgs e)
@@ -88,7 +89,9 @@ namespace CenterStage.WPF
                 }
 
                 var settingsService = ServiceProvider.GetRequiredService<ISettingsService>();
-                _systemTrayManager = new SystemTrayManager(_application, settingsService, ServiceProvider, _themeService);
+                (ServiceProvider.GetService<ICenteringService>() as CenteringService)?.ObserveSharedStatistics();
+                (settingsService as SettingsService)?.ObserveSharedSettings();
+                _systemTrayManager = new SystemTrayManager(settingsService, ServiceProvider, _themeService);
                 _systemTrayManager.Initialize();
 
                 Activation?.Listen(Dispatcher, () => _systemTrayManager.ShowSettingsWindow(navigateToGeneral: true));
@@ -108,6 +111,8 @@ namespace CenterStage.WPF
 
         protected override void OnExit(ExitEventArgs e)
         {
+            if (StatisticsReset.Drain() is string resetError)
+                System.Windows.MessageBox.Show(resetError, "Statistics reset", MessageBoxButton.OK, MessageBoxImage.Warning);
             Activation?.Dispose();
             try { _application?.Stop(); }
             finally

@@ -56,9 +56,13 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
                 Directory.CreateDirectory(_options.DirectoryPath);
                 var path = Path.Combine(_options.DirectoryPath,
                     $"debug_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Guid.NewGuid():N}.log");
-                var writer = OpenWriter(path, FileMode.CreateNew);
+                // Existence of this kernel object protects the session across close/reopen during rotation.
+                var lease = new Mutex(false, LeaseName(path), LeaseScope);
+                StreamWriter writer;
+                try { writer = OpenWriter(path, FileMode.CreateNew); }
+                catch { lease.Dispose(); throw; }
                 Volatile.Write(ref _lastError, null);
-                _session = new Session(path, writer, _options.QueueCapacity);
+                _session = new Session(path, writer, lease, _options.QueueCapacity);
                 var session = _session;
                 session.Worker = Task.Run(() => WriteSessionAsync(session));
                 return path;
@@ -180,6 +184,7 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
             try { writer.Dispose(); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             { Volatile.Write(ref _lastError, ex.Message); }
+            finally { session.Lease.Dispose(); }
         }
     }
 
@@ -194,10 +199,22 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
         return Encoding.UTF8.GetString(buffer, 0, usedBytes);
     }
 
+    private static NamedWaitHandleOptions LeaseScope => new() { CurrentUserOnly = true, CurrentSessionOnly = false };
+    private static string LeaseName(string path) => "CenterStage.Log." + Convert.ToHexString(
+        System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant())));
+
+    private static bool HasLiveWriter(string path)
+    {
+        if (!Mutex.TryOpenExisting(LeaseName(path), LeaseScope, out var lease)) return false;
+        lease.Dispose();
+        return true;
+    }
+
     private void PruneFiles(string activePath)
     {
         foreach (var file in new DirectoryInfo(_options.DirectoryPath).GetFiles("debug_*.log")
             .Where(file => !string.Equals(file.FullName, activePath, StringComparison.OrdinalIgnoreCase))
+            .Where(file => !HasLiveWriter(file.FullName))
             .OrderByDescending(file => file.LastWriteTimeUtc).ThenByDescending(file => file.Name)
             .Skip(_options.RetainedFileCount - 1))
         {
@@ -233,10 +250,11 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
         }
     }
 
-    private sealed class Session(string path, StreamWriter writer, int capacity)
+    private sealed class Session(string path, StreamWriter writer, Mutex lease, int capacity)
     {
         public string Path { get; } = path;
         public StreamWriter Writer { get; } = writer;
+        public Mutex Lease { get; } = lease;
         public Channel<LogEntry> Queue { get; } = Channel.CreateBounded<LogEntry>(
             new BoundedChannelOptions(capacity) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
         public Task Worker { get; set; } = Task.CompletedTask;

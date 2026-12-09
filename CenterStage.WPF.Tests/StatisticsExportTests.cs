@@ -1,0 +1,53 @@
+using System.IO;
+using CenterStage.Core;
+using CenterStage.WPF.Models;
+using CenterStage.WPF.ViewModels;
+
+namespace CenterStage.WPF.Tests;
+
+[Collection("Application resources")]
+public sealed class StatisticsExportTests
+{
+    [Fact]
+    public Task AverageTimeExportsWithDecimalComma() => WpfTestThread.Run(() =>
+    {
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+            using var report = new StatisticsViewModel(new CenteringStatistics
+            {
+                AverageResponseTime = TimeSpan.FromMilliseconds(42.5)
+            });
+            var row = Assert.Single(StatisticsExport.Format(report).Split(Environment.NewLine),
+                line => line.StartsWith("\"Average Time\",", StringComparison.Ordinal));
+            Assert.Equal("\"Average Time\",\"42,5ms\"", row);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = previous; }
+        return Task.CompletedTask;
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task StatisticsExport_MatchesDisplayedMetricsAndApplications() => WpfTestThread.Run(() =>
+    {
+        using var report = new StatisticsViewModel(new CenteringStatistics
+        {
+            SuccessfulCenterings = 9, ManualCenteredWindows = 3, TotalCenteringAttempts = 12,
+            AverageResponseTime = TimeSpan.FromMilliseconds(42.5),
+            ApplicationCounts = { ["notepad.exe"] = 2, ["editor, pro.exe"] = 7 }
+        });
+        using var rows = new StringReader(StatisticsExport.Format(report));
+        Assert.Equal("\"Metric\",\"Value\"", rows.ReadLine());
+        Assert.Equal("\"Windows Centered\",\"9\"", rows.ReadLine());
+        Assert.Equal("\"Manual Centerings\",\"3\"", rows.ReadLine());
+        Assert.Equal($"\"Success Rate\",\"{report.SuccessRate}\"", rows.ReadLine());
+        Assert.Equal($"\"Average Time\",\"{report.AverageTime}\"", rows.ReadLine());
+        Assert.Equal(string.Empty, rows.ReadLine());
+        Assert.Equal("\"Top Applications\"", rows.ReadLine());
+        Assert.Equal("\"App Name\",\"Count\"", rows.ReadLine());
+        Assert.Equal("\"Editor, pro\",\"7\"", rows.ReadLine());
+        Assert.Equal("\"Notepad\",\"2\"", rows.ReadLine());
+        Assert.Null(rows.ReadLine());
+        return Task.CompletedTask;
+    }, TestContext.Current.CancellationToken);
+}

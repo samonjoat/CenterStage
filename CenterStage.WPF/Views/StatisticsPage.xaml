@@ -5,9 +5,47 @@
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
              xmlns:views="clr-namespace:CenterStage.WPF.Views"
              Background="{DynamicResource Surface.Window}">
+    <UserControl.Resources>
+        <Style x:Key="CollapsibleNoticeText" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+                <Trigger Property="Text" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
 
-<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Margin="24">
+        <Style x:Key="MetricTile" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource App.SurfaceAlt}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CornerRadius.Medium}"/>
+            <Setter Property="Padding" Value="14,12"/>
+        </Style>
+
+        <Style x:Key="MetricValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+
+        <Style x:Key="MetricLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text.Muted}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="24,16,24,20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -16,27 +54,34 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Title -->
-            <StackPanel Grid.Row="0" Margin="0,0,0,24">
-                <TextBlock Text="Statistics" Style="{StaticResource TitleText}"/>
-                <TextBlock Text="{Binding PersistenceError}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource Text.Primary}"
-                           AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HelpText="Statistics persistence status" helpers:StatusAnnouncement.Enabled="True"/>
-                <TextBlock Text="{Binding TimelineError}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource Text.Primary}"
-                           AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HelpText="Activity chart status" helpers:StatusAnnouncement.Enabled="True"/>
+            <!-- Collapsible Status / Error Notices (zero height when healthy) -->
+            <StackPanel Grid.Row="0">
+                <TextBlock Text="{Binding PersistenceError}"
+                           Style="{StaticResource CollapsibleNoticeText}"
+                           AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                           AutomationProperties.HelpText="Statistics persistence status"
+                           helpers:StatusAnnouncement.Enabled="True"/>
+                <TextBlock x:Name="ResetStatus"
+                           Style="{StaticResource CollapsibleNoticeText}"
+                           AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                           helpers:StatusAnnouncement.Enabled="True"/>
+                <TextBlock Text="{Binding TimelineError}"
+                           Style="{StaticResource CollapsibleNoticeText}"
+                           AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                           AutomationProperties.HelpText="Activity chart status"
+                           helpers:StatusAnnouncement.Enabled="True"/>
             </StackPanel>
 
             <!-- KEY METRICS Section -->
             <Border Grid.Row="1"
                     Style="{StaticResource CardSurface}"
-                    Margin="0,0,0,24">
+                    Padding="18,16"
+                    Margin="0,0,0,16">
                 <StackPanel>
                     <TextBlock Text="KEY METRICS"
-                               FontSize="11"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource Text.Muted}"
-                               Margin="0,0,0,16"/>
+                               AutomationProperties.HeadingLevel="Level2"
+                               Style="{StaticResource SectionHeader}"
+                               Margin="0,0,0,12"/>
 
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -50,123 +95,54 @@
                         </Grid.RowDefinitions>
 
                         <!-- Windows Centered -->
-                        <Border Grid.Column="0" Grid.Row="0"
-                                Background="{DynamicResource App.SurfaceAlt}"
-                                BorderBrush="{DynamicResource Border.Default}"
-                                BorderThickness="1"
-                                CornerRadius="{DynamicResource CornerRadius.Medium}"
-                                Padding="20"
-                                Margin="0,0,8,8">
+                        <Border Grid.Column="0" Grid.Row="0" Style="{StaticResource MetricTile}" Margin="0,0,6,8">
                             <StackPanel>
-                                <TextBlock Text="{Binding WindowsCentered, FallbackValue=0}"
-                                           FontSize="24"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource Text.Primary}"
-                                           Margin="0,0,0,4"/>
-                                <TextBlock Text="Windows Centered"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource Text.Muted}"/>
+                                <TextBlock Text="{Binding WindowsCentered, FallbackValue=0}" Style="{StaticResource MetricValue}"/>
+                                <TextBlock Text="Windows Centered" Style="{StaticResource MetricLabel}"/>
                             </StackPanel>
                         </Border>
 
-                        <!-- Successful manual placements -->
-                        <Border Grid.Column="1" Grid.Row="0"
-                                Background="{DynamicResource App.SurfaceAlt}"
-                                BorderBrush="{DynamicResource Border.Default}"
-                                BorderThickness="1"
-                                CornerRadius="{DynamicResource CornerRadius.Medium}"
-                                Padding="20"
-                                Margin="4,0,4,8">
+                        <!-- Manual Centerings -->
+                        <Border Grid.Column="1" Grid.Row="0" Style="{StaticResource MetricTile}" Margin="3,0,3,8">
                             <StackPanel>
-                                <TextBlock Text="{Binding ManualCenterings, FallbackValue=0}"
-                                           FontSize="24"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource Text.Primary}"
-                                           Margin="0,0,0,4"/>
-                                <TextBlock Text="Manual Centerings"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource Text.Muted}"/>
+                                <TextBlock Text="{Binding ManualCenterings, FallbackValue=0}" Style="{StaticResource MetricValue}"/>
+                                <TextBlock Text="Manual Centerings" Style="{StaticResource MetricLabel}"/>
                             </StackPanel>
                         </Border>
 
                         <!-- Success Rate -->
-                        <Border Grid.Column="2" Grid.Row="0"
-                                Background="{DynamicResource App.SurfaceAlt}"
-                                BorderBrush="{DynamicResource Border.Default}"
-                                BorderThickness="1"
-                                CornerRadius="{DynamicResource CornerRadius.Medium}"
-                                Padding="20"
-                                Margin="8,0,0,8">
+                        <Border Grid.Column="2" Grid.Row="0" Style="{StaticResource MetricTile}" Margin="6,0,0,8">
                             <StackPanel>
-                                <TextBlock Text="{Binding SuccessRate, FallbackValue=0%}"
-                                           FontSize="24"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource Text.Primary}"
-                                           Margin="0,0,0,4"/>
-                                <TextBlock Text="Success Rate"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource Text.Muted}"/>
+                                <TextBlock Text="{Binding SuccessRate, FallbackValue=0%}" Style="{StaticResource MetricValue}"/>
+                                <TextBlock Text="Success Rate" Style="{StaticResource MetricLabel}"/>
                             </StackPanel>
                         </Border>
 
                         <!-- Average Time -->
-                        <Border Grid.Column="0" Grid.Row="1"
-                                Background="{DynamicResource App.SurfaceAlt}"
-                                BorderBrush="{DynamicResource Border.Default}"
-                                BorderThickness="1"
-                                CornerRadius="{DynamicResource CornerRadius.Medium}"
-                                Padding="20"
-                                Margin="0,0,8,0">
+                        <Border Grid.Column="0" Grid.Row="1" Style="{StaticResource MetricTile}" Margin="0,0,6,0">
                             <StackPanel>
-                                <TextBlock Text="{Binding AverageTime, FallbackValue=0ms}"
-                                           FontSize="24"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource Text.Primary}"
-                                           Margin="0,0,0,4"/>
-                                <TextBlock Text="Average Time"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource Text.Muted}"/>
+                                <TextBlock Text="{Binding AverageTime, FallbackValue=0ms}" Style="{StaticResource MetricValue}"/>
+                                <TextBlock Text="Average Time" Style="{StaticResource MetricLabel}"/>
                             </StackPanel>
                         </Border>
 
-                        <!-- Failed Centerings -->
-                        <Border Grid.Column="1" Grid.Row="1"
-                                Background="{DynamicResource App.SurfaceAlt}"
-                                BorderBrush="{DynamicResource Border.Default}"
-                                BorderThickness="1"
-                                CornerRadius="{DynamicResource CornerRadius.Medium}"
-                                Padding="20"
-                                Margin="4,0,4,0">
+                        <!-- Failed Attempts -->
+                        <Border Grid.Column="1" Grid.Row="1" Style="{StaticResource MetricTile}" Margin="3,0,3,0">
                             <StackPanel>
-                                <TextBlock Text="{Binding FailedCenterings, FallbackValue=0}"
-                                           FontSize="24"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource Text.Primary}"
-                                           Margin="0,0,0,4"/>
-                                <TextBlock Text="Failed Attempts"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource Text.Muted}"/>
+                                <TextBlock Text="{Binding FailedCenterings, FallbackValue=0}" Style="{StaticResource MetricValue}"/>
+                                <TextBlock Text="Failed Attempts" Style="{StaticResource MetricLabel}"/>
                             </StackPanel>
                         </Border>
 
                         <!-- Last Centering -->
-                        <Border Grid.Column="2" Grid.Row="1"
-                                Background="{DynamicResource App.SurfaceAlt}"
-                                BorderBrush="{DynamicResource Border.Default}"
-                                BorderThickness="1"
-                                CornerRadius="{DynamicResource CornerRadius.Medium}"
-                                Padding="20"
-                                Margin="8,0,0,0">
+                        <Border Grid.Column="2" Grid.Row="1" Style="{StaticResource MetricTile}" Margin="6,0,0,0">
                             <StackPanel>
                                 <TextBlock Text="{Binding LastCentering, FallbackValue=Never}"
-                                           FontSize="24"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource Text.Primary}"
+                                           Style="{StaticResource MetricValue}"
+                                           FontSize="19"
                                            TextWrapping="NoWrap"
-                                           Margin="0,0,0,4"/>
-                                <TextBlock Text="Last Centering"
-                                           FontSize="12"
-                                           Foreground="{DynamicResource Text.Muted}"/>
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                <TextBlock Text="Last Centering" Style="{StaticResource MetricLabel}"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -176,50 +152,61 @@
             <!-- ACTIVITY TIMELINE Section -->
             <Border Grid.Row="2"
                     Style="{StaticResource CardSurface}"
-                    Margin="0,0,0,24">
+                    Padding="18,16"
+                    Margin="0,0,0,16">
                 <StackPanel>
-                    <!-- Section Header with Time Period Buttons -->
-                    <Grid Margin="0,0,0,16">
+                    <Grid Margin="0,0,0,12">
                         <TextBlock Text="ACTIVITY TIMELINE"
-                                   FontSize="11"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Text.Muted}"
+                                   AutomationProperties.HeadingLevel="Level2"
+                                   Style="{StaticResource SectionHeader}"
                                    VerticalAlignment="Center"/>
 
-                        <!-- Time Period Toggle Buttons -->
-                        <StackPanel Orientation="Horizontal"
-                                   HorizontalAlignment="Right">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <StackPanel.Resources>
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+                                    <Setter Property="AutomationProperties.Name">
+                                        <Setter.Value>
+                                            <MultiBinding StringFormat="{}{0}, {1}">
+                                                <Binding Path="Content" RelativeSource="{RelativeSource Self}"/>
+                                                <Binding Path="ToolTip" RelativeSource="{RelativeSource Self}"/>
+                                            </MultiBinding>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </StackPanel.Resources>
                             <ToggleButton x:Name="TodayButton"
-                                         Content="24h"
-                                         Height="32"
-                                         MinWidth="70"
-                                         IsChecked="True"
-                                         Click="TimePeriodButton_Click"
-                                         ToolTip="Last 24 hours"
-                                         Margin="0,0,8,0"/>
+                                          Content="24h"
+                                          Height="28"
+                                          MinWidth="54"
+                                          Padding="10,4"
+                                          IsChecked="True"
+                                          Click="TimePeriodButton_Click"
+                                          ToolTip="Last 24 hours"
+                                          Margin="0,0,6,0"/>
                             <ToggleButton x:Name="WeekButton"
-                                         Content="7d"
-                                         Height="32"
-                                         MinWidth="70"
-                                         Click="TimePeriodButton_Click"
-                                         ToolTip="Last 7 days"
-                                         Margin="0,0,8,0"/>
+                                          Content="7d"
+                                          Height="28"
+                                          MinWidth="54"
+                                          Padding="10,4"
+                                          Click="TimePeriodButton_Click"
+                                          ToolTip="Last 7 days"
+                                          Margin="0,0,6,0"/>
                             <ToggleButton x:Name="MonthButton"
-                                         Content="30d"
-                                         Height="32"
-                                         MinWidth="70"
-                                         Click="TimePeriodButton_Click"
-                                         ToolTip="Last 30 days"/>
+                                          Content="30d"
+                                          Height="28"
+                                          MinWidth="54"
+                                          Padding="10,4"
+                                          Click="TimePeriodButton_Click"
+                                          ToolTip="Last 30 days"/>
                         </StackPanel>
                     </Grid>
 
-                    <!-- Chart Container -->
                     <Border Background="{DynamicResource App.SurfaceAlt}"
                             BorderBrush="{DynamicResource Border.Default}"
                             BorderThickness="1"
                             CornerRadius="{DynamicResource CornerRadius.Medium}"
-                            Height="250"
-                            Padding="8">
+                            Height="230"
+                            Padding="10,8">
                         <views:ActivityTimeline/>
                     </Border>
                 </StackPanel>
@@ -228,57 +215,74 @@
             <!-- TOP APPLICATIONS Section -->
             <Border Grid.Row="3"
                     Style="{StaticResource CardSurface}"
-                    Margin="0,0,0,24">
+                    Padding="18,16"
+                    Margin="0,0,0,16">
                 <StackPanel>
                     <TextBlock Text="TOP APPLICATIONS"
-                               FontSize="11"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource Text.Muted}"
-                               Margin="0,0,0,16"/>
+                               AutomationProperties.HeadingLevel="Level2"
+                               Style="{StaticResource SectionHeader}"
+                               Margin="0,0,0,12"/>
+
+                    <TextBlock Text="No centering activity recorded yet."
+                               FontSize="12.5"
+                               Foreground="{DynamicResource Text.Muted}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TopApplications.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
 
                     <ItemsControl ItemsSource="{Binding TopApplications}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Grid Margin="0,0,0,12">
+                                <Grid Margin="0,0,0,9">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="100"/>
+                                        <ColumnDefinition Width="132"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
 
-                                    <!-- App Icon -->
                                     <materialDesign:PackIcon Grid.Column="0"
-                                                            Kind="{Binding Icon}"
-                                                            Width="20"
-                                                            Height="20"
-                                                            Foreground="{DynamicResource Text.Primary}"
-                                                            VerticalAlignment="Center"
-                                                            Margin="0,0,12,0"/>
+                                                             Kind="{Binding Icon}"
+                                                             Width="18"
+                                                             Height="18"
+                                                             Foreground="{DynamicResource Text.Muted}"
+                                                             VerticalAlignment="Center"
+                                                             Margin="0,0,10,0"/>
 
-                                    <!-- App Name -->
                                     <TextBlock Grid.Column="1"
                                                Text="{Binding AppName}"
-                                               FontSize="13"
+                                               FontSize="12.5"
                                                Foreground="{DynamicResource Text.Primary}"
-                                               VerticalAlignment="Center"/>
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding AppName}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,8,0"/>
 
-                                    <!-- Progress Bar -->
                                     <ProgressBar Grid.Column="2"
-                                                Value="{Binding ProgressPercentage, Mode=OneWay}"
-                                                Maximum="100"
-                                                Height="8"
-                                                Foreground="{DynamicResource Text.Primary}"
-                                                Background="{DynamicResource App.SurfaceAlt}"
-                                                BorderThickness="0"
-                                                VerticalAlignment="Center"
-                                                Margin="8,0"/>
+                                                 Value="{Binding ProgressPercentage, Mode=OneWay}"
+                                                 Maximum="100"
+                                                 Height="6"
+                                                 Foreground="{DynamicResource Text.Primary}"
+                                                 Background="{DynamicResource App.SurfaceAlt}"
+                                                 BorderThickness="0"
+                                                 VerticalAlignment="Center"
+                                                 Margin="4,0"/>
 
-                                    <!-- Count -->
                                     <TextBlock Grid.Column="3"
                                                Text="{Binding Count}"
-                                               FontSize="13"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
                                                Foreground="{DynamicResource Text.Primary}"
+                                               MinWidth="34"
+                                               TextAlignment="Right"
                                                VerticalAlignment="Center"
                                                Margin="8,0,0,0"/>
                                 </Grid>
@@ -290,21 +294,21 @@
 
             <!-- Action Buttons -->
             <StackPanel Grid.Row="4"
-                       Orientation="Horizontal"
-                       HorizontalAlignment="Right">
-                <!-- Export CSV Button -->
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Margin="0,2,0,0">
                 <Button Content="Export CSV"
-                        Height="36"
-                        MinWidth="120"
+                        Height="34"
+                        MinWidth="112"
                         Click="ExportCsv_Click"
                         Margin="0,0,8,0"
                         ToolTip="Export statistics to CSV file"/>
 
-                <!-- Reset All Stats Button -->
-                <Button Content="Reset Statistics"
+                <Button x:Name="ResetButton"
+                        Content="Reset Statistics"
                         Style="{StaticResource Button.DangerPrimary}"
-                        Height="36"
-                        MinWidth="140"
+                        Height="34"
+                        MinWidth="136"
                         Click="ResetStats_Click"
                         ToolTip="Clear all statistics and start fresh"/>
             </StackPanel>

@@ -25,12 +25,17 @@ internal sealed record WindowWatchOptions(int WatchMs = 5000, int StableMs = 100
 }
 
 /// <summary>Tracks complete window lifetimes; eligibility loss alone never creates a new lifetime.</summary>
-internal sealed class WindowCandidateTracker(Func<string, WindowWatchOptions> options)
+internal sealed class WindowCandidateTracker(Func<string, WindowWatchOptions> options, Action<string>? trace = null)
 {
     private readonly Dictionary<IntPtr, Entry> _windows = new();
     private readonly Dictionary<IntPtr, WindowIdentity> _userMoved = new();
     private long _epoch;
     public bool HasPending => _windows.Values.Any(entry => entry.Phase is Phase.Waiting or Phase.Ready or Phase.Reserved);
+
+    private void Trace(Func<string> message)
+    {
+        if (trace != null) trace(message());
+    }
 
     public void Initialize(WindowScan scan, long now, IReadOnlySet<IntPtr> createdDuringBaseline)
     {
@@ -86,6 +91,15 @@ internal sealed class WindowCandidateTracker(Func<string, WindowWatchOptions> op
                 entry = new Entry(window, now, options(window.ProcessName));
                 if (suppressNew) entry.Phase = Phase.Suppressed;
                 _windows[handle] = entry;
+                if (!string.IsNullOrEmpty(window.ProcessName))
+                {
+                    var captured = entry;
+                    Trace(() =>
+                        $"New candidate {window.ProcessName} (0x{handle.ToInt64():X} pid={window.Identity.ProcessId} tid={window.Identity.ThreadId}): " +
+                        $"eligible={window.Eligible} suppressed={window.SuppressAutomatic || suppressNew} moving={window.IsMoving} " +
+                        $"bounds=({window.Bounds.X},{window.Bounds.Y} {window.Bounds.Width}x{window.Bounds.Height}) " +
+                        $"policy=(min={captured.Options.MinWidth}x{captured.Options.MinHeight} cooldown={captured.Options.CooldownMs}ms stable={captured.Options.StableMs}ms enabled={captured.Options.Enabled})");
+                }
             }
             if (_userMoved.TryGetValue(handle, out var owner) &&
                 ((owner.ProcessId != 0 && window.Identity.ProcessId != 0 && owner.ProcessId != window.Identity.ProcessId) ||
@@ -93,15 +107,36 @@ internal sealed class WindowCandidateTracker(Func<string, WindowWatchOptions> op
                 _userMoved.Remove(handle);
             if (window.Identity.ProcessId == 0 && entry.Last.Identity.ProcessId != 0)
                 window = window with { Identity = entry.Last.Identity };
-            entry.Options = options(window.ProcessName);
-            if (_userMoved.ContainsKey(handle) || window.IsMoving || window.SuppressAutomatic || !entry.Options.Enabled)
-                entry.Phase = Phase.Suppressed;
             if (entry.Phase is Phase.Baseline or Phase.Centered or Phase.Suppressed or Phase.Expired)
             {
                 entry.Last = window;
                 continue;
             }
-            if (now - entry.Born >= entry.Options.WatchMs) { entry.Phase = Phase.Expired; continue; }
+            entry.Options = options(window.ProcessName);
+            if (_userMoved.ContainsKey(handle) || window.IsMoving || window.SuppressAutomatic || !entry.Options.Enabled)
+            {
+                var reason = _userMoved.ContainsKey(handle) ? "UserMoved"
+                    : window.IsMoving ? "IsMoving"
+                    : !entry.Options.Enabled ? "ExcludedOrRuleDisabled"
+                    : "SuppressedState";
+                if (!string.IsNullOrEmpty(window.ProcessName))
+                    Trace(() => $"Suppressed candidate {window.ProcessName} (0x{handle.ToInt64():X}): reason={reason}");
+                entry.Phase = Phase.Suppressed;
+                entry.Last = window;
+                continue;
+            }
+            if (now - entry.Born >= entry.Options.WatchMs)
+            {
+                if (!string.IsNullOrEmpty(window.ProcessName))
+                {
+                    var captured = entry;
+                    Trace(() =>
+                        $"Expired candidate {window.ProcessName} (0x{handle.ToInt64():X}): ageMs={now - captured.Born} watchMs={captured.Options.WatchMs} " +
+                        $"eligible={window.Eligible} bounds=({window.Bounds.X},{window.Bounds.Y} {window.Bounds.Width}x{window.Bounds.Height}) attempts={captured.Attempts}");
+                }
+                entry.Phase = Phase.Expired;
+                continue;
+            }
             if (entry.Phase == Phase.Reserved) continue;
             if (!Usable(window, entry.Options))
             {
@@ -114,8 +149,16 @@ internal sealed class WindowCandidateTracker(Func<string, WindowWatchOptions> op
                 if (now - entry.Born >= entry.Options.CooldownMs && now - entry.StableSince >= entry.Options.StableMs &&
                     now >= entry.NextAttempt)
                 {
+                    var wasReady = entry.Phase == Phase.Ready;
                     entry.Phase = Phase.Ready;
                     ready.Add(handle);
+                    if (!wasReady && !string.IsNullOrEmpty(window.ProcessName))
+                    {
+                        var captured = entry;
+                        Trace(() =>
+                            $"Candidate ready {window.ProcessName} (0x{handle.ToInt64():X}): ageMs={now - captured.Born} stableMs={now - captured.StableSince} " +
+                            $"attempt={captured.Attempts + 1}/{captured.Options.MaxAttempts} bounds=({window.Bounds.X},{window.Bounds.Y} {window.Bounds.Width}x{window.Bounds.Height})");
+                    }
                 }
                 else entry.Phase = Phase.Waiting;
             }
@@ -145,15 +188,34 @@ internal sealed class WindowCandidateTracker(Func<string, WindowWatchOptions> op
         _windows.TryGetValue(reservation.Identity.Handle, out var entry) && entry.Phase == Phase.Reserved &&
         entry.Epoch == reservation.Epoch && entry.Last.Identity == reservation.Identity;
 
-    public void Complete(CenteringReservation reservation, bool success, bool attempted, long now)
+    public AutomaticCompletionOutcome Complete(CenteringReservation reservation, bool success, bool attempted, long now, bool retryable = true)
     {
         if (!_windows.TryGetValue(reservation.Identity.Handle, out var entry) || entry.Phase != Phase.Reserved ||
-            entry.Epoch != reservation.Epoch || entry.Last.Identity != reservation.Identity) return;
-        if (success) { entry.Phase = Phase.Centered; return; }
+            entry.Epoch != reservation.Epoch || entry.Last.Identity != reservation.Identity)
+            return AutomaticCompletionOutcome.Completed;
+        if (success)
+        {
+            entry.Phase = Phase.Centered;
+            var captured = entry;
+            Trace(() => $"Candidate centered {captured.Last.ProcessName} (0x{reservation.Identity.Handle.ToInt64():X}): attempted={attempted} attempts={captured.Attempts}");
+            return AutomaticCompletionOutcome.Completed;
+        }
         if (attempted) entry.Attempts++;
-        entry.Phase = entry.Attempts >= entry.Options.MaxAttempts ? Phase.Expired : Phase.Waiting;
+        var nextReady = now + Math.Max(entry.Options.RetryDelayMs, entry.Options.StableMs);
+        if (!retryable || entry.Attempts >= entry.Options.MaxAttempts ||
+            nextReady >= entry.Born + entry.Options.WatchMs)
+        {
+            entry.Phase = Phase.Expired;
+            var captured = entry;
+            Trace(() => $"Candidate exhausted {captured.Last.ProcessName} (0x{reservation.Identity.Handle.ToInt64():X}): retryable={retryable} attempts={captured.Attempts}/{captured.Options.MaxAttempts} ageMs={now - captured.Born}");
+            return AutomaticCompletionOutcome.Exhausted;
+        }
+        entry.Phase = Phase.Waiting;
         entry.NextAttempt = now + entry.Options.RetryDelayMs;
         entry.StableSince = now;
+        var retrying = entry;
+        Trace(() => $"Candidate retry scheduled {retrying.Last.ProcessName} (0x{reservation.Identity.Handle.ToInt64():X}): attempts={retrying.Attempts}/{retrying.Options.MaxAttempts} retryDelayMs={retrying.Options.RetryDelayMs}");
+        return AutomaticCompletionOutcome.RetryScheduled;
     }
 
     private bool CheckCurrent(Entry entry, WindowObservation window, long now)

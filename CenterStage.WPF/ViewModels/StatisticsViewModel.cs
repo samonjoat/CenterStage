@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.IO;
+using CenterStage.Core.Settings;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
 using CenterStage.Core;
@@ -11,6 +11,7 @@ namespace CenterStage.WPF.ViewModels;
 public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
 {
     private CenteringStatistics _stats;
+    private TimePeriod? _publishedPeriod;
     private TimePeriod _selectedTimePeriod;
     private readonly TimeProvider _clock;
     private readonly LatestTimelineRefresh _refresh;
@@ -43,7 +44,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public TimePeriod SelectedTimePeriod
     {
         get => _selectedTimePeriod;
-        set { if (_selectedTimePeriod != value) _ = LoadTimelineDataAsync(value); }
+        set { if (_selectedTimePeriod != value || TimelineError is not null) _ = LoadTimelineDataAsync(value); }
     }
     public int WindowsCentered => _stats.SuccessfulCenterings;
     public int ManualCenterings => _stats.ManualCenteredWindows;
@@ -62,21 +63,25 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     {
         get
         {
-            var top = _stats.ApplicationCounts.OrderByDescending(pair => pair.Value).Take(10).ToList();
+            var top = _stats.ApplicationCounts.OrderByDescending(pair => pair.Value)
+                .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Take(10).ToList();
             var maximum = top.Count == 0 ? 0 : top[0].Value;
             return top.Select(pair => new AppStatistic
             {
-                AppName = FriendlyName(pair.Key), Icon = Presentation.TryGetValue(pair.Key, out var app) ? app.Icon : "Application",
+                AppName = ApplicationName.DisplayName(pair.Key), Icon = Icons.GetValueOrDefault(pair.Key, "Application"),
                 Count = pair.Value, MaxCount = maximum
             }).ToList();
         }
     }
 
     internal Task PendingTimelineUpdate { get; private set; } = Task.CompletedTask;
-    public void UpdateStats(CenteringStatistics newStats)
+    public void UpdateStats(CenteringStatistics newStats) => AdoptStats(newStats.Clone());
+
+    // GetStats supplies an exclusive snapshot. External callers of UpdateStats retain ownership.
+    internal void AdoptStats(CenteringStatistics ownedStats)
     {
         if (_disposed) return;
-        _stats = newStats.Clone();
+        _stats = ownedStats;
         PendingTimelineUpdate = _refresh.Update(_stats, _selectedTimePeriod, immediate: false);
         OnPropertyChanged(null);
     }
@@ -103,32 +108,37 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
 
     private void PublishTimeline(List<TimelineDataPoint> points)
     {
-        TimelineData.Clear();
-        foreach (var point in points) TimelineData.Add(point);
+        if (_publishedPeriod != _selectedTimePeriod)
+        {
+            TimelineData.Clear();
+            _publishedPeriod = _selectedTimePeriod;
+        }
+        var times = points.Select(point => point.Time).ToHashSet();
+        for (var i = TimelineData.Count - 1; i >= 0; i--)
+            if (!times.Contains(TimelineData[i].Time)) TimelineData.RemoveAt(i);
+        for (var i = 0; i < points.Count; i++)
+        {
+            if (i < TimelineData.Count && TimelineData[i].Time == points[i].Time)
+                TimelineData[i].UpdateFrom(points[i]);
+            else TimelineData.Insert(i, points[i]);
+        }
         OnPropertyChanged(nameof(ChartMaximum));
         OnPropertyChanged(nameof(TimelineSummary));
     }
 
-    private static readonly Dictionary<string, (string Name, string Icon)> Presentation = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> Icons = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["chrome.exe"] = ("Chrome", "GoogleChrome"), ["msedge.exe"] = ("Microsoft Edge", "MicrosoftEdge"),
-        ["firefox.exe"] = ("Firefox", "Firefox"), ["code.exe"] = ("Visual Studio Code", "MicrosoftVisualStudioCode"),
-        ["notepad.exe"] = ("Notepad", "NoteText"), ["calc.exe"] = ("Calculator", "Calculator"),
-        ["winword.exe"] = ("Microsoft Word", "MicrosoftWord"), ["excel.exe"] = ("Microsoft Excel", "MicrosoftExcel"),
-        ["powerpnt.exe"] = ("PowerPoint", "MicrosoftPowerpoint"), ["devenv.exe"] = ("Visual Studio", "MicrosoftVisualStudio"),
-        ["explorer.exe"] = ("File Explorer", "Folder"), ["mstsc.exe"] = ("Remote Desktop", "RemoteDesktop"),
-        ["teams.exe"] = ("Microsoft Teams", "MicrosoftTeams"), ["discord.exe"] = ("Discord", "Discord"),
-        ["slack.exe"] = ("Slack", "Slack"), ["spotify.exe"] = ("Spotify", "Spotify"), ["vlc.exe"] = ("VLC Media Player", "Vlc"),
-        ["photoshop.exe"] = ("Photoshop", "AdobePhotoshop"), ["cmd.exe"] = ("Command Prompt", "Console"),
-        ["powershell.exe"] = ("PowerShell", "Powershell"), ["pwsh.exe"] = ("PowerShell", "Powershell")
+        ["chrome.exe"] = "GoogleChrome", ["msedge.exe"] = "MicrosoftEdge",
+        ["firefox.exe"] = "Firefox", ["code.exe"] = "MicrosoftVisualStudioCode",
+        ["notepad.exe"] = "NoteText", ["calc.exe"] = "Calculator",
+        ["winword.exe"] = "MicrosoftWord", ["excel.exe"] = "MicrosoftExcel",
+        ["powerpnt.exe"] = "MicrosoftPowerpoint", ["devenv.exe"] = "MicrosoftVisualStudio",
+        ["explorer.exe"] = "Folder", ["mstsc.exe"] = "RemoteDesktop",
+        ["teams.exe"] = "MicrosoftTeams", ["discord.exe"] = "Discord",
+        ["slack.exe"] = "Slack", ["spotify.exe"] = "Spotify", ["vlc.exe"] = "Vlc",
+        ["photoshop.exe"] = "AdobePhotoshop", ["cmd.exe"] = "Console",
+        ["powershell.exe"] = "Powershell", ["pwsh.exe"] = "Powershell"
     };
-    private static string FriendlyName(string executable)
-    {
-        if (Presentation.TryGetValue(executable, out var app)) return app.Name;
-        var name = Path.GetFileNameWithoutExtension(executable);
-        return string.IsNullOrEmpty(name) ? "Application" : char.ToUpper(name[0]) + name[1..];
-    }
-
     public event PropertyChangedEventHandler? PropertyChanged;
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

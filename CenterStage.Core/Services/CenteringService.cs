@@ -22,6 +22,17 @@ public class CenteringService : ICenteringService
     private readonly CoalescingStatsWriter? _statsWriter;
     private readonly object _statsGate = new();
     private readonly CenteringStatistics _stats = new();
+    private readonly object _persistenceGate = new();
+    private CenteringStatistics? _acknowledged;
+    private ProfileChangeMonitor? _peerChanges;
+    private CenteringStatistics? _history;
+    private string? _saveError;
+    private bool _generationKnown = true;
+    private long _unassignedOperations;
+    private bool _retrySharedRead;
+    private string? _lastSharedError;
+    private int _writerNotificationQueued;
+    private bool _activityChanged;
     private DateTime _lastPrune = DateTime.UtcNow;
     private readonly long _startTimestamp = Stopwatch.GetTimestamp();
     private bool _disposed = false;
@@ -48,12 +59,15 @@ public class CenteringService : ICenteringService
         // Load persisted statistics on startup
         if (_statsStore != null)
         {
-            _stats = _statsStore.LoadStats();
-            _statsWriter = new CoalescingStatsWriter(_statsStore.SaveStats);
-            _statsWriter.ErrorChanged += NotifyStatisticsChanged;
+            _history = _statsStore.ReadHistory();
+            var generation = _history?.ResetId ?? _statsStore.InitialActivityGeneration();
+            _generationKnown = generation.HasValue;
+            _stats.ResetId = generation.GetValueOrDefault();
+            _statsWriter = new CoalescingStatsWriter(PersistActivity);
+            _statsWriter.ErrorChanged += ScheduleWriterNotification;
 
             _logger?.LogInformation("Loaded persisted statistics: {Total} total attempts, {Success} successful, {Events} events",
-                _stats.TotalCenteringAttempts, _stats.SuccessfulCenterings, _stats.CenteringEvents.Count);
+                _history?.TotalCenteringAttempts ?? 0, _history?.SuccessfulCenterings ?? 0, _history?.CenteringEvents.Count ?? 0);
         }
     }
 
@@ -84,58 +98,143 @@ public class CenteringService : ICenteringService
         => CenterWindowGuarded(windowHandle, false, canMove, () => true).Success;
 
     public CenteringOutcome CenterWindowGuarded(IntPtr windowHandle, bool isManual, Func<bool> canMove, Func<bool> isActive)
+        => CenterWindowGuarded(windowHandle, isManual, canMove, isActive, deferTransientFailure: false, out _, out _, out _);
+
+    internal CenteringOutcome CenterWindowGuarded(IntPtr windowHandle, bool isManual, Func<bool> canMove, Func<bool> isActive,
+        bool deferTransientFailure, out bool failureDeferred, out TimeSpan elapsed, out string processName)
     {
         ArgumentNullException.ThrowIfNull(canMove);
         ArgumentNullException.ThrowIfNull(isActive);
         var stopwatch = Stopwatch.StartNew();
-        var processName = "Unknown";
+        var process = "Unknown";
+        var deferred = false;
         CenteringOutcome? recorded = null;
         CenteringOutcome Finish(CenteringOutcome result)
         {
-            if (result.Status is CenteringStatus.Canceled or CenteringStatus.Skipped) return result;
-            RecordAttempt(result.Success, stopwatch.Elapsed, isManual, processName);
+            if (result.Status is CenteringStatus.Canceled or CenteringStatus.Skipped || !result.Attempted) return result;
+            var elapsedMs = (long)stopwatch.Elapsed.TotalMilliseconds;
+            if (!isManual && result.IsAccessDenied)
+            {
+                _logger?.LogDebug("Skipping automatic centering for {ProcessName} (0x{Handle:X}): access denied (UIPI) in {ElapsedMs}ms",
+                    process, windowHandle.ToInt64(), elapsedMs);
+                return result;
+            }
+            if (!isManual && !result.Success && deferTransientFailure && !result.IsPermanentFailure)
+            {
+                deferred = true;
+                _logger?.LogDebug("Automatic centering attempt for {ProcessName} (0x{Handle:X}) did not confirm: {Status}; native error {Error} ({Description}) in {ElapsedMs}ms",
+                    process, windowHandle.ToInt64(), result.Status, result.NativeError, result.FailureDescription, elapsedMs);
+                return result;
+            }
+            RecordAttempt(result.Success, stopwatch.Elapsed, isManual, process);
             recorded = result;
             var settings = _settingsService.LoadSettings();
             if (result.Success)
             {
-                _logger?.LogInformation("{ProcessName} centering confirmed (manual={Manual})", processName, isManual);
-                if (settings.ShowNotifications) _notificationService.ShowCenteringSucceededNotification(processName, isManual);
+                _logger?.LogInformation("{ProcessName} (0x{Handle:X}) centering confirmed (manual={Manual}, elapsedMs={ElapsedMs})",
+                    process, windowHandle.ToInt64(), isManual, elapsedMs);
+                if (settings.ShowNotifications) _notificationService.ShowCenteringSucceededNotification(process, isManual);
             }
             else
             {
-                _logger?.LogWarning("Centering failed for {Handle}: {Status}; native error {Error}",
-                    windowHandle, result.Status, result.NativeError);
-                if (settings.ShowNotifications) _notificationService.ShowCenteringFailedNotification(processName,
-                    result.NativeError == 0 ? result.Status.ToString() : $"Win32 Error: {result.NativeError}");
+                _logger?.LogWarning("{ProcessName} (0x{Handle:X}) centering failed: {Status}; native error {Error} ({Description}) in {ElapsedMs}ms (manual={Manual})",
+                    process, windowHandle.ToInt64(), result.Status, result.NativeError, result.FailureDescription, elapsedMs, isManual);
+                if (settings.ShowNotifications) _notificationService.ShowCenteringFailedNotification(process, result);
             }
             return result;
         }
 
+        CenteringOutcome outcome;
         try
         {
-            if (!isActive() || !canMove()) return new(CenteringStatus.Canceled, false);
-            var eligibility = _stateService.EvaluateWindow(windowHandle, isManual);
-            if (eligibility != CenteringEligibility.Allowed)
+            if (!isActive() || !canMove())
             {
-                if (eligibility == CenteringEligibility.Excluded) RecordExclusionSkip();
-                return new(CenteringStatus.Skipped, false);
+                _logger?.LogDebug("Centering canceled before evaluation for 0x{Handle:X} (manual={Manual})",
+                    windowHandle.ToInt64(), isManual);
+                outcome = new(CenteringStatus.Canceled, false);
             }
-            processName = GetProcessName(windowHandle);
-            var frame = _boundsService.GetWindowFrameBounds(windowHandle);
-            var monitor = _monitorService.GetMonitorFromWindow(windowHandle);
-            if (frame == null || monitor == null || frame.Value.VisibleBounds.Width <= 0 || frame.Value.VisibleBounds.Height <= 0)
-                return Finish(new(CenteringStatus.Failed, true));
-            var target = frame.Value.GetOuterOrigin(GetCenterPosition(frame.Value.VisibleBounds.Size, monitor.WorkArea));
-            // Ownership and maximized state can change while Windows answers the responsiveness probe.
-            bool CanStillMove() => canMove() && _stateService.CanCenterWindow(windowHandle, isManual);
-            return Finish(_placement.Place(windowHandle, frame.Value, target, CanStillMove, isActive));
+            else
+            {
+                var eligibility = _stateService.EvaluateWindow(windowHandle, isManual);
+                if (eligibility != CenteringEligibility.Allowed)
+                {
+                    if (eligibility == CenteringEligibility.Excluded) RecordExclusionSkip();
+                    if (_logger?.IsEnabled(LogLevel.Debug) == true)
+                    {
+                        var skippedProcess = GetProcessName(windowHandle);
+                        var detail = _stateService is WindowStateService stateService
+                            ? stateService.DescribeDiagnosticMetadata(windowHandle, isManual, skippedProcess)
+                            : $"eligibility={eligibility}";
+                        _logger.LogDebug("Centering skipped for {ProcessName} (0x{Handle:X}, manual={Manual}): {Eligibility}; {Detail}",
+                            skippedProcess, windowHandle.ToInt64(), isManual, eligibility, detail);
+                    }
+                    outcome = new(CenteringStatus.Skipped, false);
+                }
+                else
+                {
+                    process = GetProcessName(windowHandle);
+                    var frame = _boundsService.GetWindowFrameBounds(windowHandle);
+                    var monitor = _monitorService.GetMonitorFromWindow(windowHandle);
+                    if (frame == null || monitor == null || frame.Value.VisibleBounds.Width <= 0 || frame.Value.VisibleBounds.Height <= 0)
+                    {
+                        _logger?.LogWarning("Centering geometry unavailable for {ProcessName} (0x{Handle:X}, manual={Manual}): framePresent={FramePresent}, monitorPresent={MonitorPresent}, visibleSize={Width}x{Height}",
+                            process, windowHandle.ToInt64(), isManual, frame.HasValue, monitor != null,
+                            frame?.VisibleBounds.Width ?? 0, frame?.VisibleBounds.Height ?? 0);
+                        outcome = Finish(new(CenteringStatus.Failed, true));
+                    }
+                    else
+                    {
+                        var target = frame.Value.GetOuterOrigin(GetCenterPosition(frame.Value.VisibleBounds.Size, monitor.WorkArea));
+                        if (_logger?.IsEnabled(LogLevel.Debug) == true)
+                        {
+                            var detail = _stateService is WindowStateService stateService
+                                ? stateService.DescribeDiagnosticMetadata(windowHandle, isManual, process)
+                                : "state=Normal";
+                            var outer = frame.Value.OuterBounds;
+                            var visible = frame.Value.VisibleBounds;
+                            var work = monitor.WorkArea;
+                            _logger.LogDebug(
+                                "Centering target {ProcessName} (0x{Handle:X}, manual={Manual}): {Detail}, outer=({OX},{OY} {OW}x{OH}), visible=({VX},{VY} {VW}x{VH}), monitor=(primary={Primary}, dpi={Dpi:0.##}, workArea={WX},{WY} {WW}x{WH}), targetOuter=({TX},{TY})",
+                                process, windowHandle.ToInt64(), isManual, detail,
+                                outer.X, outer.Y, outer.Width, outer.Height,
+                                visible.X, visible.Y, visible.Width, visible.Height,
+                                monitor.IsPrimary, monitor.DpiScaling, work.X, work.Y, work.Width, work.Height,
+                                target.X, target.Y);
+                        }
+                        // Ownership and maximized state can change while Windows answers the responsiveness probe.
+                        bool CanStillMove() => canMove() && _stateService.CanCenterWindow(windowHandle, isManual);
+                        outcome = Finish(_placement.Place(windowHandle, frame.Value, target, CanStillMove, isActive));
+                    }
+                }
+            }
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Exception centering window {Handle}", windowHandle);
-            if (recorded.HasValue) return recorded.Value; // Ancillary notification failure cannot reclassify native work.
-            return Finish(new(CenteringStatus.Failed, true));
+            _logger?.LogError(ex, "Exception centering window {ProcessName} (0x{Handle:X}, manual={Manual})",
+                process, windowHandle.ToInt64(), isManual);
+            // Ancillary notification failure cannot reclassify native work.
+            outcome = recorded.HasValue ? recorded.Value : Finish(new(CenteringStatus.Failed, true));
         }
+
+        failureDeferred = deferred;
+        elapsed = stopwatch.Elapsed;
+        processName = process;
+        return outcome;
+    }
+
+    internal void RecordDeferredFailure(IntPtr windowHandle, string processName, TimeSpan elapsed, CenteringOutcome result)
+    {
+        if (result.Success || result.Status is CenteringStatus.Canceled or CenteringStatus.Skipped ||
+            !result.Attempted || result.IsAccessDenied) return;
+        RecordAttempt(false, elapsed, isManual: false, processName);
+        _logger?.LogWarning("{ProcessName} (0x{Handle:X}) centering failed after retries: {Status}; native error {Error} ({Description}) in {ElapsedMs}ms (manual=False)",
+            processName, windowHandle.ToInt64(), result.Status, result.NativeError, result.FailureDescription, (long)elapsed.TotalMilliseconds);
+        try
+        {
+            if (_settingsService.LoadSettings().ShowNotifications)
+                _notificationService.ShowCenteringFailedNotification(processName, result);
+        }
+        catch (Exception ex) { _logger?.LogError(ex, "Failure notification threw for 0x{Handle:X}", windowHandle.ToInt64()); }
     }
 
     public Point GetCenterPosition(Size windowSize, Rectangle monitorBounds)
@@ -147,27 +246,163 @@ public class CenteringService : ICenteringService
     {
         lock (_statsGate)
         {
-            var stats = _stats.Clone();
+            var stats = CenteringStatistics.Combine(_history, _stats.ChangesSince(_acknowledged));
             stats.Uptime = Stopwatch.GetElapsedTime(_startTimestamp);
-            stats.PersistenceError = _statsWriter?.LastError ?? _statsStore?.LastError;
+            stats.PersistenceError = PersistenceError();
             return stats;
         }
+    }
+
+    private string? PersistenceError()
+    {
+        var error = Volatile.Read(ref _saveError) ?? _statsStore?.LastError;
+        if (_unassignedOperations == 0) return error;
+        var noun = _unassignedOperations == 1 ? "operation" : "operations";
+        var notice = $"CenterStage could not assign {_unassignedOperations} {noun} to a known reset. Saved history excludes this activity.";
+        return error == null ? notice : error + " " + notice;
+    }
+
+    public void ObserveSharedStatistics()
+    {
+        lock (_statsGate)
+            if (_statsStore != null && !_disposed)
+                _peerChanges ??= new ProfileChangeMonitor(_statsStore.StoragePath, RefreshSharedHistory, _statsStore.ResetPath,
+                    () => Volatile.Read(ref _retrySharedRead));
+    }
+
+    private void RefreshSharedHistory()
+    {
+        lock (_persistenceGate)
+        {
+            var latest = _statsStore!.ReadHistory();
+            Volatile.Write(ref _retrySharedRead, latest == null);
+            lock (_statsGate)
+            {
+                if (_disposed) return;
+                var changed = false;
+                if (latest == null)
+                {
+                    // A committed reset is authoritative even while cleanup is pending.
+                    if (_statsStore.CurrentResetId() is Guid observed && (!_generationKnown || observed != _stats.ResetId))
+                    {
+                        SwitchGeneration(observed);
+                        changed = true;
+                    }
+                }
+                else
+                {
+                    if (_generationKnown && latest.ResetId != _stats.ResetId && latest.ResetId != _statsStore.CurrentResetId()) return;
+                    changed = latest.Revision != _history?.Revision || latest.ResetId != _stats.ResetId || !_generationKnown;
+                    SwitchGeneration(latest.ResetId);
+                    _history = latest;
+                    if (_activityChanged) _statsWriter?.RequestSave();
+                }
+                var error = PersistenceError();
+                if (!changed && error == _lastSharedError) return;
+                Volatile.Write(ref _lastSharedError, error);
+            }
+        }
+        NotifyStatisticsChanged();
+    }
+
+    private void SwitchGeneration(Guid id, bool explicitReset = false)
+    {
+        if (explicitReset) _unassignedOperations = 0;
+        if (!_generationKnown)
+        {
+            _generationKnown = true;
+            // No primary, backup or marker could identify the original generation. Preserve an
+            // anonymous count instead of adding potentially pre-reset activity to a new history.
+            if (_activityChanged && id != Guid.Empty && !explicitReset)
+                _unassignedOperations += (long)_stats.TotalCenteringAttempts + _stats.SkippedDueToExclusions;
+        }
+        else if (_stats.ResetId != id) _unassignedOperations = 0;
+        if (_stats.ResetId == id) return;
+        _stats.Reset();
+        _stats.ResetId = id;
+        Volatile.Write(ref _saveError, null);
+        _history = null;
+        _acknowledged = null;
+        _activityChanged = false;
+    }
+
+    private void PersistActivity()
+    {
+        bool publish;
+        lock (_persistenceGate)
+        {
+            CenteringStatistics delta, checkpoint;
+            string? previousError;
+            Guid previousRevision;
+            lock (_statsGate)
+            {
+                if (!_activityChanged) return;
+                previousError = PersistenceError();
+                delta = _stats.ChangesSince(_acknowledged);
+                checkpoint = _stats.CopyCounters();
+            }
+            CenteringStatistics committed;
+            try
+            {
+                committed = _statsStore!.ApplyChanges(delta, out previousRevision);
+                Volatile.Write(ref _saveError, null);
+            }
+            catch (Exception ex)
+            {
+                Volatile.Write(ref _saveError, ex.Message);
+                throw;
+            }
+            lock (_statsGate)
+            {
+                if (_stats.ResetId != checkpoint.ResetId) return;
+                publish = committed.ResetId != _stats.ResetId || previousRevision != (_history?.Revision ?? Guid.Empty);
+                SwitchGeneration(committed.ResetId);
+                _history = committed;
+                if (checkpoint.ResetId == committed.ResetId)
+                {
+                    _acknowledged = checkpoint;
+                    _stats.CenteringEvents.RemoveAll(e => e.SessionSequence <= checkpoint.TotalCenteringAttempts);
+                    _activityChanged = _stats.TotalCenteringAttempts != checkpoint.TotalCenteringAttempts ||
+                        _stats.SkippedDueToExclusions != checkpoint.SkippedDueToExclusions;
+                }
+                publish |= previousError != PersistenceError();
+            }
+        }
+        if (publish) ScheduleWriterNotification();
+    }
+
+    private void ScheduleWriterNotification()
+    {
+        // Observers may dispose the service. Never invoke them on the worker that disposal drains.
+        if (Interlocked.Exchange(ref _writerNotificationQueued, 1) != 0) return;
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            Volatile.Write(ref _writerNotificationQueued, 0);
+            lock (_statsGate) { if (_disposed) return; }
+            NotifyStatisticsChanged();
+        });
     }
 
     public void ResetStats()
     {
         _logger?.LogInformation("Resetting all statistics");
 
-        Task saved;
-        lock (_statsGate)
+        lock (_persistenceGate)
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            _stats.Reset();
-            saved = _statsWriter?.Enqueue(_stats, waitForSave: true) ?? Task.CompletedTask;
+            lock (_statsGate) ObjectDisposedException.ThrowIf(_disposed, this);
+            try
+            {
+                var id = _statsStore?.ResetHistory() ?? Guid.NewGuid();
+                lock (_statsGate) SwitchGeneration(id, explicitReset: true);
+            }
+            catch (StatisticsResetPendingException ex)
+            {
+                lock (_statsGate) SwitchGeneration(ex.ResetId, explicitReset: true);
+                ScheduleWriterNotification();
+                throw;
+            }
         }
         NotifyStatisticsChanged();
-        // A successful reset response means this revision (or a newer post-reset snapshot) reached disk.
-        saved.GetAwaiter().GetResult();
         _logger?.LogInformation("Statistics reset complete");
     }
 
@@ -192,6 +427,8 @@ public class CenteringService : ICenteringService
         lock (_statsGate)
         {
             if (_disposed) return false;
+            if (_statsStore?.CurrentResetId() is Guid id) SwitchGeneration(id);
+            _activityChanged = true;
             _stats.TotalCenteringAttempts++;
             var timestamp = DateTime.UtcNow;
 
@@ -231,7 +468,7 @@ public class CenteringService : ICenteringService
             // Record centering event for timeline visualization
             var centeringEvent = new Models.CenteringEvent
             {
-                Timestamp = timestamp,
+                Timestamp = timestamp, SessionSequence = _stats.TotalCenteringAttempts,
                 ProcessName = processName,
                 WasSuccessful = success,
                 IsManual = isManual
@@ -243,7 +480,7 @@ public class CenteringService : ICenteringService
                 _stats.PruneOldEvents();
                 _lastPrune = DateTime.UtcNow;
             }
-            _statsWriter?.Enqueue(_stats);
+            _statsWriter?.RequestSave();
         }
         NotifyStatisticsChanged();
 
@@ -255,8 +492,10 @@ public class CenteringService : ICenteringService
         lock (_statsGate)
         {
             if (_disposed) return;
+            if (_statsStore?.CurrentResetId() is Guid id) SwitchGeneration(id);
+            _activityChanged = true;
             _stats.SkippedDueToExclusions++;
-            _statsWriter?.Enqueue(_stats);
+            _statsWriter?.RequestSave();
         }
         NotifyStatisticsChanged();
     }
@@ -269,15 +508,17 @@ public class CenteringService : ICenteringService
 
     public void Dispose()
     {
+        lock (_persistenceGate)
         lock (_statsGate)
         {
             if (_disposed) return;
             _disposed = true;
-            _statsWriter?.Enqueue(_stats);
+            _peerChanges?.Dispose();
+            if (_activityChanged) _statsWriter?.RequestSave();
         }
         if (_statsWriter != null)
         {
-            _statsWriter.ErrorChanged -= NotifyStatisticsChanged;
+            _statsWriter.ErrorChanged -= ScheduleWriterNotification;
             _statsWriter.Dispose();
         }
         GC.SuppressFinalize(this);

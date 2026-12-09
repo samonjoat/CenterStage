@@ -13,6 +13,9 @@ public class CenteringEvent
     /// </summary>
     public DateTime Timestamp { get; set; }
 
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal int SessionSequence { get; set; }
+
     /// <summary>Legacy timestamps without a suffix follow this model's UTC storage contract.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public DateTime UtcTimestamp => Timestamp.Kind == DateTimeKind.Unspecified

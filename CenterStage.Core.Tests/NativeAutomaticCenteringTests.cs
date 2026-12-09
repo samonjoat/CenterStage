@@ -14,13 +14,22 @@ namespace CenterStage.Core.Tests;
 [Collection("Native window fixtures")]
 public sealed class NativeAutomaticCenteringTests
 {
-    [Fact]
-    public async Task NativeSignalsAndSnapshots_AutomaticallyCenterOnlyTheOwnedFixture_AndDrainOnStop()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NativeSignalsAndSnapshots_AutomaticallyCenterOnlyTheOwnedFixture_AndDrainOnStop(bool alreadyCentered)
     {
         var directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
         try
         {
             using var settings = new SettingsService(Path.Combine(directory, "settings.json"));
+            // An ordinary-size fixture can be centered by a separate running desktop utility first.
+            // The small-height case is below all built-in automatic thresholds and is opted in only here.
+            if (!alreadyCentered)
+                settings.UpdateSettings(s => s.PerAppRules.Add(new AppRule
+                {
+                    ProcessName = Path.GetFileName(Environment.ProcessPath!), MinWidth = 50, MinHeight = 30
+                }));
             var bounds = new WindowBoundsService();
             var monitors = new MonitorService();
             var exclusions = new ApplicationExclusionService();
@@ -31,16 +40,16 @@ public sealed class NativeAutomaticCenteringTests
             var native = new NativeWindowSnapshotSource(state, bounds, exclusions, ignoredProcess: 0,
                 onlyProcess: (uint)Environment.ProcessId);
             using var monitor = new WindowMonitor(new PhysicalSource(native), signals, settings);
-            using var app = new CenterStageApplication(new NoKeyboard(), new NoHotkeys(), new PhysicalCentering(centering),
+            var completed = new TaskCompletionSource<(IntPtr Window, CenteringOutcome Outcome)>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var measured = new PhysicalCentering(centering, (window, outcome) => completed.TrySetResult((window, outcome)));
+            using var app = new CenterStageApplication(new NoKeyboard(), new NoHotkeys(), measured,
                 settings, exclusions, monitor, NullLogger<CenterStageApplication>.Instance);
-            var moved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            centering.StatisticsChanged += (_, _) =>
-            {
-                if (centering.GetStats().SuccessfulCenterings > 0) moved.TrySetResult();
-            };
             Assert.True(app.Start());
-            using var fixture = new PumpedWindow();
-            await moved.Task.WaitAsync(TimeSpan.FromSeconds(8), TestContext.Current.CancellationToken);
+            using var fixture = new PumpedWindow(alreadyCentered);
+            var (window, outcome) = await completed.Task.WaitAsync(TimeSpan.FromSeconds(8), TestContext.Current.CancellationToken);
+            Assert.Equal(fixture.Handle, window);
+            Assert.True(outcome.Success, outcome.ToString());
+            Assert.Equal(!alreadyCentered, outcome.Attempted);
             app.Stop();
             Assert.False(signals.IsActive);
             Assert.False(monitor.IsMonitoring);
@@ -52,9 +61,9 @@ public sealed class NativeAutomaticCenteringTests
                 Assert.InRange(Math.Abs(frame.VisibleBounds.X - expected.X), 0, 1);
                 Assert.InRange(Math.Abs(frame.VisibleBounds.Y - expected.Y), 0, 1);
             }
-            Assert.Equal(1, centering.GetStats().SuccessfulCenterings);
+            Assert.Equal(alreadyCentered ? 0 : 1, centering.GetStats().SuccessfulCenterings);
             centering.Dispose();
-            Assert.Equal(1, new StatisticsStore(statsPath: Path.Combine(directory, "statistics.json"))
+            Assert.Equal(alreadyCentered ? 0 : 1, new StatisticsStore(statsPath: Path.Combine(directory, "statistics.json"))
                 .LoadStats().SuccessfulCenterings);
         }
         finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
@@ -78,10 +87,15 @@ public sealed class NativeAutomaticCenteringTests
         public WindowScan Capture() { using var context = new PhysicalPixels(); return native.Capture(); }
         public WindowObservation? Observe(IntPtr window) { using var context = new PhysicalPixels(); return native.Observe(window); }
     }
-    internal sealed class PhysicalCentering(ICenteringService native) : ICenteringService
+    internal sealed class PhysicalCentering(ICenteringService native, Action<IntPtr, CenteringOutcome>? observed = null) : ICenteringService
     {
         public CenteringOutcome CenterWindowGuarded(IntPtr window, bool manual, Func<bool> canMove, Func<bool> active)
-        { using var context = new PhysicalPixels(); return native.CenterWindowGuarded(window, manual, canMove, active); }
+        {
+            using var context = new PhysicalPixels();
+            var result = native.CenterWindowGuarded(window, manual, canMove, active);
+            observed?.Invoke(window, result);
+            return result;
+        }
         public bool CenterWindowWhenValid(IntPtr window, Func<bool> canMove)
         { using var context = new PhysicalPixels(); return native.CenterWindowWhenValid(window, canMove); }
         public bool CenterWindow(IntPtr window, bool isManual = false)
@@ -119,13 +133,13 @@ public sealed class NativeAutomaticCenteringTests
         private readonly TaskCompletionSource<IntPtr> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private uint _threadId;
         public IntPtr Handle { get; }
-        public PumpedWindow()
+        public PumpedWindow(bool alreadyCentered)
         {
-            _thread = new Thread(Run) { IsBackground = true };
+            _thread = new Thread(() => Run(alreadyCentered)) { IsBackground = true };
             _thread.Start();
             Handle = _ready.Task.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
         }
-        private void Run()
+        private void Run(bool alreadyCentered)
         {
             IntPtr window = IntPtr.Zero;
             try
@@ -134,9 +148,19 @@ public sealed class NativeAutomaticCenteringTests
                 _threadId = GetCurrentThreadId();
                 PeekMessageW(out _, IntPtr.Zero, 0, 0, 0);
                 window = CreateWindowExW(0x00040000, "STATIC", "CenterStage automatic fixture", 0x00CF0000,
-                    100, 100, 600, 400, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                    100, 100, 600, alreadyCentered ? 400 : 64, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
                 if (window == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
                 ShowWindow(window, 4); // No activation or user-window manipulation.
+                var frame = new WindowBoundsService().GetWindowFrameBounds(window)!.Value;
+                var area = new MonitorService().GetMonitorFromWindow(window)!.WorkArea;
+                var origin = frame.GetOuterOrigin(WindowGeometry.CalculateCenter(frame.VisibleBounds.Size, area));
+                if (alreadyCentered)
+                {
+                    if (!SetWindowPos(window, IntPtr.Zero, origin.X, origin.Y, 0, 0, 0x15))
+                        throw new Win32Exception(Marshal.GetLastWin32Error());
+                }
+                else if (frame.OuterBounds.Location == origin || frame.VisibleBounds.Height >= 80)
+                    throw new InvalidOperationException("Fixture must begin off-center and below the desktop utility's default minimum height.");
                 _ready.TrySetResult(window);
                 while (GetMessageW(out var message, IntPtr.Zero, 0, 0) > 0)
                 { TranslateMessage(ref message); DispatchMessageW(ref message); }
@@ -162,6 +186,8 @@ public sealed class NativeAutomaticCenteringTests
         public uint Private;
     }
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateWindowExW(uint exStyle, string className, string title, uint style,
         int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr data);

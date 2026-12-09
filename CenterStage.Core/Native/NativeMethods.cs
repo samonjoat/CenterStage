@@ -9,6 +9,21 @@ namespace CenterStage.Core.Native;
 /// <summary>Shared native observations; application eligibility belongs to WindowDetectionService.</summary>
 public static class NativeMethods
 {
+    internal static bool TryAcquireMutex(Mutex mutex, uint milliseconds)
+    {
+        var result = WaitForSingleObject(mutex.SafeWaitHandle, milliseconds);
+        return result switch
+        {
+            0 or 0x80 => true, // Both available and abandoned mutexes grant ownership.
+            0x102 => false,
+            uint.MaxValue => throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()),
+            _ => throw new InvalidOperationException($"Unexpected mutex wait result: 0x{result:X}")
+        };
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+    private static extern uint WaitForSingleObject(SafeWaitHandle handle, uint milliseconds);
+
     [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
 

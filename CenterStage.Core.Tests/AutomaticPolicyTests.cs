@@ -85,4 +85,23 @@ public sealed class AutomaticPolicyTests
         Assert.False(service.IsExcluded("chrome.exe"));
         Assert.False(service.IsExcluded("explorer.exe"));
     }
+
+    [Theory]
+    [InlineData("chrome.exe")]
+    [InlineData("msedge.exe")]
+    [InlineData("firefox.exe")]
+    public void DefaultBrowserRules_SkipNarrowExtensionPopups_AndAllowNormalBrowserWindows(string processName)
+    {
+        var settings = new AppSettings();
+        var tracker = new WindowCandidateTracker(name => WindowWatchOptions.FromSettings(settings, name));
+        tracker.Initialize(new(true, Array.Empty<WindowObservation>()), 0, new HashSet<IntPtr>());
+
+        var popup = WindowTestSource.Window(handle: 1, bounds: new Rectangle(0, 0, 585, 780)) with { ProcessName = processName };
+        Assert.Empty(tracker.Observe(Scan(popup), 0));
+        Assert.Empty(tracker.Observe(Scan(popup), 1000));
+
+        var normal = WindowTestSource.Window(handle: 2, bounds: new Rectangle(0, 0, 1200, 800)) with { ProcessName = processName };
+        Assert.Empty(tracker.Observe(Scan(normal), 1000));
+        Assert.Single(tracker.Observe(Scan(normal), 1500));
+    }
 }

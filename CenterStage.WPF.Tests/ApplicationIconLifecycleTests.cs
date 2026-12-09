@@ -9,6 +9,7 @@ using Window = System.Windows.Window;
 
 namespace CenterStage.WPF.Tests;
 
+[Collection("Application resources")]
 public sealed class ApplicationIconLifecycleTests
 {
     [Fact]

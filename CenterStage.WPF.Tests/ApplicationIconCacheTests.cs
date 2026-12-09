@@ -127,6 +127,31 @@ public sealed class ApplicationIconCacheTests
     }
 
     [Fact]
+    public void LocalJunction_UsesGenericIconWithoutFollowingIt()
+    {
+        var root = Directory.CreateTempSubdirectory("CenterStage.Tests.Icons.");
+        var target = root.CreateSubdirectory("owned");
+        var link = Path.Combine(root.FullName, "link");
+        try
+        {
+            var executable = typeof(ApplicationIconCacheTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .Single(attribute => attribute.Key == "CenterStageHostPath").Value!;
+            File.Copy(executable, Path.Combine(target.FullName, "fixture.exe"));
+            using var junction = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /c mklink /j link owned")
+                { WorkingDirectory = root.FullName, UseShellExecute = false, CreateNoWindow = true })!;
+            Assert.True(junction.WaitForExit(5000));
+            Assert.Equal(0, junction.ExitCode);
+            Assert.Null(NativeApplicationIcon.ExtractLocal(Path.Combine(link, "fixture.exe")));
+        }
+        finally
+        {
+            if (Directory.Exists(link)) Directory.Delete(link);
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
     public async Task NativeExtraction_FromTheBuiltApplication_ProducesAFrozenUsableBitmap()
     {
         var executable = typeof(ApplicationIconCacheTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()

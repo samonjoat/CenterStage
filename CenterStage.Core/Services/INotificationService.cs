@@ -18,6 +18,8 @@ public interface INotificationService
     /// <param name="processName">The process name (e.g., "chrome.exe")</param>
     /// <param name="reason">The reason for failure</param>
     void ShowCenteringFailedNotification(string processName, string reason);
+    void ShowCenteringFailedNotification(string processName, CenteringOutcome outcome) =>
+        ShowCenteringFailedNotification(processName, outcome.FailureDescription);
 
     /// <summary>
     /// Shows a notification when the application starts or stops.

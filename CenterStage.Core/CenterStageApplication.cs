@@ -23,13 +23,13 @@ public sealed class CenterStageApplication : IDisposable
     private readonly IWindowMonitor _monitor;
     private readonly ILogger<CenterStageApplication> _logger;
     private readonly Func<IntPtr> _foreground;
-    private readonly Func<IntPtr, bool> _isOwnWindow;
     private readonly Func<IntPtr, ManualWindowTarget?> _captureManual;
     private readonly TimeProvider _clock;
     private readonly ManualCenteringQueue _manualQueue;
     private readonly TaskCompletionSource _operationsDrained = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task _lastManualWork = Task.CompletedTask;
     private int _enabledEpoch;
+    private (bool Enabled, string Key, int Count, TimeSpan Timeout)? _appliedShortcut;
     private bool _enabled;
     private long _manualDropped, _unreportedManualDrops;
     private IServiceProvider? _ownedProvider;
@@ -51,7 +51,7 @@ public sealed class CenterStageApplication : IDisposable
 
     internal CenterStageApplication(IKeyboardHook keyboard, IHotkeyDetector hotkeys, ICenteringService centering,
         ISettingsService settings, IApplicationExclusionService exclusions, IWindowMonitor monitor,
-        ILogger<CenterStageApplication> logger, Func<IntPtr>? foreground = null, Func<IntPtr, bool>? isOwnWindow = null,
+        ILogger<CenterStageApplication> logger, Func<IntPtr>? foreground = null,
         Func<IntPtr, ManualWindowTarget?>? captureManual = null, TimeProvider? clock = null)
     {
         _keyboardHook = keyboard;
@@ -62,7 +62,6 @@ public sealed class CenterStageApplication : IDisposable
         _monitor = monitor;
         _logger = logger;
         _foreground = foreground ?? NativeMethods.GetForegroundWindow;
-        _isOwnWindow = isOwnWindow ?? IsOwnWindow;
         _captureManual = captureManual ?? CaptureManual;
         _clock = clock ?? TimeProvider.System;
         _manualQueue = new ManualCenteringQueue(ExecuteManual, ex => _logger.LogError(ex, "Manual work queue failed"));
@@ -115,6 +114,7 @@ public sealed class CenterStageApplication : IDisposable
                     return false;
                 }
                 lock (_workGate) { _running = true; _generation++; }
+                _appliedShortcut = null;
                 ApplySettings(_settings.LoadSettings());
                 return true;
             }
@@ -182,6 +182,7 @@ public sealed class CenterStageApplication : IDisposable
             lock (_lifecycleGate) { lock (_workGate) _stopping = false; }
             completion.TrySetResult();
         }
+        _logger.LogInformation("CenterStage application stopped");
         if (failure != null) throw new InvalidOperationException("Application shutdown reported a failure.", failure);
     }
 
@@ -196,7 +197,13 @@ public sealed class CenterStageApplication : IDisposable
         lock (_lifecycleGate)
         {
             lock (_workGate) { if (_disposed || !_running || _stopping) return; }
-            ApplySettings(_settings.LoadSettings());
+            var settings = _settings.LoadSettings();
+            ApplySettings(settings);
+            _logger.LogInformation(
+                "Settings updated: enabled={Enabled}, autoCenter={AutoCenter}, sensitivity={Sensitivity}, shortcut={Key}x{Count} ({TimeoutMs}ms), exclusions={Exclusions}, rules={Rules}, notifications={Notifications}",
+                settings.IsEnabled, settings.IsEnabled && settings.AutoCenterNewWindows, settings.AutoCenterSensitivity,
+                settings.Hotkey, settings.HotkeyPressCount, (long)settings.HotkeyTimeout.TotalMilliseconds,
+                settings.ExcludedApplications.Count, settings.PerAppRules.Count, settings.ShowNotifications);
         }
     }
 
@@ -208,9 +215,12 @@ public sealed class CenterStageApplication : IDisposable
             if (_enabled != settings.IsEnabled) { _enabled = settings.IsEnabled; _enabledEpoch++; }
             if (_autoEnabled != automatic) { _autoEnabled = automatic; _automaticGeneration++; }
         }
-        _hotkeyDetector.SetTimeout(settings.HotkeyTimeout);
-        _hotkeyDetector.SetHotkey(settings.Hotkey);
-        _hotkeyDetector.SetPressCount(settings.HotkeyPressCount);
+        var shortcut = (settings.IsEnabled, settings.Hotkey, settings.HotkeyPressCount, settings.HotkeyTimeout);
+        if (_appliedShortcut != shortcut)
+        {
+            _hotkeyDetector.Configure(settings.Hotkey, settings.HotkeyPressCount, settings.HotkeyTimeout);
+            _appliedShortcut = shortcut;
+        }
         _exclusions.SetExclusions(settings.GetExcludedApplications());
         if (automatic) _monitor.StartMonitoring();
         else _monitor.StopMonitoring();
@@ -250,7 +260,7 @@ public sealed class CenterStageApplication : IDisposable
             generation = _generation; enabledEpoch = _enabledEpoch;
         }
         var window = _foreground(); // Capture before any asynchronous dispatch.
-        if (window == IntPtr.Zero || _isOwnWindow(window)) return;
+        if (window == IntPtr.Zero) return;
         var target = _captureManual(window);
         if (target == null) return;
         lock (_workGate)
@@ -273,16 +283,25 @@ public sealed class CenterStageApplication : IDisposable
         if (!BeginOperation(out var generation)) return;
         try
         {
+            var ageMs = (long)_clock.GetElapsedTime(request.Timestamp, _clock.GetTimestamp()).TotalMilliseconds;
             if (generation != request.Generation || !IsCurrentManual(request.Generation, request.EnabledEpoch) ||
-                _clock.GetElapsedTime(request.Timestamp, _clock.GetTimestamp()) > TimeSpan.FromSeconds(2))
-            { _logger.LogDebug("Discarded a stale manual centering request"); return; }
+                ageMs > 2000)
+            {
+                _logger.LogDebug("Discarded a stale manual centering request (0x{Handle:X}, ageMs={AgeMs})",
+                    request.Target.Identity.Handle.ToInt64(), ageMs);
+                return;
+            }
             var dropped = Interlocked.Exchange(ref _unreportedManualDrops, 0);
             if (dropped != 0) _logger.LogWarning("Manual centering queue was full; {Count} requests were rejected", dropped);
             _logger.LogInformation("Manual centering shortcut recognized");
             var result = _centering.CenterWindowGuarded(request.Target.Identity.Handle, true,
                 () => IsCurrentManual(request.Generation, request.EnabledEpoch) && ManualTargetIsCurrent(request.Target),
                 () => IsCurrentManual(request.Generation, request.EnabledEpoch));
-            if (result.Status == CenteringStatus.Canceled) _logger.LogDebug("Manual centering canceled because its target or lifetime changed");
+            if (result.Status == CenteringStatus.Canceled)
+                _logger.LogDebug("Manual centering canceled because its target or lifetime changed (0x{Handle:X})",
+                    request.Target.Identity.Handle.ToInt64());
+            else if (result.Status == CenteringStatus.Skipped)
+                _logger.LogDebug("Manual centering skipped (0x{Handle:X})", request.Target.Identity.Handle.ToInt64());
         }
         catch (Exception ex) { _logger.LogError(ex, "Manual centering failed"); }
         finally { EndOperation(); }
@@ -313,16 +332,38 @@ public sealed class CenterStageApplication : IDisposable
                 var settings = _settings.LoadSettings();
                 if (!IsCurrentAutomatic(generation, automaticGeneration) || !settings.IsEnabled || !settings.AutoCenterNewWindows) break;
                 var reservation = _monitor.TryReserve(window);
-                if (reservation == null) continue;
+                if (reservation == null)
+                {
+                    _logger.LogDebug("Automatic candidate 0x{Handle:X} could not be reserved (unstable, moved, or ineligible)", window.ToInt64());
+                    continue;
+                }
                 var outcome = new CenteringOutcome(CenteringStatus.Canceled, false);
+                var deferred = false;
+                var elapsed = TimeSpan.Zero;
+                var processName = "Unknown";
                 try
                 {
-                    outcome = _centering.CenterWindowGuarded(window, false,
-                        () => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationCurrent(reservation.Value),
-                        () => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationActive(reservation.Value));
+                    if (_centering is CenteringService service)
+                    {
+                        outcome = service.CenterWindowGuarded(window, false,
+                            () => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationCurrent(reservation.Value),
+                            () => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationActive(reservation.Value),
+                            deferTransientFailure: true, out deferred, out elapsed, out processName);
+                    }
+                    else
+                    {
+                        outcome = _centering.CenterWindowGuarded(window, false,
+                            () => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationCurrent(reservation.Value),
+                            () => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationActive(reservation.Value));
+                    }
                 }
                 catch (Exception ex) { _logger.LogError(ex, "Automatic centering failed"); }
-                finally { _monitor.Complete(reservation.Value, outcome.Success, outcome.Attempted); }
+                finally
+                {
+                    var completion = _monitor.CompleteAttempt(reservation.Value, outcome.Success, outcome.Attempted, !outcome.IsPermanentFailure);
+                    if (deferred && completion == AutomaticCompletionOutcome.Exhausted && _centering is CenteringService svc)
+                        svc.RecordDeferredFailure(window, processName, elapsed, outcome);
+                }
             }
         }
         finally { EndOperation(); }
@@ -332,12 +373,6 @@ public sealed class CenterStageApplication : IDisposable
     {
         lock (_workGate) return _running && !_disposed && _generation == generation && _autoEnabled &&
             _automaticGeneration == automaticGeneration;
-    }
-
-    private static bool IsOwnWindow(IntPtr window)
-    {
-        NativeMethods.GetWindowThreadProcessId(window, out var processId);
-        return processId == Environment.ProcessId;
     }
 
     public void Dispose()

@@ -5,6 +5,18 @@ namespace CenterStage.Core.Services;
 /// </summary>
 public interface IStartupManager
 {
+    StartupRepair? GetRepair() => null;
+
+    Action ApplyChange(bool enabled, StartupRepair? approved)
+    {
+        var previous = IsStartupEnabled();
+        if (!SetStartupEnabled(enabled)) throw new InvalidOperationException("Could not change launch at sign-in.");
+        return () =>
+        {
+            if (!SetStartupEnabled(previous)) throw new InvalidOperationException("Could not restore launch at sign-in.");
+        };
+    }
+
     /// <summary>
     /// Checks if the application is currently set to start with Windows.
     /// </summary>
@@ -23,3 +35,4 @@ public interface IStartupManager
     /// </summary>
     string RegistryPath { get; }
 }
+public sealed record StartupRepair(string CurrentPath, string? RunCommand, string? ShortcutTarget);
