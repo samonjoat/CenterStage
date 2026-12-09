@@ -64,12 +64,17 @@ public sealed class DiagnosticsNavigationTests
                             await Idle();
                             Assert.True(page.ActualWidth > expandedWidth);
                         }
-                        foreach (var label in new[] { "Refresh", "Clear", "Open Folder", "Open File" })
+                        var filter = Assert.IsType<ComboBox>(logs.FindName("LogLevelFilter"));
+                        var filterBounds = filter.TransformToAncestor(page).TransformBounds(new Rect(filter.RenderSize));
+                        var filterCenterY = filterBounds.Top + filterBounds.Height / 2;
+                        foreach (var label in new[] { "Refresh", "Clear", "Open Folder" })
                         {
                             var button = Descendants(logs).OfType<Button>().Single(candidate => Equals(candidate.Content, label));
                             var bounds = button.TransformToAncestor(page).TransformBounds(new Rect(button.RenderSize));
                             Assert.InRange(bounds.Left, 0, page.ActualWidth);
                             Assert.InRange(bounds.Right, 0, page.ActualWidth + 1);
+                            var buttonCenterY = bounds.Top + bounds.Height / 2;
+                            Assert.InRange(Math.Abs(buttonCenterY - filterCenterY), 0, 2);
                         }
                     }
                     tabs.SelectedIndex = 1; await Idle();
@@ -184,6 +189,27 @@ public sealed class DiagnosticsNavigationTests
             var title = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "Diagnostics");
             var peer = new System.Windows.Automation.Peers.TextBlockAutomationPeer(title);
             Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level1, peer.GetHeadingLevel());
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task DiagnosticsTabNamesMatchTheirPurpose() => WpfTestThread.Run(async () =>
+    {
+        var page = new DiagnosticsPage();
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show(); await Idle();
+            var tabs = Assert.Single(Descendants(page).OfType<TabControl>());
+            var peer = new System.Windows.Automation.Peers.TabControlAutomationPeer(tabs);
+            var items = peer.GetChildren().OfType<System.Windows.Automation.Peers.TabItemAutomationPeer>().ToArray();
+            foreach (var (header, expected) in new[] { ("Logs", "Diagnostic logs"),
+                ("Statistics", "Diagnostic statistics"), ("Logging", "Logging controls") })
+            {
+                var tab = Assert.Single(tabs.Items.Cast<TabItem>(), item => Equals(item.Header, header));
+                Assert.Equal(expected, Assert.Single(items, item => ReferenceEquals(item.Item, tab)).GetName());
+            }
         }
         finally { window.Close(); }
     }, TestContext.Current.CancellationToken);

@@ -85,6 +85,21 @@ public sealed class StatisticsViewModelTests
     }, TestContext.Current.CancellationToken);
 
     [Fact]
+    public Task TopAppNamesCarryIntoExport() => WpfTestThread.Run(() =>
+    {
+        var stats = new CenteringStatistics();
+        stats.ApplicationCounts["msedge.exe"] = 7;
+        stats.ApplicationCounts["sample.exe"] = 3;
+        using var model = new StatisticsViewModel(stats, new Clock());
+        Assert.Equal(new[] { ("Microsoft Edge", 7), ("Sample", 3) },
+            model.TopApplications.Select(app => (app.AppName, app.Count)));
+        var rows = StatisticsExport.Format(model).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(new[] { CsvRow.Format("Microsoft Edge", "7"), CsvRow.Format("Sample", "3") },
+            rows.SkipWhile(row => row != CsvRow.Format("App Name", "Count")).Skip(1));
+        return Task.CompletedTask;
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task TopAppBarsRescaleAfterLeaderChanges() => WpfTestThread.Run(() =>
     {
         var stats = new CenteringStatistics();

@@ -14,23 +14,28 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Compact Controls & Active File Bar -->
+            <!-- Compact Single-Line Controls & Active File Bar -->
             <Border Grid.Row="0"
                     Style="{StaticResource CardSurface}"
-                    Padding="16,14"
+                    Padding="16,12"
                     Margin="0,0,0,12">
                 <StackPanel>
-                    <WrapPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
                             <TextBlock Text="Filter:"
                                        FontSize="12.5"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource Text.Muted}"
                                        VerticalAlignment="Center"
-                                       Margin="0,0,8,0"/>
+                                       Margin="0,0,6,0"/>
                             <ComboBox Name="LogLevelFilter"
                                       AutomationProperties.Name="Log level filter"
-                                      Width="118"
+                                      Width="106"
                                       Height="32"
                                       SelectionChanged="LogLevelFilter_SelectionChanged"
                                       SelectedIndex="0">
@@ -44,44 +49,35 @@
                             </ComboBox>
                         </StackPanel>
 
-                        <WrapPanel VerticalAlignment="Center">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Button Content="Refresh"
                                     IsEnabled="{Binding CanRefresh}"
                                     Click="Refresh_Click"
                                     Height="32"
-                                    Padding="12,5"
-                                    Margin="0,0,6,8"
+                                    Padding="11,5"
+                                    Margin="0,0,6,0"
                                     ToolTip="Reload log file"/>
                             <Button Content="Clear"
                                     IsEnabled="{Binding CanClear}"
                                     Click="Clear_Click"
                                     Style="{StaticResource Button.Secondary}"
                                     Height="32"
-                                    Padding="12,5"
-                                    Margin="0,0,6,8"
+                                    Padding="11,5"
+                                    Margin="0,0,6,0"
                                     ToolTip="Clear all logs"/>
                             <Button Content="Open Folder"
                                     Click="OpenFolder_Click"
                                     IsEnabled="{Binding CanOpenFolder}"
                                     Style="{StaticResource Button.Secondary}"
                                     Height="32"
-                                    Padding="12,5"
-                                    Margin="0,0,6,8"
+                                    Padding="11,5"
                                     ToolTip="Open log file folder in File Explorer"/>
-                            <Button Content="Open File"
-                                    Click="OpenFile_Click"
-                                    IsEnabled="{Binding CanOpenFile}"
-                                    Style="{StaticResource Button.Secondary}"
-                                    Height="32"
-                                    Padding="12,5"
-                                    Margin="0,0,0,8"
-                                    ToolTip="Open the complete log file in your editor"/>
-                        </WrapPanel>
-                    </WrapPanel>
+                        </StackPanel>
+                    </Grid>
 
                     <Border BorderBrush="{DynamicResource Separator.DefaultBrush}"
                             BorderThickness="0,1,0,0"
-                            Margin="0,4,0,0"
+                            Margin="0,10,0,0"
                             Padding="0,8,0,0">
                         <TextBlock Name="LogPathText"
                                    Text="{Binding DisplayPath}"

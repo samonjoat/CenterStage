@@ -53,16 +53,4 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
         }
         catch (Exception ex) { _viewer?.ReportAction("Could not open log folder: " + ex.Message); }
     }
-
-    private void OpenFile_Click(object sender, RoutedEventArgs e)
-    {
-        if (_viewer?.LogFilePath is not string path || !File.Exists(path))
-        { _viewer?.ReportAction("No log file is available to open."); return; }
-        try
-        {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, Verb = "open" });
-            _viewer.ReportAction("Opened the complete log file in the default editor");
-        }
-        catch (Exception ex) { _viewer.ReportAction("Could not open log file: " + ex.Message); }
-    }
 }

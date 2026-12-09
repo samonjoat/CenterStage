@@ -72,10 +72,8 @@ public sealed class DebugLogSurfaceTests : IDisposable
         }, token);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task OpenFileTracksFileAvailabilityAfterRefresh(bool dialog)
+    [Fact]
+    public Task OpenFileTracksFileAvailabilityInDialog_AndIsOmittedFromLogsTab()
     {
         var token = TestContext.Current.CancellationToken;
         return WpfTestThread.Run(async () =>
@@ -84,18 +82,28 @@ public sealed class DebugLogSurfaceTests : IDisposable
             var path = Path.Combine(_directory, "availability.log");
             await File.WriteAllTextAsync(path, "first", token);
             var logger = new LoggerStub(path);
-            FrameworkElement surface = dialog ? new CenterStage.WPF.DebugLogDialog(logger, WpfTestResources.Create()) :
-                new DebugLogsPage(logger, WpfTestResources.Create());
-            var window = surface as Window ?? new Window { Content = surface };
+
+            var page = new DebugLogsPage(logger, WpfTestResources.Create());
+            var pageWindow = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+            try
+            {
+                pageWindow.Show();
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Assert.DoesNotContain(LogicalChildren(page).OfType<System.Windows.Controls.Button>(),
+                    item => Equals(item.Content, "Open File"));
+            }
+            finally { pageWindow.Close(); }
+
+            var window = new CenterStage.WPF.DebugLogDialog(logger, WpfTestResources.Create());
             window.ShowActivated = false;
             window.ShowInTaskbar = false;
             try
             {
                 window.Show();
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                var model = Assert.IsType<DebugLogViewModel>(surface.DataContext);
+                var model = Assert.IsType<DebugLogViewModel>(window.DataContext);
                 await model.PendingRead.WaitAsync(TimeSpan.FromSeconds(5), token);
-                var button = LogicalChildren(surface).OfType<System.Windows.Controls.Button>()
+                var button = LogicalChildren(window).OfType<System.Windows.Controls.Button>()
                     .Single(item => Equals(item.Content, "Open File"));
                 var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(button);
                 Assert.True(peer.IsEnabled());
