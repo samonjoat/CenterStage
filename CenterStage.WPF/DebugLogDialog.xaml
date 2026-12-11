@@ -1,10 +1,9 @@
 <Window x:Class="CenterStage.WPF.DebugLogDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:helpers="clr-namespace:CenterStage.WPF.Helpers"
+        xmlns:helpers="clr-namespace:CenterStage.WPF.Helpers"
         xmlns:controls="clr-namespace:CenterStage.WPF.Controls"
         xmlns:services="clr-namespace:CenterStage.WPF.Services"
-        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         Title="Diagnostic Logs - CenterStage"
         Icon="{x:Static services:AppBranding.Icon}"
         Width="900" MinWidth="700"
@@ -77,116 +76,50 @@
 
                 <!-- Refresh Button -->
                 <Button Grid.Column="2"
+                        Style="{StaticResource Button.Secondary}"
                         Content="Refresh"
                         IsEnabled="{Binding CanRefresh}"
                         Click="Refresh_Click"
-                        Background="Transparent"
-                        Foreground="{StaticResource Accent}"
-                        BorderBrush="{StaticResource Accent}"
-                        BorderThickness="1"
                         Height="32"
                         MinWidth="80"
                         Padding="12,0"
                         Margin="0,0,8,0"
                         FontSize="13"
                         FontWeight="SemiBold"
-                        Cursor="Hand"
-                        ToolTip="Reload log file">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="{TemplateBinding Background}"
-                                                BorderBrush="{TemplateBinding BorderBrush}"
-                                                BorderThickness="{TemplateBinding BorderThickness}"
-                                                CornerRadius="{DynamicResource CornerRadius.Medium}"
-                                                Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </Button.Style>
-                </Button>
+                        ToolTip="Reload log file"/>
 
                 <!-- Clear Button -->
                 <Button Grid.Column="3"
+                        Style="{StaticResource Button.Secondary}"
                         Content="Clear"
                         IsEnabled="{Binding CanClear}"
                         Click="Clear_Click"
-                        Background="Transparent"
-                        Foreground="{StaticResource Accent}"
-                        BorderBrush="{StaticResource Accent}"
-                        BorderThickness="1"
                         Height="32"
                         MinWidth="80"
                         Padding="12,0"
                         Margin="0,0,8,0"
                         FontSize="13"
                         FontWeight="SemiBold"
-                        Cursor="Hand"
-                        ToolTip="Clear all logs">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="{TemplateBinding Background}"
-                                                BorderBrush="{TemplateBinding BorderBrush}"
-                                                BorderThickness="{TemplateBinding BorderThickness}"
-                                                CornerRadius="{DynamicResource CornerRadius.Medium}"
-                                                Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </Button.Style>
-                </Button>
+                        ToolTip="Clear all logs"/>
 
                 <!-- Open File Button -->
                 <Button Grid.Column="4"
+                        Style="{StaticResource Button.Primary}"
                         Content="Open File"
                         Click="OpenFile_Click"
                         IsEnabled="{Binding CanOpenFile}"
-                        Background="{StaticResource Accent}"
-                        Foreground="White"
-                        BorderThickness="0"
                         Height="32"
                         MinWidth="90"
                         Padding="12,0"
                         FontSize="13"
                         FontWeight="SemiBold"
-                        Cursor="Hand"
-                        ToolTip="Open log file in default text editor">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="{TemplateBinding Background}"
-                                                CornerRadius="{DynamicResource CornerRadius.Medium}"
-                                                Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </Button.Style>
-                </Button>
+                        ToolTip="Open log file in default text editor"/>
             </Grid>
         </Border>
 
         <!-- Log Display -->
         <Border Grid.Row="2"
-                BorderBrush="{StaticResource Border.Default}"
+                BorderBrush="{DynamicResource Border.Default}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource CornerRadius.Large}"
                 Background="{DynamicResource Surface.Card}">
@@ -211,7 +144,7 @@
         <!-- Status Bar -->
         <Border Grid.Row="3"
                 Background="{DynamicResource Surface.Card}"
-                BorderBrush="{StaticResource Border.Default}"
+                BorderBrush="{DynamicResource Border.Default}"
                 BorderThickness="0,1,0,0"
                 Padding="0,12,0,0"
                 Margin="0,16,0,0">
@@ -230,37 +163,14 @@
                            VerticalAlignment="Center"/>
 
                 <Button Grid.Column="1"
+                        Style="{StaticResource Button.Secondary}"
                         Content="Close"
                         Click="Close_Click"
-                        Background="Transparent"
-                        Foreground="{StaticResource Accent}"
-                        BorderBrush="{StaticResource Accent}"
-                        BorderThickness="1"
                         Height="36"
                         MinWidth="100"
                         Padding="16,0"
                         FontSize="13"
-                        FontWeight="SemiBold"
-                        Cursor="Hand">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="{TemplateBinding Background}"
-                                                BorderBrush="{TemplateBinding BorderBrush}"
-                                                BorderThickness="{TemplateBinding BorderThickness}"
-                                                CornerRadius="{DynamicResource CornerRadius.Medium}"
-                                                Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter HorizontalAlignment="Center"
-                                                            VerticalAlignment="Center"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </Button.Style>
-                </Button>
+                        FontWeight="SemiBold"/>
             </Grid>
         </Border>
     </Grid>

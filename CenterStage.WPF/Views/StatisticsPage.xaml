@@ -141,7 +141,7 @@
                                            Style="{StaticResource MetricValue}"
                                            FontSize="19"
                                            TextWrapping="NoWrap"
-                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                           ToolTip="{Binding LastCenteringTooltip}"/>
                                 <TextBlock Text="Last Centering" Style="{StaticResource MetricLabel}"/>
                             </StackPanel>
                         </Border>

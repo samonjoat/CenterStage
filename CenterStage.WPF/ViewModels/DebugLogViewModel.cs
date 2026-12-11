@@ -97,10 +97,11 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                         _status = result == null ? "No active log file" :
                             $"Showing {result.VisibleEntries:N0} of {result.Entries:N0} entries ({result.Lines:N0} lines)" +
                             (request.Level == null ? "" : $"; {request.Level}") +
-                            (result.DisplayLimited ? $"; latest {DebugLogReader.MaximumVisibleEntries} matching entries only — open the file for more" : "") +
+                            (result.DisplayLimited ? $"; latest {DebugLogReader.MaximumVisibleEntries} matching entries only — open the log folder to view the full file" : "") +
                             (result.Truncated ? "; bounded tail excerpt" : "");
                         if (!string.IsNullOrEmpty(request.Note)) _status = request.Note + " " + _status;
-                        _status += $"; {_logger?.DroppedMessageCount ?? 0:N0} entries dropped";
+                        var dropped = _logger?.DroppedMessageCount ?? 0;
+                        if (dropped > 0) _status += $"; {dropped:N0} entries dropped";
                         if (_logger?.LastError is string error) _status += ". Logging error: " + error;
                         OnPropertyChanged(null);
                     }).Task.ConfigureAwait(false);

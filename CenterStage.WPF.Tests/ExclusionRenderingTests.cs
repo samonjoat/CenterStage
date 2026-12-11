@@ -75,7 +75,7 @@ public sealed class ExclusionRenderingTests
             {
                 window.Show(); await Idle();
                 var list = Assert.IsType<ListBox>(page.FindName("ExclusionListBox"));
-                var frame = Assert.IsType<Border>(list.Parent);
+                var frame = Assert.IsType<Border>(page.FindName("ExclusionListFrame"));
                 Assert.Equal(new CornerRadius(6), frame.CornerRadius);
                 Assert.Equal(new Thickness(1), frame.BorderThickness);
                 Assert.Equal(180, frame.ActualHeight);

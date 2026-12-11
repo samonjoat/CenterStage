@@ -238,9 +238,9 @@ public class AppSettings
     public ConsoleLogLevel LogLevel { get; set; } = ConsoleLogLevel.Off;
 
     /// <summary>
-    /// Whether the sidebar is collapsed (default: true - collapsed on first launch).
+    /// Whether the sidebar is collapsed. Navigation labels are visible on first launch.
     /// </summary>
-    public bool IsSidebarCollapsed { get; set; } = true;
+    public bool IsSidebarCollapsed { get; set; } = false;
 
     /// <summary>
     /// Application theme preference (default: follow system theme).

@@ -140,6 +140,28 @@ public sealed class AccessibilitySurfaceTests : IDisposable
     }, TestContext.Current.CancellationToken);
 
     [Fact]
+    public Task ExclusionSearchKeepsNameWhileTyping() => WpfTestThread.Run(async () =>
+    {
+        var page = new ExclusionsPage();
+        var window = Host(page);
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var search = Assert.IsType<TextBox>(page.FindName("SearchTextBox"));
+            var peer = Peer(search);
+            var value = Assert.IsAssignableFrom<IValueProvider>(peer.GetPattern(PatternInterface.Value));
+            Assert.Empty(value.Value);
+            Assert.Equal("Search exclusions", peer.GetName());
+            value.SetValue("player");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal("player", value.Value);
+            Assert.Equal("Search exclusions", peer.GetName());
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task ExclusionListTitleExposesHeading() => WpfTestThread.Run(async () =>
     {
         var page = new ExclusionsPage();
@@ -151,7 +173,7 @@ public sealed class AccessibilitySurfaceTests : IDisposable
             var heading = Peer(Assert.Single(texts, text => text.Text == "EXCLUSION LIST"));
             Assert.Equal("EXCLUSION LIST", heading.GetName());
             Assert.Equal(AutomationHeadingLevel.Level2, heading.GetHeadingLevel());
-            var caption = Assert.Single(texts, text => text.Text == "Applications that should not be automatically centered when 'Auto-center new windows' is enabled.");
+            var caption = Assert.Single(texts, text => text.Text == "Applications skipped when 'Automatically center new windows' is on. Manual shortcuts are also blocked unless allowed in General.");
             Assert.Equal(AutomationHeadingLevel.None, Peer(caption).GetHeadingLevel());
         }
         finally { window.Close(); }
@@ -264,15 +286,15 @@ public sealed class AccessibilitySurfaceTests : IDisposable
                 var presses = RangeFor("pressCountSlider");
                 var timeout = RangeFor("timeoutSlider");
                 AssertRange(presses, 2, 5, model.HotkeyPressCount);
-                AssertRange(timeout, 1, 2000, model.HotkeyTimeoutMilliseconds);
+                AssertRange(timeout, 300, 2000, model.HotkeyTimeoutMilliseconds);
 
                 var nextCount = model.HotkeyPressCount == 5 ? 2 : 5;
-                var nextTimeout = model.HotkeyTimeoutMilliseconds == 2000 ? 1 : 2000;
+                var nextTimeout = model.HotkeyTimeoutMilliseconds == 2000 ? 300 : 2000;
                 model.HotkeyPressCount = nextCount;
                 model.HotkeyTimeoutMilliseconds = nextTimeout;
                 await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                 AssertRange(presses, 2, 5, nextCount);
-                AssertRange(timeout, 1, 2000, nextTimeout);
+                AssertRange(timeout, 300, 2000, nextTimeout);
             }
             finally { window.Close(); }
 

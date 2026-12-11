@@ -127,7 +127,7 @@ public sealed class TrayShortcutHintTests
             Assert.Same(original, notification.Icon);
 
             settings.UpdateSettings(s => s.IsEnabled = false);
-            Assert.Equal("CenterStage - Disabled", notification.Text);
+            Assert.Equal("CenterStage - Paused", notification.Text);
         }
         finally { root.Delete(true); }
         return Task.CompletedTask;

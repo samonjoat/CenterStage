@@ -178,6 +178,27 @@ public sealed class DiagnosticsOptionsTests
         }, TestContext.Current.CancellationToken);
     }
     [Fact]
+    public Task FileLoggingStatusNameFollowsRetry() => WpfTestThread.Run(async () =>
+    {
+        var logger = new LoggerStub(Dispatcher.CurrentDispatcher) { Fail = true };
+        var page = new DiagnosticsOptionsPage(logger);
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show(); await Idle();
+            var toggle = Assert.IsType<ToggleButton>(page.FindName("FileLoggingSwitch"));
+            var status = Assert.IsType<TextBlock>(page.FindName("FileLoggingStatus"));
+            var peer = FrameworkElementAutomationPeer.CreatePeerForElement(status)!;
+            toggle.IsChecked = true; await page.PendingFileLoggingChange; await Idle();
+            Assert.Equal("File logging was not changed: fixture failure", peer.GetName());
+            logger.Fail = false;
+            toggle.IsChecked = true; await page.PendingFileLoggingChange; await Idle();
+            Assert.Equal("File logging is on. View its contents in Logs.", peer.GetName());
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task ConsoleSwitchUsesVisibleLabel() => WpfTestThread.Run(async () =>
     {
         var page = new DiagnosticsOptionsPage();
@@ -224,6 +245,35 @@ public sealed class DiagnosticsOptionsTests
                 }
                 finally { window.Close(); }
             }
+        }
+        finally { root.Delete(true); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task ConsoleLevelsFollowSwitchVisibility() => WpfTestThread.Run(async () =>
+    {
+        var root = Directory.CreateTempSubdirectory("CenterStage.Tests.ConsoleVisibility.");
+        try
+        {
+            using var settings = new SettingsService(Path.Combine(root.FullName, "settings.json"));
+            using var theme = new ThemeService(settings, () => false, false);
+            using var model = new SettingsViewModel(settings.LoadSettings(), settings, theme);
+            var page = new DiagnosticsOptionsPage(new LoggerStub(Dispatcher.CurrentDispatcher)) { DataContext = model };
+            var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+            try
+            {
+                window.Show(); await Idle();
+                var toggle = Assert.IsType<ToggleButton>(page.FindName("EnableConsoleDiagnosticsSwitch"));
+                var levels = RadioButtons(page).ToArray();
+                Assert.Equal(3, levels.Length);
+                Assert.False(toggle.IsChecked);
+                Assert.All(levels, level => Assert.False(level.IsVisible));
+                toggle.IsChecked = true; await Idle();
+                Assert.All(levels, level => Assert.True(level.IsVisible));
+                toggle.IsChecked = false; await Idle();
+                Assert.All(levels, level => Assert.False(level.IsVisible));
+            }
+            finally { window.Close(); }
         }
         finally { root.Delete(true); }
     }, TestContext.Current.CancellationToken);

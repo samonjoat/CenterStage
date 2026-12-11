@@ -15,6 +15,16 @@ public sealed class DebugLogViewModelTests
     private static DebugLogSnapshot Snapshot(string text) => new(text, 1, 1, 1, false);
 
     [Fact]
+    public Task LimitedPreviewDirectsReadersToFolderAndOmitsZeroDrops() => WpfTestThread.Run(async () =>
+    {
+        using var model = new DebugLogViewModel(new LoggerStub(), Dispatcher.CurrentDispatcher, (_, _, _) =>
+            Task.FromResult(new DebugLogSnapshot("preview", 201, 200, 200, false, DisplayLimited: true)));
+        await model.RefreshAsync();
+        Assert.DoesNotContain("entries dropped", model.Status);
+        Assert.Contains("open the log folder to view the full file", model.Status);
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task LazyRead_RunsOffUi_AndPublishesContentAndMetadataOnUi()
     {
         var token = TestContext.Current.CancellationToken;
@@ -89,6 +99,52 @@ public sealed class DebugLogViewModelTests
             await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5), token);
             Assert.Equal("recovered", model.Content);
             Assert.DoesNotContain("Could not", model.Status);
+        }, token);
+    }
+
+    [Fact]
+    public Task FailedRefreshRemovesOldMessages()
+    {
+        var token = TestContext.Current.CancellationToken;
+        return WpfTestThread.Run(async () =>
+        {
+            var fail = false;
+            using var model = new DebugLogViewModel(new LoggerStub(), Dispatcher.CurrentDispatcher,
+                (_, _, _) => fail ? throw new IOException("fixture unavailable") : Task.FromResult(Snapshot("old message")));
+            await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5), token);
+            Assert.Equal("old message", model.Content);
+            fail = true;
+            await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5), token);
+            Assert.Empty(model.Content);
+            Assert.Contains("Could not load log: fixture unavailable", model.Status);
+        }, token);
+    }
+
+    [Fact]
+    public Task LateOldFileSuccessIsNeverShown()
+    {
+        var token = TestContext.Current.CancellationToken;
+        return WpfTestThread.Run(async () =>
+        {
+            var logger = new LoggerStub { Path = "old.log" };
+            var entered = Signal();
+            var release = new TaskCompletionSource<DebugLogSnapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var model = new DebugLogViewModel(logger, Dispatcher.CurrentDispatcher, (path, _, _) =>
+            {
+                if (path == "old.log") { entered.TrySetResult(); return release.Task; }
+                return Task.FromResult(Snapshot("new session"));
+            });
+            var published = new List<string>();
+            model.PropertyChanged += (_, _) => published.Add(model.Content);
+            var old = model.RefreshAsync();
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            logger.Path = "new.log";
+            release.SetResult(Snapshot("old session"));
+            await old.WaitAsync(TimeSpan.FromSeconds(5), token);
+            await model.PendingRead.WaitAsync(TimeSpan.FromSeconds(5), token);
+            Assert.DoesNotContain("old session", published);
+            Assert.Equal("new.log", model.DisplayPath);
+            Assert.Equal("new session", model.Content);
         }, token);
     }
 

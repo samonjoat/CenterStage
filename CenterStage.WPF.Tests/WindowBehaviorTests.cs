@@ -14,7 +14,7 @@ namespace CenterStage.WPF.Tests;
 public sealed class WindowBehaviorTests
 {
     [Theory]
-    [InlineData(100)]
+    [InlineData(300)]
     [InlineData(375)]
     public Task General_ResumesOnlyTheMasterAndShowsStoredTiming(int milliseconds) =>
         WpfTestThread.Run(async () =>

@@ -211,6 +211,7 @@ namespace CenterStage.WPF
             ApplyNavButtonActiveState(_activeNavButton);
 
             // PHASE 2: Instant page navigation (pages are pre-initialized, so this is instant)
+            Helpers.StatusAnnouncement.SetEnabled(WindowSaveErrorText, page is not ExclusionsPage);
             PageContent.Content = page;
             _currentPage = page;
         }
@@ -271,8 +272,8 @@ namespace CenterStage.WPF
             ToggleSidebarButton.ToolTip = navigationAction;
             // Switch toggle icon based on state
             ToggleIcon.Kind = _isSidebarCollapsed
-                ? MaterialDesignThemes.Wpf.PackIconKind.ChevronDoubleLeft
-                : MaterialDesignThemes.Wpf.PackIconKind.ChevronDoubleRight;
+                ? MaterialDesignThemes.Wpf.PackIconKind.ChevronDoubleRight
+                : MaterialDesignThemes.Wpf.PackIconKind.ChevronDoubleLeft;
 
             // Show/hide labels (sidebar width will auto-adjust with Width="Auto")
             var visibility = _isSidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;

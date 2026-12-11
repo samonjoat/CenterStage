@@ -10,22 +10,30 @@ and let CenterStage work from the Windows tray.
 
 **Windows x64 · Free and open source · [MIT](LICENSE)**
 
-[How it works](#how-it-works) · [Build from source](#build-from-source) · [Report a problem](https://github.com/samonjoat/CenterStage/issues)
+[Download](#download) · [How it works](#how-it-works) · [Build from source](#build-from-source) · [Report a problem](https://github.com/samonjoat/CenterStage/issues)
 
-> **In development.** A release download is not available yet.
+![CenterStage settings in Dark mode, showing General controls, Enable CenterStage, automatic centering, and the three-tap Shift shortcut.](assets/screenshots/settings-dark.png)
 
-![CenterStage settings in Dark mode, showing automatic centering and the three-tap Shift shortcut.](assets/screenshots/settings-dark.png)
+## Download
+
+Get the latest Windows x64 build from [GitHub Releases](https://github.com/samonjoat/CenterStage/releases/latest):
+
+- **Installer (`CenterStage-Setup-v1.0.0.exe`):** Installs CenterStage for Windows x64 with Start Menu shortcuts and an uninstaller. Self-contained — no separate .NET install required.
+- **Portable ZIP (`CenterStage-v1.0.0-win-x64.zip`):** Extract the full folder anywhere and run `CenterStage.exe`. Keep the folder contents together.
+- **Checksums (`SHA256SUMS.txt`):** Included with every release so you can verify your download.
+
+> **Unsigned app:** CenterStage is free, open source, and is not code-signed with a paid certificate. Windows Defender SmartScreen may display *"Windows protected your PC"* when you run the installer or executable. If you choose to proceed, select **More info → Run anyway**, and verify the file hash against `SHA256SUMS.txt` (or build from source below).
 
 ## Why CenterStage?
 
 - **Skip the dragging.** Automatically bring supported new windows to the center
   of their monitor without changing their size.
 - **Recenter on command.** Tap Shift three times to center the active window.
-  Prefer Control or a different tap count? Change the shortcut in General.
-- **Leave chosen apps alone.** Exclude apps you prefer to position yourself.
+  Prefer Control, a different tap count, or a custom timeout (`300–2000 ms`)? Change the shortcut in General.
+- **Leave chosen apps alone.** Pick from currently running apps or type an executable name in Exclusions.
   Changes save as you make them.
-- **Keep it in the background.** Run from the tray, pause centering when you
-  need to, and choose whether to launch at sign-in.
+- **Keep it in the background.** Run from the tray, pause or resume centering from General or the tray,
+  and choose whether to launch at sign-in.
 
 Light, Dark and System appearance are available, with support for Windows high contrast.
 
@@ -38,9 +46,9 @@ Light, Dark and System appearance are available, with support for Windows high c
 3. **Bring a window back.** Focus it and tap Shift three separate times within
    one second. You can change the key, tap count and timing in General.
 
-Use **Exclusions** for apps you want to leave alone. The tray's **Enabled** switch
-pauses both automatic and manual centering; the automatic-centering switch in
-General lets you keep just the shortcut.
+Use **Exclusions** for apps you want to leave alone. **Enable CenterStage** in General
+(and **Enabled** in the tray menu) pauses both automatic and manual centering; the
+**Automatically center new windows** switch in General lets you keep just the shortcut.
 
 ## A few things to know
 
@@ -50,12 +58,12 @@ General lets you keep just the shortcut.
 CenterStage centers independent application windows in the space Windows leaves
 available around the taskbar on each monitor. Both automatic centering and the
 shortcut skip minimized, maximized and full-screen windows, desktop/system
-surfaces, and CenterStage's own settings window. Embedded windows and dialogs
+surfaces, and transient popup menus. Embedded windows and dialogs
 owned by another window, such as an editor's Save As dialog, stay in place.
 A second independent document window can still be centered.
-Automatic centering leaves windows that were already open at startup in place;
-you can still center them with the shortcut. Oversized windows keep their size
-and their top-left corner visible.
+Automatic centering leaves windows that were already open at startup and
+CenterStage's own settings window in place; you can still center them with the shortcut.
+Oversized windows keep their size and their top-left corner visible.
 
 Some applications, elevated windows and display setups may behave differently.
 Compatibility with every window is not guaranteed.
@@ -102,7 +110,7 @@ window titles are not recorded. Check files for private details before sharing t
 <summary>Windows and .NET development instructions</summary>
 
 Use Windows x64 and the .NET 10 SDK selected by [global.json](global.json).
-The app uses WPF/Windows Forms. In your own development checkout:
+The app uses WPF/Windows Forms. In your own checkout:
 
 ```powershell
 dotnet restore CenterStage.sln
@@ -112,11 +120,8 @@ dotnet test CenterStage.sln --no-restore --verbosity minimal
 
 Open `CenterStage.WPF/bin/Debug/net10.0-windows/win-x64/CenterStage.exe` after
 building. Keep the complete output folder together. Starting the app enables
-its centering behavior and applies your startup preference.
-
-Maintainer development and verification happen in a separate private development
-checkout. The maintained CenterStage mirror receives reviewed source snapshots;
-it is never used for development or builds.
+its centering behavior without modifying your Windows startup entry unless you
+turn on **Launch on startup** in General.
 
 </details>
 

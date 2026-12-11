@@ -17,6 +17,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     private readonly LatestTimelineRefresh _refresh;
     private readonly DispatcherTimer _calendar;
     private DateTime _calendarDate;
+    private DateTime? _localLastCentering;
     private string _zoneId;
     private TimeSpan _zoneOffset;
     private bool _disposed;
@@ -27,6 +28,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     {
         _stats = stats.Clone();
         _clock = clock;
+        _localLastCentering = GetLocalLastCentering();
         var dispatcher = Dispatcher.CurrentDispatcher;
         _refresh = new LatestTimelineRefresh(clock, action => dispatcher.InvokeAsync(action).Task,
             PublishTimeline, error => { _timelineError = error; OnPropertyChanged(nameof(TimelineError)); }, build);
@@ -54,10 +56,25 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public string? TimelineError => _timelineError;
     public int TotalAttempts => _stats.TotalCenteringAttempts;
     public int FailedCenterings => _stats.FailedCenterings;
-    public string LastCentering => _stats.LastCenteringTime == default ? "Never" :
-        TimeZoneInfo.ConvertTimeFromUtc(_stats.LastCenteringTime.Kind == DateTimeKind.Unspecified
-            ? DateTime.SpecifyKind(_stats.LastCenteringTime, DateTimeKind.Utc) : _stats.LastCenteringTime.ToUniversalTime(),
-            _clock.LocalTimeZone).ToString("h:mm tt");
+    public string LastCentering
+    {
+        get
+        {
+            if (_localLastCentering is not { } local) return "Never";
+            var today = _clock.GetLocalNow().Date;
+            if (local.Date == today) return local.ToString("h:mm tt");
+            return local.ToString(local.Year == today.Year ? "MMM d, h:mm tt" : "MMM d, yyyy");
+        }
+    }
+    public string LastCenteringTooltip => _localLastCentering?.ToString("MMM d, yyyy, h:mm tt") ?? "No windows centered yet.";
+
+    private DateTime? GetLocalLastCentering()
+    {
+        var time = _stats.LastCenteringTime;
+        if (time == default) return null;
+        var utc = time.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : time.ToUniversalTime();
+        return TimeZoneInfo.ConvertTimeFromUtc(utc, _clock.LocalTimeZone);
+    }
 
     public List<AppStatistic> TopApplications
     {
@@ -82,6 +99,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     {
         if (_disposed) return;
         _stats = ownedStats;
+        _localLastCentering = GetLocalLastCentering();
         PendingTimelineUpdate = _refresh.Update(_stats, _selectedTimePeriod, immediate: false);
         OnPropertyChanged(null);
     }
@@ -102,8 +120,10 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         var now = _clock.GetLocalNow();
         if (now.Date == _calendarDate && _clock.LocalTimeZone.Id == _zoneId && now.Offset == _zoneOffset) return;
         _calendarDate = now.Date; _zoneId = _clock.LocalTimeZone.Id; _zoneOffset = now.Offset;
+        _localLastCentering = GetLocalLastCentering();
         _ = LoadTimelineDataAsync(_selectedTimePeriod);
         OnPropertyChanged(nameof(LastCentering));
+        OnPropertyChanged(nameof(LastCenteringTooltip));
     }
 
     private void PublishTimeline(List<TimelineDataPoint> points)

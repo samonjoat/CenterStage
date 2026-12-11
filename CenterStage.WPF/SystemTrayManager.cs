@@ -102,8 +102,8 @@ public class SystemTrayManager : IDisposable
             }
             catch (Exception ex)
             {
-                // Log the specific exception details
-                System.Windows.Forms.MessageBox.Show($"Error creating NotifyIcon: {ex.Message}\n\nStack Trace:\n{ex.StackTrace}", "NotifyIcon Error", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+                System.Windows.Forms.MessageBox.Show($"CenterStage could not create its system tray icon.\n\n{ex.Message}",
+                    "CenterStage", System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
                 throw;
             }
 
@@ -151,7 +151,7 @@ public class SystemTrayManager : IDisposable
             var current = _settingsService.LoadSettings();
             _notifyIcon.Text = isEnabled
                 ? $"CenterStage - Press {current.Hotkey} {current.HotkeyPressCount} times to center windows"
-                : "CenterStage - Disabled";
+                : "CenterStage - Paused";
 
             if (_enabledState == isEnabled && _notifyIcon.Icon != null) return;
             Icon next;

@@ -2,7 +2,6 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:helpers="clr-namespace:CenterStage.WPF.Helpers"
-             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
              xmlns:converters="clr-namespace:CenterStage.WPF.Converters"
              Background="{DynamicResource Surface.Window}">
     <UserControl.Resources>
@@ -12,6 +11,8 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="24">
+            <TextBlock Text="General" AutomationProperties.HeadingLevel="Level1"
+                       Style="{StaticResource TitleText}" Margin="0,0,0,20"/>
             <TextBlock Text="{Binding AutomaticCenteringStatus}" TextWrapping="Wrap"
                        Foreground="{DynamicResource Text.Primary}" Margin="0,0,0,16"
                        AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HelpText="Automatic centering status" helpers:StatusAnnouncement.Enabled="True">
@@ -29,6 +30,7 @@
                 </TextBlock.Style>
             </TextBlock>
             <Button x:Name="ResumeButton" Content="Resume CenterStage" HorizontalAlignment="Left" Margin="0,0,0,12"
+                    Style="{StaticResource Button.Primary}"
                     Visibility="{Binding IsPaused, Converter={StaticResource BooleanToVisibilityConverter}}"
                     Click="Resume_Click"/>
             <!-- BEHAVIOR Card -->
@@ -37,6 +39,19 @@
                     <TextBlock Style="{StaticResource SectionHeader}"
                                Text="BEHAVIOR" AutomationProperties.HeadingLevel="Level2"
                                Margin="0,0,0,12"/>
+
+                    <Grid Margin="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Enable CenterStage" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                        <ToggleButton x:Name="EnableCenterStageSwitch" Grid.Column="1"
+                                      Style="{StaticResource AppSwitch}"
+                                      AutomationProperties.Name="Enable CenterStage"
+                                      IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                      ToolTip="Pause or resume both automatic centering and the keyboard shortcut."/>
+                    </Grid>
 
                     <!-- Minimize behavior -->
                     <Grid Margin="0,8">
@@ -74,7 +89,8 @@
 
                     <StackPanel Visibility="{Binding HasStartupRepair, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,8">
                         <TextBlock Text="{Binding StartupRepairDescription}" Style="{StaticResource CaptionText}" TextWrapping="Wrap"/>
-                        <Button x:Name="RepairStartupButton" Content="Use this copy at sign-in" HorizontalAlignment="Left" Click="RepairStartup_Click"/>
+                        <Button x:Name="RepairStartupButton" Content="Use this copy at sign-in" HorizontalAlignment="Left"
+                                Style="{StaticResource Button.Secondary}" Click="RepairStartup_Click"/>
                     </StackPanel>
 
                     <!-- Automatically center new windows -->
@@ -195,14 +211,14 @@
                                    VerticalAlignment="Center"/>
                         <Slider Thumb.DragStarted="ShortcutDragStarted" Thumb.DragCompleted="ShortcutDragCompleted" x:Name="timeoutSlider" AutomationProperties.Name="Shortcut timeout in milliseconds"
                                 Grid.Column="1"
-                                Minimum="1" Maximum="2000"
-                                Value="{Binding HotkeyTimeoutMilliseconds, Mode=TwoWay}"
-                                Ticks="1,100,200,300,400,500,600,700,800,900,1000,1100,1200,1300,1400,1500,1600,1700,1800,1900,2000" SmallChange="1" LargeChange="100"
+                                Minimum="300" Maximum="2000"
+                                Value="{Binding SelectableHotkeyTimeoutMilliseconds, Mode=TwoWay}"
+                                Ticks="300,400,500,600,700,800,900,1000,1100,1200,1300,1400,1500,1600,1700,1800,1900,2000" SmallChange="50" LargeChange="100"
                                 IsSnapToTickEnabled="True"
                                 Margin="0,0,12,0"
                                 ToolTip="Complete all taps within this time. Holding the key longer cancels the gesture."/>
                         <TextBlock Grid.Column="2"
-                                   Text="{Binding ElementName=timeoutSlider, Path=Value, StringFormat={}{0:F0}ms}"
+                                   Text="{Binding HotkeyTimeoutMilliseconds, StringFormat={}{0:F0}ms}"
                                    Style="{StaticResource BodyText}"
                                    VerticalAlignment="Center"
                                    TextAlignment="Right"/>
@@ -223,18 +239,19 @@
 
                     <StackPanel Margin="0,12,0,0">
                         <RadioButton Content="Light"
-                                     Style="{StaticResource MaterialDesignRadioButton}" FocusVisualStyle="{StaticResource {x:Static SystemParameters.FocusVisualStyleKey}}"
+                                     FocusVisualStyle="{StaticResource {x:Static SystemParameters.FocusVisualStyleKey}}"
                                      GroupName="ThemeMode"
+                                     Margin="0,6,0,0"
                                      IsChecked="{Binding Theme, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Light}"/>
                         <RadioButton Content="Dark"
-                                     Style="{StaticResource MaterialDesignRadioButton}" FocusVisualStyle="{StaticResource {x:Static SystemParameters.FocusVisualStyleKey}}"
+                                     FocusVisualStyle="{StaticResource {x:Static SystemParameters.FocusVisualStyleKey}}"
                                      GroupName="ThemeMode"
-                                     Margin="0,4,0,0"
+                                     Margin="0,6,0,0"
                                      IsChecked="{Binding Theme, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Dark}"/>
                         <RadioButton Content="System (match Windows)"
-                                     Style="{StaticResource MaterialDesignRadioButton}" FocusVisualStyle="{StaticResource {x:Static SystemParameters.FocusVisualStyleKey}}"
+                                     FocusVisualStyle="{StaticResource {x:Static SystemParameters.FocusVisualStyleKey}}"
                                      GroupName="ThemeMode"
-                                     Margin="0,4,0,0"
+                                     Margin="0,6,0,0"
                                      ToolTip="Automatically follow Windows light/dark theme"
                                      IsChecked="{Binding Theme, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=System}"/>
                     </StackPanel>
@@ -242,9 +259,6 @@
                     <TextBlock Style="{StaticResource CaptionText}"
                                Margin="0,12,0,0"
                                Text="Set to System to switch automatically when Windows theme changes."/>
-                    <TextBlock Style="{StaticResource CaptionText}"
-                               Margin="0,4,0,0"
-                               Text="{Binding Theme, StringFormat=Current selection: {0}}"/>
                 </StackPanel>
             </Border>
 

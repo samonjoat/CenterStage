@@ -121,6 +121,28 @@ public sealed class DiagnosticLoggingTests
     }
 
     [Fact]
+    public void SnapshotDescribesBothDisplays()
+    {
+        var entries = new ConcurrentQueue<(LogLevel Level, string Message)>();
+        var left = new MonitorInfo
+        {
+            DeviceName = "LEFT", Bounds = new(-1280, 0, 1280, 1024),
+            WorkArea = new(-1280, 40, 1280, 984)
+        };
+        var services = new ServiceCollection();
+        services.AddLogging(b => b.AddProvider(new QueueLoggerProvider(entries)));
+        services.AddSingleton<IMonitorService>(new FakeMonitor(left));
+        using var provider = services.BuildServiceProvider();
+
+        DiagnosticSnapshotLogger.LogSessionSnapshot(provider);
+
+        var rows = entries.Select(e => e.Message).Where(m => m.StartsWith("Display ", StringComparison.Ordinal));
+        Assert.Collection(rows,
+            first => Assert.Contains("device=DISPLAY1, bounds=(0,0 1920x1080), workArea=(0,0 1920x1040)", first, StringComparison.Ordinal),
+            second => Assert.Contains("device=LEFT, bounds=(-1280,0 1280x1024), workArea=(-1280,40 1280x984)", second, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void DiagnosticSnapshotLogger_LogsEnvironmentDisplaysSettingsAndRuntimeStatus()
     {
         var entries = new ConcurrentQueue<(LogLevel Level, string Message)>();
@@ -222,7 +244,7 @@ public sealed class DiagnosticLoggingTests
         public WindowFrameBounds? GetWindowFrameBounds(IntPtr window) => new(outer, visible);
     }
 
-    private sealed class FakeMonitor : IMonitorService
+    private sealed class FakeMonitor(params MonitorInfo[] additional) : IMonitorService
     {
         public MonitorInfo? GetMonitorFromWindow(IntPtr window) => GetPrimaryMonitor();
         public MonitorInfo GetPrimaryMonitor() => new()
@@ -230,7 +252,7 @@ public sealed class DiagnosticLoggingTests
             Bounds = new(0, 0, 1920, 1080), WorkArea = new(0, 0, 1920, 1040),
             IsPrimary = true, DpiScaling = 1.25f, DeviceName = "DISPLAY1"
         };
-        public IEnumerable<MonitorInfo> GetAllMonitors() => new[] { GetPrimaryMonitor() };
+        public IEnumerable<MonitorInfo> GetAllMonitors() => additional.Prepend(GetPrimaryMonitor());
     }
 
     private sealed class NormalStateProxy(WindowStateService inner) : IWindowStateService

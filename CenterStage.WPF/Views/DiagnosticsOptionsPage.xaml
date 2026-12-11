@@ -144,12 +144,11 @@
                                 </StackPanel>
                             </RadioButton>
                         </Border>
-
-                        <TextBlock Text="Console logging changes take effect after restarting CenterStage."
-                                   Style="{StaticResource CaptionText}"
-                                   TextWrapping="Wrap"
-                                   Margin="0,10,0,0"/>
                     </StackPanel>
+                    <TextBlock Text="Console logging changes take effect after restarting CenterStage."
+                               Style="{StaticResource CaptionText}"
+                               TextWrapping="Wrap"
+                               Margin="0,10,0,0"/>
                 </StackPanel>
             </Border>
         </StackPanel>

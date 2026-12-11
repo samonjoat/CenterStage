@@ -112,6 +112,24 @@
         </Style.Triggers>
     </Style>
 
+    <!-- String labels follow their button's typography and retain keyboard mnemonics. -->
+    <Style x:Key="ButtonLabelPresenter" TargetType="ContentPresenter">
+        <Style.Resources>
+            <DataTemplate DataType="{x:Type sys:String}">
+                <AccessText Text="{Binding}"
+                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ButtonBase}}"
+                            FontFamily="{Binding FontFamily, RelativeSource={RelativeSource AncestorType=ButtonBase}}"
+                            FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=ButtonBase}}"
+                            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ButtonBase}}">
+                    <AccessText.Resources>
+                        <!-- AccessText's internal TextBlock should inherit these values. -->
+                        <Style TargetType="TextBlock"/>
+                    </AccessText.Resources>
+                </AccessText>
+            </DataTemplate>
+        </Style.Resources>
+    </Style>
+
     <!-- Default Button (No persistent focus state) -->
     <Style TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource BtnBg}"/>
@@ -133,7 +151,8 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{DynamicResource CornerRadius.Medium}"
                             Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center"
+                        <ContentPresenter Style="{StaticResource ButtonLabelPresenter}"
+                                          HorizontalAlignment="Center"
                                           VerticalAlignment="Center"
                                           RecognizesAccessKey="True"/>
                     </Border>
@@ -146,7 +165,6 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource BtnDisabledBg}"/>
-                            <Setter TargetName="bd" Property="Opacity" Value="0.6"/>
                             <Setter Property="Foreground" Value="{DynamicResource BtnDisabledFg}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -177,7 +195,8 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{DynamicResource CornerRadius.Medium}"
                             Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center"
+                        <ContentPresenter Style="{StaticResource ButtonLabelPresenter}"
+                                          HorizontalAlignment="Center"
                                           VerticalAlignment="Center"
                                           RecognizesAccessKey="True"/>
                     </Border>
@@ -190,7 +209,6 @@
                             <Setter TargetName="bd" Property="Opacity" Value="0.8"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="bd" Property="Opacity" Value="0.4"/>
                             <Setter Property="Foreground" Value="{DynamicResource BtnDisabledFg}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -202,7 +220,7 @@
     <!-- Secondary Button -->
     <Style x:Key="Button.Secondary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Control.Outline}"/>
     </Style>
 
     <!-- Danger Button (Border-based, no fill) -->
@@ -227,7 +245,8 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{DynamicResource CornerRadius.Medium}"
                             Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center"
+                        <ContentPresenter Style="{StaticResource ButtonLabelPresenter}"
+                                          HorizontalAlignment="Center"
                                           VerticalAlignment="Center"
                                           RecognizesAccessKey="True"/>
                     </Border>
@@ -240,7 +259,6 @@
                             <Setter TargetName="bd" Property="Opacity" Value="0.8"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="bd" Property="Opacity" Value="0.4"/>
                             <Setter Property="Foreground" Value="{DynamicResource BtnDisabledFg}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -252,7 +270,7 @@
     <!-- Toggle Button (Border-based selection, no fill) -->
     <Style TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Control.Outline}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
         <Setter Property="Padding" Value="12,6"/>
@@ -269,7 +287,8 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{DynamicResource CornerRadius.Small}"
                             Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center"
+                        <ContentPresenter Style="{StaticResource ButtonLabelPresenter}"
+                                          HorizontalAlignment="Center"
                                           VerticalAlignment="Center"
                                           RecognizesAccessKey="True"/>
                     </Border>
@@ -289,8 +308,7 @@
                             <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource BtnFocus}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
-                            <Setter Property="Foreground" Value="{DynamicResource Text.Muted}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource BtnDisabledFg}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -567,7 +585,7 @@
     <Style TargetType="ComboBox">
         <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
         <Setter Property="Background" Value="{DynamicResource Surface.Control.Idle}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Control.Outline}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="FontFamily" Value="{StaticResource Font.Primary}"/>
         <Setter Property="FontSize" Value="13"/>

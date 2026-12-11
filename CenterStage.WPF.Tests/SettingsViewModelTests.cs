@@ -85,7 +85,7 @@ public sealed class SettingsViewModelTests : IDisposable
         using var theme = new ThemeService(service, () => false, false);
         using var model = new SettingsViewModel(service.LoadSettings(), service, theme);
         service.UpdateSettings(settings => settings.IsEnabled = false);
-        service.UpdateSettings(settings => settings.IsSidebarCollapsed = false);
+        service.UpdateSettings(settings => settings.IsSidebarCollapsed = true);
         model.ShowNotifications = true;
         model.Hotkey = "Control";
         theme.ApplyTheme(ThemeMode.Dark);
@@ -93,7 +93,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         var saved = service.LoadSettings();
         Assert.False(saved.IsEnabled);
-        Assert.False(saved.IsSidebarCollapsed);
+        Assert.True(saved.IsSidebarCollapsed);
         Assert.True(saved.ShowNotifications);
         Assert.Equal("Control", saved.Hotkey);
         Assert.Equal(ThemeMode.Dark, saved.Theme);

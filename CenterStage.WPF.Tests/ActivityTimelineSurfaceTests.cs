@@ -16,6 +16,40 @@ namespace CenterStage.WPF.Tests;
 public sealed class ActivityTimelineSurfaceTests
 {
     [Fact]
+    public Task SelectedHourUpdatesInPlace() => WpfTestThread.Run(async () =>
+    {
+        var clock = new Clock();
+        var hour = clock.Now.UtcDateTime.Date.AddHours(1);
+        var stats = new CenteringStatistics();
+        void Record(int minute) => stats.CenteringEvents.Add(new CenteringEvent
+            { Timestamp = hour.AddMinutes(minute), WasSuccessful = true });
+        Record(5);
+        using var model = new StatisticsViewModel(stats, clock);
+        var chart = new ActivityTimeline { DataContext = model };
+        var window = new Window { Content = chart, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await model.LoadTimelineDataAsync(TimePeriod.Today);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var bars = Assert.IsType<System.Windows.Controls.ListBox>(chart.FindName("ActivityBars"));
+            bars.SelectedIndex = 1;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var detail = Assert.Single(Assert.IsType<DockPanel>(chart.Content).Children.OfType<TextBlock>(),
+                text => DockPanel.GetDock(text) == Dock.Bottom);
+            Assert.Equal($"{hour:MMM d, h tt} (local)\n1 centering", detail.Text);
+            Record(6);
+            clock.AdvancePastThrottle();
+            model.UpdateStats(stats);
+            await model.PendingTimelineUpdate;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(1, bars.SelectedIndex);
+            Assert.Equal($"{hour:MMM d, h tt} (local)\n2 centerings", detail.Text);
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task ChartExcludesUnsuccessfulAttempts() => WpfTestThread.Run(async () =>
     {
         var clock = new Clock();
@@ -39,6 +73,22 @@ public sealed class ActivityTimelineSurfaceTests
                 Assert.IsType<ListBoxItem>(bars.ItemContainerGenerator.ContainerFromIndex(hour)))!.GetName();
             Assert.EndsWith("\n0 centerings", BarName(0));
             Assert.EndsWith("\n2 centerings", BarName(1));
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task ActivityBarsIdentifyTheirMeasure() => WpfTestThread.Run(async () =>
+    {
+        var chart = new ActivityTimeline();
+        var window = new Window { Content = chart, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var bars = Assert.IsType<System.Windows.Controls.ListBox>(chart.FindName("ActivityBars"));
+            Assert.Equal("Successful centerings by local time",
+                FrameworkElementAutomationPeer.CreatePeerForElement(bars)!.GetName());
         }
         finally { window.Close(); }
     }, TestContext.Current.CancellationToken);
@@ -126,6 +176,67 @@ public sealed class ActivityTimelineSurfaceTests
     }
 
     [Fact]
+    public Task EmptyTopAppsMessageFollowsReport() => WpfTestThread.Run(async () =>
+    {
+        using var model = new StatisticsViewModel(new CenteringStatistics(), new Clock());
+        var page = new StatisticsPage();
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            page.DataContext = model;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var message = Assert.Single(Descendants(page).OfType<TextBlock>(),
+                text => text.Text == "No centering activity recorded yet.");
+            Assert.True(message.IsVisible);
+            var report = new CenteringStatistics();
+            report.ApplicationCounts["first.exe"] = 1;
+            model.UpdateStats(report);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.False(message.IsVisible);
+            model.UpdateStats(new CenteringStatistics());
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.True(message.IsVisible);
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task TopAppRowsClearAndRepopulate() => WpfTestThread.Run(async () =>
+    {
+        var stats = new CenteringStatistics();
+        stats.ApplicationCounts["first.exe"] = 4;
+        stats.ApplicationCounts["second.exe"] = 2;
+        using var model = new StatisticsViewModel(stats, new Clock());
+        var page = new StatisticsPage();
+        var window = new Window { Content = page, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            page.DataContext = model;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var rows = Assert.Single(Descendants(page).OfType<ItemsControl>(), control =>
+                control.GetBindingExpression(ItemsControl.ItemsSourceProperty)?.ParentBinding.Path.Path == "TopApplications");
+            string[] RowText() => Descendants(rows).OfType<TextBlock>()
+                .Where(text => text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path.Path is "AppName" or "Count")
+                .Select(text => text.Text).ToArray();
+            Assert.Equal(new[] { "First", "4", "Second", "2" }, RowText());
+            model.UpdateStats(new CenteringStatistics());
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Empty(rows.Items);
+            Assert.Empty(RowText());
+            var fresh = new CenteringStatistics();
+            fresh.ApplicationCounts["third.exe"] = 1;
+            model.UpdateStats(fresh);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(new[] { "Third", "1" }, RowText());
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task LastCenteringClearsOnEmptySnapshot() => WpfTestThread.Run(async () =>
     {
         var clock = new Clock();
@@ -210,6 +321,66 @@ public sealed class ActivityTimelineSurfaceTests
             model.UpdateStats(stats);
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
             Assert.Equal("3", value.Text);
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task ChartSummaryTextFollowsRange() => WpfTestThread.Run(async () =>
+    {
+        var clock = new Clock();
+        var stats = new CenteringStatistics();
+        foreach (var hoursAgo in new[] { 1, 24, 25 })
+            stats.CenteringEvents.Add(new CenteringEvent
+                { Timestamp = clock.Now.UtcDateTime.AddHours(-hoursAgo), WasSuccessful = true });
+        using var model = new StatisticsViewModel(stats, clock);
+        var chart = new ActivityTimeline { DataContext = model };
+        var window = new Window { Content = chart, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            var summary = Assert.Single(Assert.IsType<DockPanel>(chart.Content).Children.OfType<TextBlock>(),
+                text => DockPanel.GetDock(text) == Dock.Top);
+            foreach (var (period, total) in new[] { (TimePeriod.Today, 1), (TimePeriod.Week, 3), (TimePeriod.Today, 1) })
+            {
+                await model.LoadTimelineDataAsync(period);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Assert.Equal($"{total} successful centerings (local time)", summary.Text);
+            }
+        }
+        finally { window.Close(); }
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task ActivityHourCanBeSelectedThroughAutomation() => WpfTestThread.Run(async () =>
+    {
+        var clock = new Clock();
+        var day = clock.Now.UtcDateTime.Date;
+        var stats = new CenteringStatistics();
+        foreach (var minute in new[] { 0, 60, 61 })
+            stats.CenteringEvents.Add(new CenteringEvent { Timestamp = day.AddMinutes(minute), WasSuccessful = true });
+        using var model = new StatisticsViewModel(stats, clock);
+        var chart = new ActivityTimeline { DataContext = model };
+        var window = new Window { Content = chart, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            window.Show();
+            await model.LoadTimelineDataAsync(TimePeriod.Today);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var bars = Assert.IsType<System.Windows.Controls.ListBox>(chart.FindName("ActivityBars"));
+            var items = FrameworkElementAutomationPeer.CreatePeerForElement(bars)!.GetChildren();
+            var detail = Assert.Single(Assert.IsType<DockPanel>(chart.Content).Children.OfType<TextBlock>(),
+                text => DockPanel.GetDock(text) == Dock.Bottom);
+            foreach (var (hour, count) in new[] { (0, "1 centering"), (1, "2 centerings") })
+            {
+                var item = Assert.IsAssignableFrom<System.Windows.Automation.Provider.ISelectionItemProvider>(
+                    items[hour].GetPattern(PatternInterface.SelectionItem));
+                item.Select();
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Assert.True(item.IsSelected);
+                Assert.Same(bars.Items[hour], Assert.Single(bars.SelectedItems.Cast<object>()));
+                Assert.Equal($"{day.AddHours(hour):MMM d, h tt} (local)\n{count}", detail.Text);
+            }
         }
         finally { window.Close(); }
     }, TestContext.Current.CancellationToken);

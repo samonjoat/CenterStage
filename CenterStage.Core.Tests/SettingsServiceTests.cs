@@ -95,12 +95,12 @@ public sealed class SettingsServiceTests : IDisposable
         var stale = service.LoadSettings();
         service.UpdateSettings(settings => settings.IsEnabled = false);
         service.UpdateSettings(settings => settings.ShowNotifications = true);
-        service.UpdateSettings(settings => settings.IsSidebarCollapsed = false);
+        service.UpdateSettings(settings => settings.IsSidebarCollapsed = true);
         stale.Hotkey = "invalid-external-mutation";
         var snapshot = service.LoadSettings();
         Assert.False(snapshot.IsEnabled);
         Assert.True(snapshot.ShowNotifications);
-        Assert.False(snapshot.IsSidebarCollapsed);
+        Assert.True(snapshot.IsSidebarCollapsed);
         Assert.Equal("Shift", snapshot.Hotkey);
         snapshot.PerAppRules[0].IsEnabled = false;
         Assert.True(service.LoadSettings().PerAppRules[0].IsEnabled);

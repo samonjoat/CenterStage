@@ -308,6 +308,36 @@ public sealed class DebugLogSurfaceTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public Task RefreshRemainsAvailableWithoutFileLogging(bool dialog)
+    {
+        var token = TestContext.Current.CancellationToken;
+        return WpfTestThread.Run(async () =>
+        {
+            var logger = new LoggerStub(Path.Combine(_directory, "disabled.log"), enabled: false);
+            FrameworkElement surface = dialog ? new DebugLogDialog(logger, WpfTestResources.Create()) :
+                new DebugLogsPage(logger, WpfTestResources.Create());
+            var window = surface as Window ?? new Window { Content = surface };
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            try
+            {
+                window.Show();
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                var model = Assert.IsType<DebugLogViewModel>(surface.DataContext);
+                await model.PendingRead.WaitAsync(TimeSpan.FromSeconds(5), token);
+                var buttons = LogicalChildren(surface).OfType<System.Windows.Controls.Button>().ToArray();
+                var refresh = buttons.Single(b => Equals(b.Content, "Refresh"));
+                var clear = buttons.Single(b => Equals(b.Content, "Clear"));
+                Assert.True(new ButtonAutomationPeer(refresh).IsEnabled());
+                Assert.False(new ButtonAutomationPeer(clear).IsEnabled());
+            }
+            finally { window.Close(); }
+        }, token);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public Task LogFilterKeepsAccessibleName(bool dialog)
     {
         var token = TestContext.Current.CancellationToken;
@@ -415,6 +445,80 @@ public sealed class DebugLogSurfaceTests : IDisposable
                 Assert.Equal(second, location.Text);
                 Assert.Contains("second marker", messages.Text);
                 Assert.DoesNotContain("first marker", messages.Text);
+            }
+            finally { window.Close(); }
+        }, token);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task LogMessageAreaKeepsAccessibleName(bool dialog)
+    {
+        var token = TestContext.Current.CancellationToken;
+        return WpfTestThread.Run(async () =>
+        {
+            Directory.CreateDirectory(_directory);
+            var path = Path.Combine(_directory, "messages.log");
+            await File.WriteAllTextAsync(path, string.Empty, token);
+            var logger = new LoggerStub(path);
+            FrameworkElement surface = dialog ? new DebugLogDialog(logger, WpfTestResources.Create()) :
+                new DebugLogsPage(logger, WpfTestResources.Create());
+            var window = surface as Window ?? new Window { Content = surface };
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            try
+            {
+                window.Show();
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                var model = Assert.IsType<DebugLogViewModel>(surface.DataContext);
+                await model.PendingRead.WaitAsync(TimeSpan.FromSeconds(5), token);
+                var text = Assert.IsType<TextBox>(surface.FindName("LogTextBox"));
+                var peer = Assert.IsType<TextBoxAutomationPeer>(UIElementAutomationPeer.CreatePeerForElement(text));
+                Assert.Equal("Diagnostic log contents", peer.GetName());
+                await File.AppendAllTextAsync(path, DebugLogReaderTests.Entry("Information", "message marker"), token);
+                await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5), token);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Assert.Contains("message marker", text.Text);
+                Assert.Equal("Diagnostic log contents", peer.GetName());
+            }
+            finally { window.Close(); }
+        }, token);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task LogViewerStatusNameTracksActionResult(bool dialog)
+    {
+        var token = TestContext.Current.CancellationToken;
+        return WpfTestThread.Run(async () =>
+        {
+            Directory.CreateDirectory(_directory);
+            var path = Path.Combine(_directory, "status.log");
+            await File.WriteAllTextAsync(path, string.Empty, token);
+            var logger = new LoggerStub(path);
+            FrameworkElement surface = dialog ? new DebugLogDialog(logger, WpfTestResources.Create()) :
+                new DebugLogsPage(logger, WpfTestResources.Create());
+            var window = surface as Window ?? new Window { Content = surface };
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            try
+            {
+                window.Show();
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                var model = Assert.IsType<DebugLogViewModel>(surface.DataContext);
+                await model.PendingRead.WaitAsync(TimeSpan.FromSeconds(5), token);
+                var status = Assert.IsType<TextBlock>(surface.FindName("StatusText"));
+                var peer = UIElementAutomationPeer.CreatePeerForElement(status);
+                Assert.NotNull(peer);
+                foreach (var result in new[] { "First action result", "Second action result" })
+                {
+                    model.ReportAction(result);
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    Assert.Equal(result, status.Text);
+                    Assert.Equal(result, peer.GetName());
+                }
             }
             finally { window.Close(); }
         }, token);

@@ -68,9 +68,20 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         get => _timeoutDraft ?? _settings.HotkeyTimeout.TotalMilliseconds;
         set
         {
-            if (_timeoutDraft.HasValue) _timeoutDraft = value;
+            if (_timeoutDraft.HasValue)
+            {
+                _timeoutDraft = value;
+                OnPropertyChanged(nameof(HotkeyTimeoutMilliseconds));
+            }
             else if (value != HotkeyTimeoutMilliseconds) Update(s => s.HotkeyTimeout = TimeSpan.FromMilliseconds(value));
         }
+    }
+    // A legacy timeout still applies until edited. Give the slider an in-range
+    // position so loading the binding cannot write a coerced value back to disk.
+    public double SelectableHotkeyTimeoutMilliseconds
+    {
+        get => Math.Max(300, HotkeyTimeoutMilliseconds);
+        set { if (value != SelectableHotkeyTimeoutMilliseconds) HotkeyTimeoutMilliseconds = value; }
     }
     public string Hotkey { get => _settings.Hotkey; set { if (value != Hotkey) Update(s => s.Hotkey = value); } }
     public int HotkeyPressCount
@@ -107,6 +118,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<ConsoleLogLevel> LogLevels { get; }
     public string? SaveError => _saveError;
     public bool IsSidebarCollapsed => _settings.IsSidebarCollapsed;
+    public bool IsEnabled
+    {
+        get => _settings.IsEnabled;
+        set { if (value != IsEnabled) Update(s => s.IsEnabled = value); }
+    }
     public bool IsPaused => !_settings.IsEnabled;
     public void Resume() => Update(settings => settings.IsEnabled = true);
     public string? AutomaticCenteringStatus => IsPaused

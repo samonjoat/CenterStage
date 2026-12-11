@@ -120,7 +120,8 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}"
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 Padding="{TemplateBinding Padding}">
@@ -128,6 +129,14 @@
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                               RecognizesAccessKey="True"/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BtnHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BtnPressed}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -259,7 +268,7 @@
                                   Foreground="{DynamicResource Text.Primary}"
                                   VerticalAlignment="Center"
                                   Padding="12,0,20,0"/>
-                        <materialDesign:PackIcon Grid.Column="1" x:Name="ToggleIcon" Kind="ChevronDoubleRight" Width="24" Height="24"
+                        <materialDesign:PackIcon Grid.Column="1" x:Name="ToggleIcon" Kind="ChevronDoubleLeft" Width="24" Height="24"
                                                 Foreground="{DynamicResource Text.Primary}"
                                                 VerticalAlignment="Center" HorizontalAlignment="Center"/>
                     </Grid>
@@ -392,12 +401,15 @@
 
             <!-- Right Content Area -->
             <DockPanel Grid.Column="1">
-                <TextBlock DockPanel.Dock="Bottom" Text="{Binding SaveError}" TextWrapping="Wrap"
+                <TextBlock x:Name="WindowSaveErrorText" DockPanel.Dock="Bottom" Text="{Binding SaveError}" TextWrapping="Wrap"
                            Margin="12,4" Foreground="{DynamicResource Text.Primary}"
                            AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HelpText="Settings save status" helpers:StatusAnnouncement.Enabled="True">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Style.Triggers>
+                                <Trigger Property="helpers:StatusAnnouncement.Enabled" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </Trigger>
                                 <Trigger Property="Text" Value="{x:Null}">
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                 </Trigger>

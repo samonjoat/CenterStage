@@ -9,6 +9,34 @@ namespace CenterStage.WPF.Tests;
 public sealed class StatisticsViewModelTests
 {
     [Fact]
+    public Task LastCenteringUsesLocalDatesAcrossMidnightAndReset() => WpfTestThread.Run(() =>
+    {
+        var clock = new Clock { Now = new DateTimeOffset(2026, 1, 2, 22, 50, 0, TimeSpan.Zero) };
+        var local = new DateTime(2026, 1, 2, 23, 45, 0);
+        using var model = new StatisticsViewModel(new CenteringStatistics
+        {
+            LastCenteringTime = new DateTime(2026, 1, 2, 22, 45, 0, DateTimeKind.Utc)
+        }, clock);
+        Assert.Equal(local.ToString("h:mm tt"), model.LastCentering);
+        Assert.Equal(local.ToString("MMM d, yyyy, h:mm tt"), model.LastCenteringTooltip);
+
+        clock.Now = clock.Now.AddMinutes(15); // Midnight in the fixture zone, still January 2 in UTC.
+        model.RefreshCalendar();
+        Assert.Equal(local.ToString("MMM d, h:mm tt"), model.LastCentering);
+        Assert.Equal(local.ToString("MMM d, yyyy, h:mm tt"), model.LastCenteringTooltip);
+
+        clock.Now = clock.Now.AddYears(1);
+        model.RefreshCalendar();
+        Assert.Equal(local.ToString("MMM d, yyyy"), model.LastCentering);
+        Assert.Equal(local.ToString("MMM d, yyyy, h:mm tt"), model.LastCenteringTooltip);
+
+        model.UpdateStats(new CenteringStatistics());
+        Assert.Equal("Never", model.LastCentering);
+        Assert.Equal("No windows centered yet.", model.LastCenteringTooltip);
+        return Task.CompletedTask;
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task ActualViewModel_UsesOwnedSnapshots_LocalTime_AndLatestSelectedPeriod()
     {
         var token = TestContext.Current.CancellationToken;
