@@ -12,6 +12,8 @@ and let CenterStage work from the Windows tray.
 
 [Download](#download) · [How it works](#how-it-works) · [Build from source](#build-from-source) · [Report a problem](https://github.com/samonjoat/CenterStage/issues)
 
+https://github.com/user-attachments/assets/a5018f4a-519e-416f-a00f-2ea306e1ef09
+
 ![CenterStage settings in Dark mode, showing General controls, Enable CenterStage, automatic centering, and the three-tap Shift shortcut.](assets/screenshots/settings-dark.png)
 
 ## Download
