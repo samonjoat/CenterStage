@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.IO;
 using System.Text;
+using CenterStage.Core.Services;
 using CenterStage.WPF.Services;
 using Microsoft.Extensions.Logging;
 
@@ -9,6 +11,27 @@ public sealed class DebugLogReaderTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
     internal static string Entry(string level, string message) => $"[2026-10-23 12:34:56.123] [{level}] [Fixture] {message}";
+
+    [Fact]
+    public async Task ErrorFilterFindsLoggedErrorsWithCustomWindowsTimeSeparator()
+    {
+        using var factory = LoggerFactory.Create(_ => { });
+        using var service = new DebugFileLogger(factory, new DebugLogOptions { DirectoryPath = _directory });
+        var path = Assert.IsType<string>(service.EnableDebugLogging());
+        var original = CultureInfo.CurrentCulture;
+        var custom = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        custom.DateTimeFormat.TimeSeparator = ".";
+        try
+        {
+            CultureInfo.CurrentCulture = custom;
+            factory.CreateLogger("Fixture").LogError("failed operation");
+        }
+        finally { CultureInfo.CurrentCulture = original; }
+        service.DisableDebugLogging();
+
+        var result = await new DebugLogReader().ReadAsync(path, LogLevel.Error, TestContext.Current.CancellationToken);
+        Assert.Equal("failed operation", Assert.Single(result.Rows).Message);
+    }
 
     [Theory]
     [InlineData(false)]
