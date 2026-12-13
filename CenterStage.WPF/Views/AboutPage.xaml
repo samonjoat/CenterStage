@@ -59,7 +59,7 @@
                     <TextBlock Text="MIT License" FontWeight="SemiBold" Style="{StaticResource CaptionText}"/>
                 </Border>
                 <WrapPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="AboutCredit" Text="Created by SJ" Style="{StaticResource CaptionText}"
+                    <TextBlock x:Name="AboutCredit" Text="Created by Samon Joat" Style="{StaticResource CaptionText}"
                                TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,7,0"/>
                     <Button x:Name="GitHubLink" Style="{StaticResource Button.Plain}" Height="25" Padding="5,0"
                             ToolTip="{x:Static services:AppBranding.GitHubProfile}" Click="OpenGitHub"

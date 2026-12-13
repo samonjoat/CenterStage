@@ -38,6 +38,7 @@ public sealed class AboutSurfaceTests
             scroll.ScrollToBottom(); await Idle();
             Assert.True(scroll.VerticalOffset > 0);
             var credit = Assert.IsType<TextBlock>(page.FindName("AboutCredit"));
+            Assert.Equal("Created by Samon Joat", credit.Text);
             var bounds = credit.TransformToAncestor(scroll).TransformBounds(new Rect(credit.RenderSize));
             Assert.InRange(bounds.Bottom, 0, scroll.ViewportHeight + 1);
         }, width: 400, height: 240);
