@@ -43,6 +43,14 @@ public sealed class MonochromeThemeTests
                 continue;
             }
             if (color is { } value && (value.R != value.G || value.G != value.B)) colored.Add($"{key}={value}");
+            // Depth gradients and shadows are part of the palette too.
+            var extra = palette[key] switch
+            {
+                GradientBrush gradient => gradient.GradientStops.Select(stop => stop.Color),
+                Style style => style.Setters.OfType<Setter>().Select(setter => setter.Value).OfType<System.Windows.Media.Effects.DropShadowEffect>().Select(shadow => shadow.Color),
+                _ => []
+            };
+            colored.AddRange(extra.Where(c => c.R != c.G || c.G != c.B).Select(c => $"{key}={c}"));
         }
         Assert.True(colored.Count == 0, string.Join(", ", colored));
     });

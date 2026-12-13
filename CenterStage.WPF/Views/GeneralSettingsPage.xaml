@@ -84,26 +84,29 @@
                 <Border Grid.Row="8" Style="{StaticResource Option}">
                     <DockPanel>
                         <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="ThemeModeLight" GroupName="ThemeMode" Style="{StaticResource SegmentedRadioStyle}"
-                                             Width="29" Padding="0" ToolTip="Light"
-                                             AutomationProperties.Name="Light"
-                                             IsChecked="{Binding Theme, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Light}">
-                                    <md:PackIcon Kind="WeatherSunny" Width="15" Height="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
-                                </RadioButton>
-                                <RadioButton x:Name="ThemeModeDark" GroupName="ThemeMode" Style="{StaticResource SegmentedRadioStyle}"
-                                             Width="29" Padding="0" ToolTip="Dark"
-                                             AutomationProperties.Name="Dark"
-                                             IsChecked="{Binding Theme, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Dark}">
-                                    <md:PackIcon Kind="WeatherNight" Width="15" Height="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
-                                </RadioButton>
-                                <RadioButton x:Name="ThemeModeSystem" GroupName="ThemeMode" Style="{StaticResource SegmentedRadioStyle}"
-                                             Width="29" Padding="0" ToolTip="System (match Windows)"
-                                             AutomationProperties.Name="System (match Windows)"
-                                             IsChecked="{Binding Theme, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=System}">
-                                    <md:PackIcon Kind="Monitor" Width="15" Height="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
-                                </RadioButton>
-                            </StackPanel>
+                            <Grid>
+                                <Control Style="{StaticResource SegmentedCap}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="ThemeModeLight" GroupName="ThemeMode" Style="{StaticResource SegmentedRadioStyle}"
+                                                 Width="29" Padding="0" ToolTip="Light"
+                                                 AutomationProperties.Name="Light"
+                                                 IsChecked="{Binding Theme, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Light}">
+                                        <md:PackIcon Kind="WeatherSunny" Width="15" Height="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                    </RadioButton>
+                                    <RadioButton x:Name="ThemeModeDark" GroupName="ThemeMode" Style="{StaticResource SegmentedRadioStyle}"
+                                                 Width="29" Padding="0" ToolTip="Dark"
+                                                 AutomationProperties.Name="Dark"
+                                                 IsChecked="{Binding Theme, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Dark}">
+                                        <md:PackIcon Kind="WeatherNight" Width="15" Height="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                    </RadioButton>
+                                    <RadioButton x:Name="ThemeModeSystem" GroupName="ThemeMode" Style="{StaticResource SegmentedRadioStyle}"
+                                                 Width="29" Padding="0" ToolTip="System (match Windows)"
+                                                 AutomationProperties.Name="System (match Windows)"
+                                                 IsChecked="{Binding Theme, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=System}">
+                                        <md:PackIcon Kind="Monitor" Width="15" Height="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                    </RadioButton>
+                                </StackPanel>
+                            </Grid>
                         </Border>
                         <TextBlock Text="Theme" Style="{StaticResource OptionText}"/>
                     </DockPanel>
@@ -116,36 +119,42 @@
                                Style="{StaticResource SectionHeader}" Margin="0,0,0,6" ToolTip="{Binding HotkeyDescriptionText}"/>
                     <DockPanel DockPanel.Dock="Top" Height="35">
                         <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="ModifierShift" GroupName="Modifier" Style="{StaticResource SegmentedRadioStyle}"
-                                             Width="44" Padding="0" ToolTip="Shift"
-                                             AutomationProperties.Name="Modifier Shift"
-                                             IsChecked="{Binding Hotkey, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Shift}" Content="Shift"/>
-                                <RadioButton x:Name="ModifierControl" GroupName="Modifier" Style="{StaticResource SegmentedRadioStyle}"
-                                             Width="44" Padding="0" ToolTip="Ctrl"
-                                             AutomationProperties.Name="Modifier Control"
-                                             IsChecked="{Binding Hotkey, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Control}" Content="Ctrl"/>
-                                <RadioButton x:Name="ModifierAlt" GroupName="Modifier" Style="{StaticResource SegmentedRadioStyle}"
-                                             Width="44" Padding="0" ToolTip="Alt"
-                                             AutomationProperties.Name="Modifier Alt"
-                                             IsChecked="{Binding Hotkey, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Alt}" Content="Alt"/>
-                            </StackPanel>
+                            <Grid>
+                                <Control Style="{StaticResource SegmentedCap}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="ModifierShift" GroupName="Modifier" Style="{StaticResource SegmentedRadioStyle}"
+                                                 Width="44" Padding="0" ToolTip="Shift"
+                                                 AutomationProperties.Name="Modifier Shift"
+                                                 IsChecked="{Binding Hotkey, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Shift}" Content="Shift"/>
+                                    <RadioButton x:Name="ModifierControl" GroupName="Modifier" Style="{StaticResource SegmentedRadioStyle}"
+                                                 Width="44" Padding="0" ToolTip="Ctrl"
+                                                 AutomationProperties.Name="Modifier Control"
+                                                 IsChecked="{Binding Hotkey, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Control}" Content="Ctrl"/>
+                                    <RadioButton x:Name="ModifierAlt" GroupName="Modifier" Style="{StaticResource SegmentedRadioStyle}"
+                                                 Width="44" Padding="0" ToolTip="Alt"
+                                                 AutomationProperties.Name="Modifier Alt"
+                                                 IsChecked="{Binding Hotkey, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Alt}" Content="Alt"/>
+                                </StackPanel>
+                            </Grid>
                         </Border>
                         <TextBlock Text="Modifier" Style="{StaticResource OptionText}"/>
                     </DockPanel>
                     <Border DockPanel.Dock="Top" Style="{StaticResource Option}" MinHeight="36">
                         <DockPanel>
                             <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton x:Name="Tap2" GroupName="Tap" Style="{StaticResource SegmentedRadioStyle}"
-                                                 Width="38" Padding="0" ToolTip="Double-tap"
-                                                 AutomationProperties.Name="2 taps"
-                                                 IsChecked="{Binding HotkeyPressCount, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=2}" Content="2×"/>
-                                    <RadioButton x:Name="Tap3" GroupName="Tap" Style="{StaticResource SegmentedRadioStyle}"
-                                                 Width="38" Padding="0" ToolTip="Triple-tap"
-                                                 AutomationProperties.Name="3 taps"
-                                                 IsChecked="{Binding HotkeyPressCount, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=3}" Content="3×"/>
-                                </StackPanel>
+                                <Grid>
+                                    <Control Style="{StaticResource SegmentedCap}"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="Tap2" GroupName="Tap" Style="{StaticResource SegmentedRadioStyle}"
+                                                     Width="38" Padding="0" ToolTip="Double-tap"
+                                                     AutomationProperties.Name="2 taps"
+                                                     IsChecked="{Binding HotkeyPressCount, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=2}" Content="2×"/>
+                                        <RadioButton x:Name="Tap3" GroupName="Tap" Style="{StaticResource SegmentedRadioStyle}"
+                                                     Width="38" Padding="0" ToolTip="Triple-tap"
+                                                     AutomationProperties.Name="3 taps"
+                                                     IsChecked="{Binding HotkeyPressCount, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=3}" Content="3×"/>
+                                    </StackPanel>
+                                </Grid>
                             </Border>
                             <TextBlock Text="Tap count" Style="{StaticResource OptionText}"/>
                         </DockPanel>

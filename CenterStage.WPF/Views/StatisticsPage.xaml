@@ -22,14 +22,17 @@
     <DockPanel Margin="16,12,16,13">
         <DockPanel DockPanel.Dock="Top">
             <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}">
-                <StackPanel Orientation="Horizontal">
-                    <ToggleButton x:Name="TodayButton" Content="Today" Click="TimePeriodButton_Click" ToolTip="Today, local time"
-                                  AutomationProperties.Name="Today, local time" Style="{StaticResource SegmentedToggleStyle}" Width="61"/>
-                    <ToggleButton x:Name="WeekButton" Content="7 Days" Click="TimePeriodButton_Click" ToolTip="Last 7 days"
-                                  AutomationProperties.Name="7 Days, including today" Style="{StaticResource SegmentedToggleStyle}" Width="61"/>
-                    <ToggleButton x:Name="MonthButton" Content="30 Days" Click="TimePeriodButton_Click" ToolTip="Last 30 days"
-                                  AutomationProperties.Name="30 Days, including today" Style="{StaticResource SegmentedToggleStyle}" Width="61"/>
-                </StackPanel>
+                <Grid>
+                    <Control Style="{StaticResource SegmentedCap}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <ToggleButton x:Name="TodayButton" Content="Today" Click="TimePeriodButton_Click" ToolTip="Today, local time"
+                                      AutomationProperties.Name="Today, local time" Style="{StaticResource SegmentedToggleStyle}" Width="61"/>
+                        <ToggleButton x:Name="WeekButton" Content="7 Days" Click="TimePeriodButton_Click" ToolTip="Last 7 days"
+                                      AutomationProperties.Name="7 Days, including today" Style="{StaticResource SegmentedToggleStyle}" Width="61"/>
+                        <ToggleButton x:Name="MonthButton" Content="30 Days" Click="TimePeriodButton_Click" ToolTip="Last 30 days"
+                                      AutomationProperties.Name="30 Days, including today" Style="{StaticResource SegmentedToggleStyle}" Width="61"/>
+                    </StackPanel>
+                </Grid>
             </Border>
             <TextBlock DockPanel.Dock="Right" Text="Chart period" Style="{StaticResource CaptionText}" Margin="0,0,8,0" VerticalAlignment="Center"/>
             <TextBlock DockPanel.Dock="Left" Text="Statistics" Margin="0,0,9,0" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" Style="{StaticResource TitleText}"/>

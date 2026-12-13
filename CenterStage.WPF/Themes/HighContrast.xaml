@@ -78,6 +78,11 @@
     <SolidColorBrush x:Key="Chart.Bar" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
     <SolidColorBrush x:Key="Chart.Track" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
     <Thickness x:Key="TrackOutline">1</Thickness>
-    <Style x:Key="SelectedPill" TargetType="Border"/>
+    <!-- No depth in contrast themes: system colors and outlines only. -->
+    <Style x:Key="Depth.Lift" TargetType="FrameworkElement"/>
+    <SolidColorBrush x:Key="Depth.Sheen" Color="Transparent"/>
+    <SolidColorBrush x:Key="Depth.Edge" Color="Transparent"/>
+    <SolidColorBrush x:Key="Depth.Inset" Color="Transparent"/>
+    <SolidColorBrush x:Key="Depth.Well" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
     <Style x:Key="PreviewShadow" TargetType="Border"/>
 </ResourceDictionary>

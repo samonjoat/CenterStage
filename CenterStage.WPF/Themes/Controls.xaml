@@ -53,13 +53,20 @@
                     <Grid Background="Transparent">
                         <Border x:Name="Track" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9"/>
+                        <!-- Sunken track: a top shade over every state fill. -->
+                        <Border x:Name="Shade" Margin="1" CornerRadius="8" Background="{DynamicResource Depth.Inset}" IsHitTestVisible="False"/>
                         <Ellipse x:Name="Thumb" Width="12" Height="12" Margin="3,0"
                                  HorizontalAlignment="Left" VerticalAlignment="Center"
-                                 Fill="{TemplateBinding Foreground}" IsHitTestVisible="False"/>
+                                 Fill="{TemplateBinding Foreground}" Stroke="{DynamicResource Depth.Edge}" StrokeThickness="1"
+                                 Style="{DynamicResource Depth.Lift}" IsHitTestVisible="False"
+                                 helpers:ControlMotion.AtEnd="{Binding IsChecked, RelativeSource={RelativeSource TemplatedParent}}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Thumb" Property="Effect" Value="{x:Null}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -147,7 +154,8 @@
         </Style.Resources>
     </Style>
 
-    <ControlTemplate x:Key="AppButtonTemplate" TargetType="Button">
+    <!-- Flat surface for quiet in-place actions (Button.Plain). -->
+    <ControlTemplate x:Key="AppFlatButtonTemplate" TargetType="Button">
         <Border x:Name="bd"
                 Background="{TemplateBinding Background}"
                 BorderBrush="{TemplateBinding BorderBrush}"
@@ -159,6 +167,41 @@
                               VerticalAlignment="Center"
                               RecognizesAccessKey="True"/>
         </Border>
+    </ControlTemplate>
+
+    <!-- Raised keycap: "lift" paints the fill and its shadow (no text inside the effect), "sheen" adds the lit edge
+         and shading, and "bd" keeps the outline and label on top. Same size as the flat template. -->
+    <ControlTemplate x:Key="AppButtonTemplate" TargetType="Button">
+        <Grid x:Name="root">
+            <Border x:Name="lift" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource CornerRadius.Medium}"
+                    Style="{DynamicResource Depth.Lift}" IsHitTestVisible="False"/>
+            <Border x:Name="sheen" Background="{DynamicResource Depth.Sheen}" BorderBrush="{DynamicResource Depth.Edge}"
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource CornerRadius.Medium}" IsHitTestVisible="False"/>
+            <Border x:Name="bd"
+                    Background="Transparent"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="{DynamicResource CornerRadius.Medium}"
+                    Padding="{TemplateBinding Padding}">
+                <ContentPresenter Style="{StaticResource ButtonLabelPresenter}"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  RecognizesAccessKey="True"/>
+            </Border>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="root" Property="RenderTransform">
+                    <Setter.Value><TranslateTransform Y="1"/></Setter.Value>
+                </Setter>
+                <Setter TargetName="lift" Property="Effect" Value="{x:Null}"/>
+                <Setter TargetName="sheen" Property="Visibility" Value="Hidden"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="lift" Property="Effect" Value="{x:Null}"/>
+                <Setter TargetName="sheen" Property="Visibility" Value="Hidden"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
     </ControlTemplate>
 
     <!-- Default Button -->
@@ -199,6 +242,7 @@
     <Style x:Key="Button.Plain" TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
         <Setter Property="Padding" Value="5,0"/>
         <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template" Value="{StaticResource AppFlatButtonTemplate}"/>
     </Style>
     <Style x:Key="Button.Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="{DynamicResource Accent}"/>
@@ -226,7 +270,7 @@
         <Setter Property="CornerRadius" Value="8"/>
     </Style>
     <Style x:Key="SegmentedWellBorder" TargetType="Border" BasedOn="{StaticResource QuietPanelStyle}">
-        <Setter Property="Background" Value="{DynamicResource Surface.Soft}"/>
+        <Setter Property="Background" Value="{DynamicResource Depth.Well}"/>
         <Setter Property="CornerRadius" Value="7"/>
         <Setter Property="Padding" Value="2"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
@@ -251,9 +295,8 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
                         </Trigger>
+                        <!-- The group's SegmentedCap paints the raised selection under this label. -->
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="bd" Property="Style" Value="{DynamicResource SelectedPill}"/>
-                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource Surface.Pill}"/>
                             <Setter Property="Foreground" Value="{DynamicResource Text.Pill}"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                         </Trigger>
@@ -267,6 +310,34 @@
         </Setter>
     </Style>
     <Style x:Key="SegmentedRadioStyle" TargetType="RadioButton" BasedOn="{StaticResource SegmentedToggleStyle}"/>
+
+    <!-- One raised cap per segmented group: first child of a Grid whose other child is the options panel. -->
+    <Style x:Key="SegmentedCap" TargetType="Control">
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Visibility" Value="Hidden"/>
+        <Setter Property="helpers:SegmentedCap.Enabled" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Control">
+                    <Grid>
+                        <Border x:Name="Fill" CornerRadius="5" Background="{DynamicResource Surface.Pill}" Style="{DynamicResource Depth.Lift}"/>
+                        <Border x:Name="Sheen" CornerRadius="5" Background="{DynamicResource Depth.Sheen}"
+                                BorderBrush="{DynamicResource Depth.Edge}" BorderThickness="1"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Fill" Property="Background" Value="{DynamicResource BtnDisabledBg}"/>
+                            <Setter TargetName="Fill" Property="Effect" Value="{x:Null}"/>
+                            <Setter TargetName="Sheen" Property="Visibility" Value="Hidden"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
     <Style x:Key="CompactTextBoxStyle" TargetType="TextBox">
         <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
@@ -288,6 +359,9 @@
                     <Grid>
                         <Border x:Name="Bd" CornerRadius="6" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
+                        <!-- Sunken field: a top shade inside the outline. -->
+                        <Border x:Name="Inset" CornerRadius="5" Margin="{TemplateBinding BorderThickness}"
+                                Background="{DynamicResource Depth.Inset}" IsHitTestVisible="False"/>
                         <TextBlock x:Name="Placeholder" Text="{TemplateBinding Tag}" Margin="{TemplateBinding Padding}"
                                    VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" Style="{StaticResource CaptionText}"/>
                         <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Margin="{TemplateBinding Padding}" HorizontalScrollBarVisibility="Hidden"
@@ -318,6 +392,7 @@
                     <Grid Background="Transparent">
                         <Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}"
                                 BorderBrush="{DynamicResource Border.Restrained}" BorderThickness="{DynamicResource TrackOutline}"/>
+                        <Rectangle Height="4" RadiusX="2" RadiusY="2" Fill="{DynamicResource Depth.Inset}" IsHitTestVisible="False"/>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -338,7 +413,8 @@
                             <Thumb Width="13" Height="13" Focusable="False" Cursor="Hand">
                                 <Thumb.Template>
                                     <ControlTemplate TargetType="Thumb">
-                                        <Ellipse x:Name="Dot" Fill="{DynamicResource Accent}" StrokeThickness="1.5"/>
+                                        <Ellipse x:Name="Dot" Fill="{DynamicResource Accent}" StrokeThickness="1.5"
+                                                 Stroke="{DynamicResource Depth.Edge}" Style="{DynamicResource Depth.Lift}"/>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter TargetName="Dot" Property="Stroke" Value="{DynamicResource Surface.Window}"/>
@@ -538,11 +614,17 @@
                                       Cursor="{TemplateBinding Cursor}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
+                                    <Grid>
+                                    <!-- Raised like a button: shadow behind the box, lit edge and shading over it. -->
+                                    <Border Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                            CornerRadius="{DynamicResource CornerRadius.Medium}" Style="{DynamicResource Depth.Lift}"/>
                                     <Border x:Name="Box"
                                             Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}"
                                             BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=ComboBox}}"
                                             BorderThickness="{Binding BorderThickness, RelativeSource={RelativeSource AncestorType=ComboBox}}"
                                             CornerRadius="{DynamicResource CornerRadius.Medium}"/>
+                                    <Border Background="{DynamicResource Depth.Sheen}" CornerRadius="{DynamicResource CornerRadius.Medium}" IsHitTestVisible="False"/>
+                                    </Grid>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter TargetName="Box" Property="Background" Value="{DynamicResource Surface.Control.Hover}"/>

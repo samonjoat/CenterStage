@@ -78,11 +78,32 @@
     <SolidColorBrush x:Key="Chart.Bar" Color="#FF808080"/>
     <SolidColorBrush x:Key="Chart.Track" Color="#FFECECEC"/>
     <Thickness x:Key="TrackOutline">0</Thickness>
-    <Style x:Key="SelectedPill" TargetType="Border">
+    <!-- Depth (keycap): raised caps, buttons and knobs; sunken trays, fields, tracks and rails. -->
+    <Style x:Key="Depth.Lift" TargetType="FrameworkElement">
         <Setter Property="Effect">
-            <Setter.Value><DropShadowEffect BlurRadius="2" Direction="270" ShadowDepth="1" Opacity="0.10"/></Setter.Value>
+            <Setter.Value><DropShadowEffect BlurRadius="4" Direction="270" ShadowDepth="1" Opacity="0.18"/></Setter.Value>
         </Setter>
     </Style>
+    <LinearGradientBrush x:Key="Depth.Sheen" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#24FFFFFF"/>
+        <GradientStop Offset="0.5" Color="#00FFFFFF"/>
+        <GradientStop Offset="1" Color="#14000000"/>
+    </LinearGradientBrush>
+    <!-- Light theme: the rim darkens toward the bottom edge, as in Windows 11. -->
+    <LinearGradientBrush x:Key="Depth.Edge" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#0F000000"/>
+        <GradientStop Offset="0.8" Color="#0F000000"/>
+        <GradientStop Offset="1" Color="#33000000"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Depth.Inset" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#26000000"/>
+        <GradientStop Offset="0.6" Color="#00000000"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Depth.Well" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#FFE0E0E0"/>
+        <GradientStop Offset="0.45" Color="#FFE8E8E8"/>
+        <GradientStop Offset="1" Color="#FFECECEC"/>
+    </LinearGradientBrush>
     <Style x:Key="PreviewShadow" TargetType="Border">
         <Setter Property="Effect">
             <Setter.Value><DropShadowEffect BlurRadius="10" Direction="270" ShadowDepth="3" Opacity="0.12"/></Setter.Value>

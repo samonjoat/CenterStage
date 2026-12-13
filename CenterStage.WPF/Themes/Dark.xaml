@@ -78,11 +78,30 @@
     <SolidColorBrush x:Key="Chart.Bar" Color="#FF888888"/>
     <SolidColorBrush x:Key="Chart.Track" Color="#FF3A3A3A"/>
     <Thickness x:Key="TrackOutline">0</Thickness>
-    <Style x:Key="SelectedPill" TargetType="Border">
+    <!-- Depth (keycap): raised caps, buttons and knobs; sunken trays, fields, tracks and rails. -->
+    <Style x:Key="Depth.Lift" TargetType="FrameworkElement">
         <Setter Property="Effect">
-            <Setter.Value><DropShadowEffect BlurRadius="2" Direction="270" ShadowDepth="1" Opacity="0.32"/></Setter.Value>
+            <Setter.Value><DropShadowEffect BlurRadius="4" Direction="270" ShadowDepth="1" Opacity="0.55"/></Setter.Value>
         </Setter>
     </Style>
+    <LinearGradientBrush x:Key="Depth.Sheen" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#14FFFFFF"/>
+        <GradientStop Offset="0.5" Color="#00FFFFFF"/>
+        <GradientStop Offset="1" Color="#1F000000"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Depth.Edge" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,3">
+        <GradientStop Offset="0.33" Color="#29FFFFFF"/>
+        <GradientStop Offset="1" Color="#0AFFFFFF"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Depth.Inset" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#66000000"/>
+        <GradientStop Offset="0.6" Color="#00000000"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Depth.Well" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#FF141414"/>
+        <GradientStop Offset="0.45" Color="#FF1A1A1A"/>
+        <GradientStop Offset="1" Color="#FF1D1D1D"/>
+    </LinearGradientBrush>
     <Style x:Key="PreviewShadow" TargetType="Border">
         <Setter Property="Effect">
             <Setter.Value><DropShadowEffect BlurRadius="10" Direction="270" ShadowDepth="3" Opacity="0.35"/></Setter.Value>
