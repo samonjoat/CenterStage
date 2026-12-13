@@ -221,6 +221,9 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
     private void PruneFiles(string activePath)
     {
         foreach (var file in new DirectoryInfo(_options.DirectoryPath).GetFiles("debug_*.log")
+            // Only session names and numbered rotations produced by this logger are eligible.
+            .Where(file => System.Text.RegularExpressions.Regex.IsMatch(file.Name,
+                @"\Adebug_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{32}(?:\.[1-9][0-9]*)?\.log\z"))
             .Where(file => !string.Equals(file.FullName, activePath, StringComparison.OrdinalIgnoreCase))
             .Where(file => !HasLiveWriter(file.FullName))
             .OrderByDescending(file => file.LastWriteTimeUtc).ThenByDescending(file => file.Name)
