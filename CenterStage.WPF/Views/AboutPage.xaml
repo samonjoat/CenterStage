@@ -27,16 +27,16 @@
             </Border>
             <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Border.Subtle}" Padding="0,9">
                 <DockPanel>
-                    <md:PackIcon Kind="WindowMinimize" Margin="0,1,10,0" Foreground="{DynamicResource Text.Muted}"/>
+                    <md:PackIcon Kind="DockBottom" Margin="0,1,10,0" Foreground="{DynamicResource Text.Muted}"/>
                     <StackPanel>
                         <TextBlock Text="System tray" AutomationProperties.HeadingLevel="Level2" FontWeight="SemiBold" Margin="0,0,0,2"/>
                         <TextBlock x:Name="TrayNote" TextWrapping="Wrap">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-                                    <Setter Property="Text" Value="Minimizes to the taskbar. The tray menu still offers quick controls."/>
+                                    <Setter Property="Text" Value="Minimizes to the taskbar. Right-click the tray icon for controls or double-click for settings."/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding MinimizeToTray}" Value="True">
-                                            <Setter Property="Text" Value="Minimizes to the system tray. Click the tray icon to pause or reopen settings."/>
+                                            <Setter Property="Text" Value="Minimizes to the system tray. Right-click for controls or double-click for settings."/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -58,7 +58,22 @@
                 <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}" CornerRadius="5" Padding="8,3">
                     <TextBlock Text="MIT License" FontWeight="SemiBold" Style="{StaticResource CaptionText}"/>
                 </Border>
-                <TextBlock x:Name="AboutCredit" Text="Created by SJ" Style="{StaticResource CaptionText}" VerticalAlignment="Center"/>
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="AboutCredit" Text="Created by SJ" Style="{StaticResource CaptionText}"
+                               TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                    <Button x:Name="GitHubLink" Style="{StaticResource Button.Plain}" Height="25" Padding="5,0"
+                            ToolTip="{x:Static services:AppBranding.GitHubProfile}" Click="OpenGitHub"
+                            AutomationProperties.Name="Open @samonjoat on GitHub">
+                        <StackPanel Orientation="Horizontal">
+                            <md:PackIcon Kind="Github" Width="15" Height="15" VerticalAlignment="Center"
+                                         Foreground="{DynamicResource Text.Primary}"/>
+                            <TextBlock Text="@samonjoat" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center"
+                                       Margin="5,0,4,0" TextDecorations="Underline"/>
+                            <md:PackIcon Kind="OpenInNew" Width="12" Height="12" VerticalAlignment="Center"
+                                         Foreground="{DynamicResource Text.Muted}"/>
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
             </DockPanel>
         </StackPanel>
     </ScrollViewer>

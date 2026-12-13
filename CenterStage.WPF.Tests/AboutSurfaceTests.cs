@@ -23,8 +23,16 @@ public sealed class AboutSurfaceTests
             Assert.Equal("Double-tap Alt within 800 ms.", shortcut.Text);
             model.MinimizeToTray = false; await Idle();
             Assert.Contains("taskbar", page.TrayNote.Text);
+            Assert.Contains("Right-click", page.TrayNote.Text);
+            Assert.Contains("double-click", page.TrayNote.Text);
             model.MinimizeToTray = true; await Idle();
             Assert.Contains("system tray", page.TrayNote.Text);
+            Assert.Contains("Right-click", page.TrayNote.Text);
+            Assert.Contains("double-click", page.TrayNote.Text);
+            var link = Assert.IsType<System.Windows.Controls.Button>(page.FindName("GitHubLink"));
+            Assert.Equal("Open @samonjoat on GitHub", Peer(link).GetName());
+            Assert.Equal("https://github.com/samonjoat", link.ToolTip);
+            Assert.True(link.Focusable);
             var scroll = Assert.IsType<ScrollViewer>(page.FindName("AboutScroll"));
             Assert.True(scroll.ScrollableHeight > 0);
             scroll.ScrollToBottom(); await Idle();

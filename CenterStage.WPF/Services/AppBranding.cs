@@ -7,6 +7,7 @@ namespace CenterStage.WPF.Services;
 /// <summary>One decoded, frozen source for app-owned window/title/About branding.</summary>
 public static class AppBranding
 {
+    public const string GitHubProfile = "https://github.com/samonjoat";
     private static readonly Lazy<ImageSource> MainIcon = new(Load);
     public static ImageSource Icon => MainIcon.Value;
 
