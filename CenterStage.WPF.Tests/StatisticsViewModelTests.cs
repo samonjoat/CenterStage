@@ -133,6 +133,20 @@ public sealed class StatisticsViewModelTests
     });
 
     [Fact]
+    public Task TopAppsWithMatchingDisplayNamesStayDistinctInStatisticsAndExport() => RunAsync(() =>
+    {
+        using var model = new StatisticsViewModel(new CenteringStatistics
+        {
+            ApplicationCounts = { ["powershell.exe"] = 7, ["pwsh.exe"] = 4, ["msedge.exe"] = 2 }
+        }, FixtureClock());
+        Assert.Equal(new[] { ("powershell.exe", 7), ("pwsh.exe", 4), ("Microsoft Edge", 2) },
+            model.TopApplications.Select(app => (app.AppName, app.Count)));
+        var csv = StatisticsExport.Format(model);
+        Assert.Contains(CsvRow.Format("powershell.exe", "7"), csv);
+        Assert.Contains(CsvRow.Format("pwsh.exe", "4"), csv);
+    });
+
+    [Fact]
     public Task TopAppNamesCarryIntoExport() => RunAsync(() =>
     {
         var stats = new CenteringStatistics();
