@@ -32,7 +32,7 @@ public interface IHotkeyDetector : IDisposable
     /// <summary>
     /// Sets the number of key presses required for hotkey detection.
     /// </summary>
-    /// <param name="pressCount">The number of presses required (range: 2-5)</param>
+    /// <param name="pressCount">The number of presses required (2 or 3)</param>
     void SetPressCount(int pressCount);
 
     /// <summary>
