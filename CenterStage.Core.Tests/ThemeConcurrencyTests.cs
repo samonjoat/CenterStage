@@ -25,7 +25,9 @@ public sealed class ThemeConcurrencyTests : IDisposable
         var readCompleted = false;
         void Read()
         {
-            var read = Task.Run(() => theme.CurrentMode, TestContext.Current.CancellationToken);
+            // A busy test runner can starve a pooled task even when the state lock is free.
+            var read = Task.Factory.StartNew(() => theme.CurrentMode, TestContext.Current.CancellationToken,
+                TaskCreationOptions.LongRunning, TaskScheduler.Default);
             readCompleted = read.Wait(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
         }
         if (themeObserver) theme.ThemeChanged += (_, _) => Read();
