@@ -172,6 +172,7 @@ public sealed class SettingsService : ISettingsService
             if (stream.Length > MaximumBytes) return;
             var latest = JsonSerializer.Deserialize<AppSettings>(stream, _jsonOptions);
             if (latest == null || latest.Revision == Guid.Empty || latest.Revision == _current!.Revision) return;
+            NormalizeLegacySettings(latest);
             Validate(latest);
             ReadStartupState(latest);
             _current = latest;
@@ -220,6 +221,7 @@ public sealed class SettingsService : ISettingsService
                     throw new JsonException("Settings file exceeds the 1 MiB limit.");
                 settings = JsonSerializer.Deserialize<AppSettings>(stream, _jsonOptions)
                     ?? throw new JsonException("Settings cannot be null.");
+                NormalizeLegacySettings(settings);
                 Validate(settings);
                 _preserveBackup = path != SettingsPath;
                 break;
@@ -253,6 +255,12 @@ public sealed class SettingsService : ISettingsService
         if (_startupManager == null) return;
         settings.StartWithWindows = _startupManager.IsStartupEnabled();
         Volatile.Write(ref _startupRepair, _startupManager.GetRepair());
+    }
+
+    private static void NormalizeLegacySettings(AppSettings settings)
+    {
+        if (settings.HotkeyPressCount is 4 or 5)
+            settings.HotkeyPressCount = 3;
     }
 
     private static void Validate(AppSettings settings)

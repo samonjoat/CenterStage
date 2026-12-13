@@ -122,8 +122,8 @@ public sealed class TrayShortcutHintTests
             settings.UpdateSettings(s => s.Hotkey = "Control");
             Assert.Contains("Control 3 times", notification.Text);
             Assert.Same(original, notification.Icon);
-            settings.UpdateSettings(s => s.HotkeyPressCount = 4);
-            Assert.Contains("Control 4 times", notification.Text);
+            settings.UpdateSettings(s => s.HotkeyPressCount = 2);
+            Assert.Contains("Control 2 times", notification.Text);
             Assert.Same(original, notification.Icon);
 
             settings.UpdateSettings(s => s.IsEnabled = false);

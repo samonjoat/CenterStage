@@ -121,12 +121,12 @@ public class AppSettings
     public TimeSpan HotkeyTimeout { get; set; } = TimeSpan.FromMilliseconds(1000);
 
     /// <summary>
-    /// The key to use for the hotkey (default: Shift).
+    /// The key to use for the hotkey (default: Shift; supported: Shift, Control, Alt).
     /// </summary>
     public string Hotkey { get; set; } = "Shift";
 
     /// <summary>
-    /// Number of key presses required for hotkey detection (default: 3, range: 2-5).
+    /// Number of key presses required for hotkey detection (default: 3, supported: 2 or 3).
     /// </summary>
     public int HotkeyPressCount { get; set; } = 3;
 
@@ -268,7 +268,7 @@ public class AppSettings
         var errors = new List<string>();
 
         if (SchemaVersion != 1) errors.Add("Unsupported settings schema version");
-        if (Hotkey != "Shift" && Hotkey != "Control") errors.Add("Hotkey must be Shift or Control");
+        if (Hotkey != "Shift" && Hotkey != "Control" && Hotkey != "Alt") errors.Add("Hotkey must be Shift, Control, or Alt");
         if (!Enum.IsDefined(Theme)) errors.Add("Invalid theme mode");
         if (!Enum.IsDefined(LogLevel)) errors.Add("Invalid log level");
         if (!Enum.IsDefined(AutoCenterSensitivity)) errors.Add("Invalid sensitivity");
@@ -292,8 +292,8 @@ public class AppSettings
             errors.Add("Application rules must be a non-null list of up to 1000 rules");
         if (HotkeyTimeout < TimeSpan.FromMilliseconds(1) || HotkeyTimeout > TimeSpan.FromSeconds(2))
             errors.Add("HotkeyTimeout must be between 1ms and 2000ms");
-        if (HotkeyPressCount is < 2 or > 5)
-            errors.Add("HotkeyPressCount must be between 2 and 5");
+        if (HotkeyPressCount is < 2 or > 3)
+            errors.Add("HotkeyPressCount must be 2 or 3");
 
         // Validate PerAppRules
         if (PerAppRules != null)

@@ -162,7 +162,7 @@ public sealed class WindowBehaviorTests
             var timeout = TimeSpan.FromMilliseconds(750);
             var saves = 0;
             service.OnSettingsChanged += _ => saves++;
-            foreach (var count in new[] { 4, 5, 3, 2 })
+            foreach (var count in new[] { 3, 2 })
             {
                 var choice = Assert.IsType<System.Windows.Controls.RadioButton>(page.FindName("Tap" + count));
                 var provider = Assert.IsAssignableFrom<System.Windows.Automation.Provider.ISelectionItemProvider>(

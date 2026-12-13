@@ -15,10 +15,12 @@ public sealed class AboutSurfaceTests
             var shortcut = Assert.IsType<TextBlock>(page.FindName("AboutShortcut"));
             var version = Assert.IsType<TextBlock>(page.FindName("AboutVersion"));
             Assert.EndsWith(typeof(MainWindow).Assembly.GetName().Version!.ToString(3), version.Text);
-            model.Hotkey = "Control"; model.HotkeyPressCount = 4; await Idle();
-            Assert.Contains("Control", shortcut.Text); Assert.Contains("4 times", shortcut.Text);
+            model.Hotkey = "Control"; model.HotkeyPressCount = 3; await Idle();
+            Assert.Equal("Triple-tap Ctrl within 1000 ms.", shortcut.Text);
             model.Hotkey = "Shift"; model.HotkeyPressCount = 2; await Idle();
-            Assert.Contains("Shift", shortcut.Text); Assert.Contains("2 times", shortcut.Text);
+            Assert.Equal("Double-tap Shift within 1000 ms.", shortcut.Text);
+            model.Hotkey = "Alt"; model.HotkeyTimeoutMilliseconds = 800; await Idle();
+            Assert.Equal("Double-tap Alt within 800 ms.", shortcut.Text);
             model.MinimizeToTray = false; await Idle();
             Assert.Contains("taskbar", page.TrayNote.Text);
             model.MinimizeToTray = true; await Idle();

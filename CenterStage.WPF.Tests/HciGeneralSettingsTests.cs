@@ -24,6 +24,7 @@ public sealed class HciGeneralSettingsTests
             Assert.Equal(AutomationHeadingLevel.Level1, Peer(page).GetHeadingLevel());
             Assert.Equal("General", Peer(page).GetName());
 
+            Assert.True(page.ThemeModeSystem.IsChecked);
             var choices = Descendants(page).OfType<RadioButton>().Where(radio => radio.GroupName == "ThemeMode").ToArray();
             Assert.Equal(new[] { "Light", "Dark", "System (match Windows)" },
                 choices.Select(radio => Peer(radio).GetName()));
@@ -57,6 +58,8 @@ public sealed class HciGeneralSettingsTests
                 Assert.Equal(enabled, settings.LoadSettings().IsEnabled);
                 Assert.Equal(!enabled, model.IsPaused);
                 Assert.Equal(!enabled, resume.IsVisible);
+                Assert.Equal(!enabled, page.PausedPill.IsVisible);
+                Assert.Contains(resume, Descendants(page.PausedPill));
                 Assert.False(settings.LoadSettings().AutoCenterNewWindows);
             }
 
@@ -93,10 +96,13 @@ public sealed class HciGeneralSettingsTests
             control.Select(); await Idle();
             using var reopened = new SettingsService(settings.SettingsPath);
             Assert.Equal("Control", reopened.LoadSettings().Hotkey);
-            Assert.Equal("Triple-tap Ctrl · 1000 ms", page.ShortcutSummary.Text);
+            Assert.Equal("Triple-tap Ctrl", page.ShortcutSummary.Text);
             var saved = File.ReadAllText(settings.SettingsPath);
             page.TryShortcutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(SystemParameters.ClientAreaAnimation, page.PreviewOffset.HasAnimatedProperties);
+            Assert.Equal(SystemParameters.ClientAreaAnimation, page.PreviewScale.HasAnimatedProperties);
+            Assert.Equal(SystemParameters.ClientAreaAnimation, page.PreviewRotate.HasAnimatedProperties);
+            Assert.Equal("Test shortcut preview", Peer(page.TryShortcutButton).GetName());
             Assert.Equal(saved, File.ReadAllText(settings.SettingsPath));
         });
 
@@ -110,7 +116,7 @@ public sealed class HciGeneralSettingsTests
             Assert.Equal(300d, slider.Minimum);
             Assert.Equal(2000d, slider.Maximum);
             Assert.Equal(300d, slider.Value);
-            Assert.Contains(Descendants(page).OfType<TextBlock>(), text => text.Text == "100ms");
+            Assert.Contains(Descendants(page).OfType<TextBlock>(), text => text.Text == "100 ms");
             Assert.Equal(originalFile, File.ReadAllText(settings.SettingsPath));
             Assert.IsAssignableFrom<IRangeValueProvider>(Peer(slider).GetPattern(PatternInterface.RangeValue)).SetValue(400);
             await Idle();

@@ -25,8 +25,8 @@ public sealed class HotkeyDetector : IHotkeyDetector
 
     public void Configure(string hotkey, int presses, TimeSpan timeout)
     {
-        if (hotkey is not ("Shift" or "Control")) throw new ArgumentOutOfRangeException(nameof(hotkey));
-        if (presses is < 2 or > 5) throw new ArgumentOutOfRangeException(nameof(presses));
+        if (hotkey is not ("Shift" or "Control" or "Alt")) throw new ArgumentOutOfRangeException(nameof(hotkey));
+        if (presses is < 2 or > 3) throw new ArgumentOutOfRangeException(nameof(presses));
         if (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromSeconds(2)) throw new ArgumentOutOfRangeException(nameof(timeout));
         lock (_gate)
         {
@@ -48,7 +48,7 @@ public sealed class HotkeyDetector : IHotkeyDetector
 
     public void SetHotkey(string hotkey)
     {
-        if (hotkey is not ("Shift" or "Control")) throw new ArgumentOutOfRangeException(nameof(hotkey));
+        if (hotkey is not ("Shift" or "Control" or "Alt")) throw new ArgumentOutOfRangeException(nameof(hotkey));
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -59,7 +59,7 @@ public sealed class HotkeyDetector : IHotkeyDetector
 
     public void SetPressCount(int pressCount)
     {
-        if (pressCount is < 2 or > 5) throw new ArgumentOutOfRangeException(nameof(pressCount));
+        if (pressCount is < 2 or > 3) throw new ArgumentOutOfRangeException(nameof(pressCount));
         lock (_gate) { ObjectDisposedException.ThrowIf(_disposed, this); _pressCount = pressCount; Reset(); }
         _logger?.LogDebug("Hotkey press count set to {PressCount}", pressCount);
     }
@@ -107,7 +107,13 @@ public sealed class HotkeyDetector : IHotkeyDetector
     }
 
     // Caller owns _gate. Configuration/start invalidates both completed and held partial gestures.
-    private bool IsConfiguredKey(int key) => _hotkey == "Shift" ? key is 0x10 or 0xA0 or 0xA1 : key is 0x11 or 0xA2 or 0xA3;
+    private bool IsConfiguredKey(int key) => _hotkey switch
+    {
+        "Shift" => key is 0x10 or 0xA0 or 0xA1,
+        "Control" => key is 0x11 or 0xA2 or 0xA3,
+        "Alt" => key is 0x12 or 0xA4 or 0xA5,
+        _ => false
+    };
     private void Reset() { _presses.Clear(); _down.Clear(); _otherDown.Clear(); _interrupted = false; }
 
     public void Dispose()

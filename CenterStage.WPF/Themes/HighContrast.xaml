@@ -79,4 +79,5 @@
     <SolidColorBrush x:Key="Chart.Track" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
     <Thickness x:Key="TrackOutline">1</Thickness>
     <Style x:Key="SelectedPill" TargetType="Border"/>
+    <Style x:Key="PreviewShadow" TargetType="Border"/>
 </ResourceDictionary>

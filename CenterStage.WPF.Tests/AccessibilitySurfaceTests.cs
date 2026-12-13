@@ -66,12 +66,12 @@ public sealed class AccessibilitySurfaceTests
         WithSettingsPageAsync<GeneralSettingsPage>(async (page, model, _) =>
         {
             var instructions = page.ShortcutSummary;
-            foreach (var (key, count, timeout, expectedText) in new[] { ("Control", 4, 1600, "4 times"), ("Shift", 2, 800, "2 times") })
+            foreach (var (key, count, timeout, expectedText) in new[] { ("Control", 3, 1600, "3 times"), ("Alt", 3, 1400, "3 times"), ("Shift", 2, 800, "2 times") })
             {
                 model.Hotkey = key; model.HotkeyPressCount = count; model.HotkeyTimeoutMilliseconds = timeout;
                 await Idle();
                 Assert.Contains(expectedText, Assert.IsType<string>(instructions.ToolTip));
-                Assert.Equal(count == 4 ? "4×-tap Ctrl · 1600 ms" : "Double-tap Shift · 800 ms", instructions.Text);
+                Assert.Equal(key switch { "Control" => "Triple-tap Ctrl", "Alt" => "Triple-tap Alt", _ => "Double-tap Shift" }, instructions.Text);
                 Assert.True(Assert.IsType<RadioButton>(page.FindName("Modifier" + key)).IsChecked);
                 Assert.True(Assert.IsType<RadioButton>(page.FindName("Tap" + count)).IsChecked);
                 Assert.Equal(timeout, Assert.IsType<Slider>(page.FindName("timeoutSlider")).Value);
@@ -131,7 +131,7 @@ public sealed class AccessibilitySurfaceTests
         var heading = Peer(Assert.Single(texts, text => text.Text == "Excluded apps"));
         Assert.Equal("Excluded apps", heading.GetName());
         Assert.Equal(AutomationHeadingLevel.Level2, heading.GetHeadingLevel());
-        var caption = Assert.Single(texts, text => text.Text == "Applications skipped when 'Automatically center new windows' is on. Manual shortcuts are also blocked unless allowed in General.");
+        var caption = Assert.Single(texts, text => text.Text == "Excluded apps are skipped during automatic centering. Manual shortcut behavior follows your General setting.");
         Assert.Equal(AutomationHeadingLevel.None, Peer(caption).GetHeadingLevel());
     });
 
@@ -159,7 +159,7 @@ public sealed class AccessibilitySurfaceTests
     {
         var texts = Descendants(page).OfType<TextBlock>().ToArray();
         foreach (var (title, level) in new[] { ("CenterStage", AutomationHeadingLevel.Level1),
-            ("Center a window", AutomationHeadingLevel.Level2), ("System tray", AutomationHeadingLevel.Level2),
+            ("Center the active window", AutomationHeadingLevel.Level2), ("System tray", AutomationHeadingLevel.Level2),
             ("Local data", AutomationHeadingLevel.Level2) })
             Assert.Equal(level, Peer(Assert.Single(texts, text => text.Text == title)).GetHeadingLevel());
         Assert.Equal(AutomationHeadingLevel.None, Peer(Assert.IsType<TextBlock>(page.FindName("AboutShortcut"))).GetHeadingLevel());
@@ -170,7 +170,7 @@ public sealed class AccessibilitySurfaceTests
         WithSettingsPageAsync<GeneralSettingsPage>(async (page, model, _) =>
         {
             var handle = new WindowInteropHelper(Window.GetWindow(page)!).Handle;
-            foreach (var key in new[] { "Control", "Shift" })
+            foreach (var key in new[] { "Control", "Alt", "Shift" })
             {
                 var exposed = await Task.Run(() => AutomationElement.FromHandle(handle).FindFirst(TreeScope.Descendants,
                     new PropertyCondition(AutomationElement.AutomationIdProperty, "Modifier" + key)), TestContext.Current.CancellationToken);
@@ -192,13 +192,15 @@ public sealed class AccessibilitySurfaceTests
             static void AssertRange(IRangeValueProvider range, double min, double max, double value)
             { Assert.Equal(min, range.Minimum); Assert.Equal(max, range.Maximum); Assert.Equal(value, range.Value); }
 
-            var presses = Enumerable.Range(2, 4).ToDictionary(n => n, n => Assert.IsAssignableFrom<ISelectionItemProvider>(
+            Assert.Null(page.FindName("Tap4"));
+            Assert.Null(page.FindName("Tap5"));
+            var presses = Enumerable.Range(2, 2).ToDictionary(n => n, n => Assert.IsAssignableFrom<ISelectionItemProvider>(
                 Peer((RadioButton)page.FindName("Tap" + n)).GetPattern(PatternInterface.SelectionItem)));
             var timeout = RangeFor("timeoutSlider");
             Assert.Equal(model.HotkeyPressCount, Assert.Single(presses, p => p.Value.IsSelected).Key);
             AssertRange(timeout, 300, 2000, model.HotkeyTimeoutMilliseconds);
 
-            var nextCount = model.HotkeyPressCount == 5 ? 2 : 5;
+            var nextCount = model.HotkeyPressCount == 3 ? 2 : 3;
             var nextTimeout = model.HotkeyTimeoutMilliseconds == 2000 ? 300 : 2000;
             model.HotkeyPressCount = nextCount;
             model.HotkeyTimeoutMilliseconds = nextTimeout;

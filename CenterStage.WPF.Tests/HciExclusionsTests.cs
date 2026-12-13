@@ -27,7 +27,7 @@ public sealed class HciExclusionsTests
         var heading = Assert.Single(labels, label => label.Text == "Excluded apps");
         Assert.Equal(AutomationHeadingLevel.Level2, new TextBlockAutomationPeer(heading).GetHeadingLevel());
         Assert.Contains(labels, label => label.Text ==
-            "Applications skipped when 'Automatically center new windows' is on. Manual shortcuts are also blocked unless allowed in General.");
+            "Excluded apps are skipped during automatic centering. Manual shortcut behavior follows your General setting.");
         var status = Assert.Single(labels, label => AutomationProperties.GetHelpText(label) == "Exclusion save status");
         Assert.Equal(Visibility.Collapsed, status.Visibility);
         model.AddExclusion(@"C:\folder\editor.exe");

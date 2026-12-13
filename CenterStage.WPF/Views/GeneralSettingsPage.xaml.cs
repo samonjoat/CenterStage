@@ -25,15 +25,18 @@ public partial class GeneralSettingsPage : System.Windows.Controls.UserControl
 
     private void Try_Click(object sender, RoutedEventArgs e)
     {
-        DoubleAnimation? Snap(double from) => SystemParameters.ClientAreaAnimation
-            ? new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(560))
+        DoubleAnimation? Snap(double from, double to = 0) => SystemParameters.ClientAreaAnimation
+            ? new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(650))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                 FillBehavior = FillBehavior.Stop
             }
             : null;
 
-        PreviewOffset.BeginAnimation(TranslateTransform.XProperty, Snap(-38));
-        PreviewOffset.BeginAnimation(TranslateTransform.YProperty, Snap(-12));
+        PreviewOffset.BeginAnimation(TranslateTransform.XProperty, Snap(-34));
+        PreviewOffset.BeginAnimation(TranslateTransform.YProperty, Snap(-13));
+        PreviewScale.BeginAnimation(ScaleTransform.ScaleXProperty, Snap(0.86, 1));
+        PreviewScale.BeginAnimation(ScaleTransform.ScaleYProperty, Snap(0.86, 1));
+        PreviewRotate.BeginAnimation(RotateTransform.AngleProperty, Snap(-5));
     }
 }

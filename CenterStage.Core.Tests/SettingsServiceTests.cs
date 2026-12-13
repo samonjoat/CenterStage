@@ -251,6 +251,47 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.False(service.LoadSettings().IsEnabled);
     }
 
+    [Fact]
+    public void DefaultSettings_UseSystemTheme_AndSupportShiftControlAltWithTwoOrThreeTaps()
+    {
+        using var service = Create();
+        var defaults = service.LoadSettings();
+        Assert.Equal(ThemeMode.System, defaults.Theme);
+        Assert.Equal("Shift", defaults.Hotkey);
+        Assert.Equal(3, defaults.HotkeyPressCount);
+
+        service.UpdateSettings(s => { s.Hotkey = "Alt"; s.HotkeyPressCount = 2; });
+        var updated = service.LoadSettings();
+        Assert.Equal("Alt", updated.Hotkey);
+        Assert.Equal(2, updated.HotkeyPressCount);
+
+        Assert.Throws<ArgumentException>(() => service.UpdateSettings(s => s.HotkeyPressCount = 4));
+        Assert.Throws<ArgumentException>(() => service.UpdateSettings(s => s.HotkeyPressCount = 5));
+        Assert.Equal(2, service.LoadSettings().HotkeyPressCount);
+        service.UpdateSettings(s => s.Theme = ThemeMode.Dark);
+        service.ResetToDefaults();
+        Assert.Equal(ThemeMode.System, service.LoadSettings().Theme);
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void LegacyFourOrFivePressCount_IsNormalizedToThreeOnLoadWithoutDisabling(int legacyCount)
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(SettingsPath, "{\"hotkey\":\"Alt\",\"hotkeyPressCount\":" + legacyCount + ",\"isEnabled\":true}");
+        using var service = Create();
+        var loaded = service.LoadSettings();
+        Assert.Null(service.LastError);
+        Assert.True(loaded.IsEnabled);
+        Assert.Equal("Alt", loaded.Hotkey);
+        Assert.Equal(3, loaded.HotkeyPressCount);
+        service.UpdateSettings(s => s.ShowNotifications = true);
+        using var reopened = Create();
+        Assert.Equal(3, reopened.LoadSettings().HotkeyPressCount);
+        Assert.Equal("Alt", reopened.LoadSettings().Hotkey);
+    }
+
     private sealed class StartupStub : IStartupManager
     {
         public bool State { get; set; }

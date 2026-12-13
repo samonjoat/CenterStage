@@ -65,6 +65,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
                 _timeoutDraft = value;
                 OnPropertyChanged(nameof(HotkeyTimeoutMilliseconds));
                 OnPropertyChanged(nameof(HotkeyCompactSummaryText));
+                OnPropertyChanged(nameof(HotkeySummaryText));
             }
             else if (value != HotkeyTimeoutMilliseconds) Update(s => s.HotkeyTimeout = TimeSpan.FromMilliseconds(value));
         }
@@ -110,11 +111,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     {
         get
         {
-            var taps = HotkeyPressCount switch { 2 => "Double", 3 => "Triple", var n => $"{n}×" };
-            return $"{taps}-tap {(Hotkey == "Control" ? "Ctrl" : Hotkey)} · {HotkeyTimeoutMilliseconds:F0} ms";
+            var taps = HotkeyPressCount == 2 ? "Double" : "Triple";
+            var key = Hotkey == "Control" ? "Ctrl" : Hotkey;
+            return $"{taps}-tap {key}";
         }
     }
-    public string HotkeySummaryText => $"Press {Hotkey} {HotkeyPressCount} times quickly to center the active window.";
+    public string HotkeySummaryText => $"{HotkeyCompactSummaryText} within {HotkeyTimeoutMilliseconds:F0} ms.";
     public ReadOnlyObservableCollection<string> ExcludedApplications { get; }
     public string? SaveError => _saveError;
     public bool IsSidebarCollapsed => _settings.IsSidebarCollapsed;

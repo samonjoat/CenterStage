@@ -7,6 +7,7 @@ public sealed class HotkeyGestureTests
     [Theory]
     [InlineData("Shift", 0x10)] [InlineData("Shift", 0xA0)] [InlineData("Shift", 0xA1)]
     [InlineData("Control", 0x11)] [InlineData("Control", 0xA2)] [InlineData("Control", 0xA3)]
+    [InlineData("Alt", 0x12)] [InlineData("Alt", 0xA4)] [InlineData("Alt", 0xA5)]
     public void CompleteTaps_RecognizeConfiguredKey_OncePerSequence(string hotkey, int key)
     {
         var clock = new Clock(); using var detector = new HotkeyDetector(clock: clock);
@@ -108,6 +109,26 @@ public sealed class HotkeyGestureTests
             calls++;
         };
         Tap(detector, 0xA0); Tap(detector, 0xA0); Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void AltChordsAndInvalidPressCounts_AreRejectedCleanly()
+    {
+        using var detector = new HotkeyDetector();
+        detector.Configure("Alt", 2, TimeSpan.FromMilliseconds(500));
+        var calls = 0; detector.HotkeyDetected += () => calls++;
+        // AltGr sends synthetic LControl + RMenu together; must not trigger Alt taps.
+        Event(detector, 0xA2, true); Event(detector, 0xA5, true, system: true);
+        Event(detector, 0xA5, false, system: true); Event(detector, 0xA2, false);
+        Tap(detector, 0xA4, system: true);
+        Assert.Equal(0, calls);
+        Tap(detector, 0xA5, system: true);
+        Assert.Equal(1, calls);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => detector.SetPressCount(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => detector.SetPressCount(4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => detector.Configure("Alt", 5, TimeSpan.FromMilliseconds(500)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => detector.SetHotkey("Meta"));
     }
 
     private static void Tap(HotkeyDetector detector, int key, bool system = false)

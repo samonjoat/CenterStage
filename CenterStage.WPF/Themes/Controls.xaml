@@ -260,9 +260,8 @@
     <Style x:Key="CompactTextBoxStyle" TargetType="TextBox">
         <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
         <Setter Property="CaretBrush" Value="{DynamicResource Text.Primary}"/>
-        <Setter Property="SelectionBrush" Value="{DynamicResource Surface.Control.Selected}"/>
-        <Setter Property="SelectionTextBrush" Value="{DynamicResource Text.Control.Selected}"/>
-        <Setter Property="SelectionOpacity" Value="1"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="SelectionOpacity" Value="0.3"/>
         <Setter Property="Background" Value="{DynamicResource Surface.Window}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Border.Input}"/>
         <Setter Property="BorderThickness" Value="1"/>

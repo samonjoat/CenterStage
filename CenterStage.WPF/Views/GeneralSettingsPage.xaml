@@ -11,7 +11,7 @@
         <Style x:Key="Option" TargetType="Border">
             <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}"/>
             <Setter Property="BorderThickness" Value="0,1,0,0"/>
-            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="MinHeight" Value="37"/>
         </Style>
         <Style x:Key="OptionText" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -108,13 +108,17 @@
                         <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="ModifierShift" GroupName="Modifier" Style="{StaticResource SegmentedRadioStyle}"
-                                             Width="48" Padding="0" ToolTip="Shift"
+                                             Width="44" Padding="0" ToolTip="Shift"
                                              AutomationProperties.Name="Modifier Shift"
                                              IsChecked="{Binding Hotkey, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Shift}" Content="Shift"/>
                                 <RadioButton x:Name="ModifierControl" GroupName="Modifier" Style="{StaticResource SegmentedRadioStyle}"
-                                             Width="48" Padding="0" ToolTip="Ctrl"
+                                             Width="44" Padding="0" ToolTip="Ctrl"
                                              AutomationProperties.Name="Modifier Control"
                                              IsChecked="{Binding Hotkey, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Control}" Content="Ctrl"/>
+                                <RadioButton x:Name="ModifierAlt" GroupName="Modifier" Style="{StaticResource SegmentedRadioStyle}"
+                                             Width="44" Padding="0" ToolTip="Alt"
+                                             AutomationProperties.Name="Modifier Alt"
+                                             IsChecked="{Binding Hotkey, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Alt}" Content="Alt"/>
                             </StackPanel>
                         </Border>
                         <TextBlock Text="Modifier" Style="{StaticResource OptionText}"/>
@@ -124,21 +128,13 @@
                             <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}">
                                 <StackPanel Orientation="Horizontal">
                                     <RadioButton x:Name="Tap2" GroupName="Tap" Style="{StaticResource SegmentedRadioStyle}"
-                                                 Width="32" Padding="0" ToolTip="2×"
+                                                 Width="38" Padding="0" ToolTip="Double-tap"
                                                  AutomationProperties.Name="2 taps"
                                                  IsChecked="{Binding HotkeyPressCount, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=2}" Content="2×"/>
                                     <RadioButton x:Name="Tap3" GroupName="Tap" Style="{StaticResource SegmentedRadioStyle}"
-                                                 Width="32" Padding="0" ToolTip="3×"
+                                                 Width="38" Padding="0" ToolTip="Triple-tap"
                                                  AutomationProperties.Name="3 taps"
                                                  IsChecked="{Binding HotkeyPressCount, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=3}" Content="3×"/>
-                                    <RadioButton x:Name="Tap4" GroupName="Tap" Style="{StaticResource SegmentedRadioStyle}"
-                                                 Width="32" Padding="0" ToolTip="4×"
-                                                 AutomationProperties.Name="4 taps"
-                                                 IsChecked="{Binding HotkeyPressCount, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=4}" Content="4×"/>
-                                    <RadioButton x:Name="Tap5" GroupName="Tap" Style="{StaticResource SegmentedRadioStyle}"
-                                                 Width="32" Padding="0" ToolTip="5×"
-                                                 AutomationProperties.Name="5 taps"
-                                                 IsChecked="{Binding HotkeyPressCount, Mode=TwoWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=5}" Content="5×"/>
                                 </StackPanel>
                             </Border>
                             <TextBlock Text="Tap count" Style="{StaticResource OptionText}"/>
@@ -147,9 +143,9 @@
                     <Border DockPanel.Dock="Top" Style="{StaticResource Option}" Padding="0,5,0,6">
                         <StackPanel>
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding HotkeyTimeoutMilliseconds, StringFormat={}{0:F0}ms}"
-                                           FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold"/>
-                                <TextBlock Text="Timeout" Style="{StaticResource OptionText}"/>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding HotkeyTimeoutMilliseconds, StringFormat={}{0:F0} ms}"
+                                           FontFamily="{StaticResource Font.Mono}" FontSize="11.5" FontWeight="SemiBold"/>
+                                <TextBlock Text="Timeout" Style="{StaticResource OptionText}" Foreground="{DynamicResource Text.Muted}"/>
                             </DockPanel>
                             <Slider x:Name="timeoutSlider" Style="{StaticResource CompactSliderStyle}"
                                     Thumb.DragStarted="ShortcutDragStarted" Thumb.DragCompleted="ShortcutDragCompleted"
@@ -161,8 +157,15 @@
                     <Border Style="{StaticResource QuietPanelStyle}" Padding="8" MinHeight="116">
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
-                                <Button DockPanel.Dock="Right" x:Name="TryShortcutButton" Click="Try_Click" Content="Try"
-                                        Height="25" Padding="9,0" Style="{StaticResource Button.Primary}" AutomationProperties.Name="Try shortcut preview"/>
+                                <Button DockPanel.Dock="Right" x:Name="TryShortcutButton" Click="Try_Click"
+                                        Height="25" Padding="9,0" FontSize="11.5" Style="{StaticResource Button.Primary}" AutomationProperties.Name="Test shortcut preview">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <md:PackIcon Kind="Play" Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,4,0"
+                                                     Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                        <TextBlock Text="Test" VerticalAlignment="Center" FontSize="11.5" FontWeight="Medium"
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                    </StackPanel>
+                                </Button>
                                 <TextBlock x:Name="ShortcutSummary" Text="{Binding HotkeyCompactSummaryText}" VerticalAlignment="Center"
                                            Style="{StaticResource CaptionText}" ToolTip="{Binding HotkeyDescriptionText}"/>
                             </DockPanel>
@@ -179,18 +182,31 @@
                                             </DrawingBrush>
                                         </Rectangle.Fill>
                                     </Rectangle>
+                                    <Line X1="0" X2="1" Y1="0.5" Y2="0.5" Stretch="Fill" Height="1" VerticalAlignment="Center"
+                                          Stroke="{DynamicResource Border.Subtle}" StrokeThickness="1" StrokeDashArray="3,3" IsHitTestVisible="False"/>
+                                    <Line X1="0.5" X2="0.5" Y1="0" Y2="1" Stretch="Fill" Width="1" HorizontalAlignment="Center"
+                                          Stroke="{DynamicResource Border.Subtle}" StrokeThickness="1" StrokeDashArray="3,3" IsHitTestVisible="False"/>
                                     <Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource Text.Muted}" StrokeThickness="1.5"
                                           Data="M1,11 V1 H11 M69,1 H79 V11 M79,41 V51 H69 M11,51 H1 V41"/>
-                                    <Border Width="62" Height="38" CornerRadius="4" Background="{DynamicResource Surface.Window}"
-                                            BorderBrush="{DynamicResource Accent}" BorderThickness="1">
-                                        <Border.RenderTransform><TranslateTransform x:Name="PreviewOffset"/></Border.RenderTransform>
-                                        <StackPanel>
-                                            <Border Background="{DynamicResource Accent}" Height="9" CornerRadius="3,3,0,0">
-                                                <Path Data="M5,4 h2 M10,4 h2" StrokeThickness="2" Stroke="{DynamicResource Text.OnAccent}"/>
-                                            </Border>
-                                            <Path Margin="7,5" Data="M0,1 H34 M0,7 H34 M0,13 H23" StrokeThickness="3" Stroke="{DynamicResource Border.Input}"/>
-                                        </StackPanel>
-                                    </Border>
+                                    <Grid Width="62" Height="38" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                        <Grid.RenderTransform>
+                                            <TransformGroup>
+                                                <ScaleTransform x:Name="PreviewScale"/>
+                                                <RotateTransform x:Name="PreviewRotate"/>
+                                                <TranslateTransform x:Name="PreviewOffset"/>
+                                            </TransformGroup>
+                                        </Grid.RenderTransform>
+                                        <Border CornerRadius="4" Background="{DynamicResource Surface.Window}" Style="{DynamicResource PreviewShadow}" IsHitTestVisible="False"/>
+                                        <Border CornerRadius="4" Background="{DynamicResource Surface.Window}"
+                                                BorderBrush="{DynamicResource Accent}" BorderThickness="1">
+                                            <StackPanel>
+                                                <Border Background="{DynamicResource Accent}" Height="9" CornerRadius="3,3,0,0">
+                                                    <Path Data="M5,4 h2 M10,4 h2" StrokeThickness="2" Stroke="{DynamicResource Text.OnAccent}"/>
+                                                </Border>
+                                                <Path Margin="7,5" Data="M0,1 H34 M0,7 H34 M0,13 H23" StrokeThickness="3" Stroke="{DynamicResource Border.Input}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
                                 </Grid>
                             </Border>
                         </DockPanel>

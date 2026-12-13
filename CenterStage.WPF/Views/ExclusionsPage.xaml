@@ -22,24 +22,8 @@
         </Grid.ColumnDefinitions>
         <DockPanel>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" x:Name="RemoveButton" Content="Remove" AutomationProperties.Name="Remove selected exclusion"
-                        Click="RemoveExclusion_Click" ToolTip="Remove selected application (Delete)">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding SelectedItem, ElementName=ExclusionListBox}" Value="{x:Null}">
-                                    <Setter Property="IsEnabled" Value="False"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="Excluded apps" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}"/>
-                    <Border Style="{StaticResource SegmentedWellBorder}" Margin="7,0,0,0" Padding="6,0">
-                        <TextBlock Text="{Binding Items.Count, ElementName=ExclusionListBox}" Style="{StaticResource CaptionText}"/>
-                    </Border>
-                </StackPanel>
+                <TextBlock DockPanel.Dock="Right" x:Name="RuleCountText" Style="{StaticResource CaptionText}" VerticalAlignment="Center"/>
+                <TextBlock Text="Excluded apps" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" VerticalAlignment="Center"/>
             </DockPanel>
             <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                 <TextBox x:Name="SearchTextBox" AutomationProperties.Name="Search exclusions" Style="{StaticResource CompactTextBoxStyle}"
@@ -60,12 +44,44 @@
                     </Button.Style>
                 </Button>
             </Grid>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" x:Name="RemoveButton" Height="26" Padding="9,0" AutomationProperties.Name="Remove selected exclusion"
+                        Click="RemoveExclusion_Click" ToolTip="Remove selected application (Delete)">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SelectedItem, ElementName=ExclusionListBox}" Value="{x:Null}">
+                                    <Setter Property="IsEnabled" Value="False"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <materialDesign:PackIcon Kind="DeleteOutline" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,5,0"
+                                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        <TextBlock Text="Remove" VerticalAlignment="Center" FontSize="12" FontWeight="Medium"
+                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock x:Name="RemoveHintText" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                            <Setter Property="Text" Value="Press Remove or Del key"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SelectedItem, ElementName=ExclusionListBox}" Value="{x:Null}">
+                                    <Setter Property="Text" Value="Select an app to remove"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </DockPanel>
             <Border x:Name="ExclusionListFrame" Style="{StaticResource QuietPanelStyle}" CornerRadius="6" Padding="4">
                 <Grid>
                     <ListBox x:Name="ExclusionListBox" AutomationProperties.Name="Excluded applications"
                              KeyDown="ExclusionListBox_KeyDown" KeyboardNavigation.TabNavigation="Once"
                              SizeChanged="ExclusionListBox_SizeChanged" ItemsSource="{Binding ExcludedApplications}"
-                             Background="Transparent" BorderThickness="0" Padding="0" Style="{x:Null}"
+                             Background="Transparent" Foreground="{DynamicResource Text.Primary}" BorderThickness="0" Padding="0" Style="{x:Null}"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                              ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              ScrollViewer.VerticalScrollBarVisibility="Auto">
@@ -131,10 +147,10 @@
         </DockPanel>
         <Border Grid.Column="2" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Border.Subtle}" Padding="16,0,0,0">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Add application" Style="{StaticResource SectionHeader}"
-                           AutomationProperties.HeadingLevel="Level2" Margin="0,4,0,13"/>
+                <TextBlock DockPanel.Dock="Top" Text="Add exclusion" Style="{StaticResource SectionHeader}"
+                           AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,10"/>
                 <TextBlock DockPanel.Dock="Top" Text="Running apps" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
-                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                     <Button DockPanel.Dock="Right" x:Name="RefreshRunningAppsButton" Style="{StaticResource Button.Icon}"
                             AutomationProperties.Name="Refresh running applications" ToolTip="Refresh list of open applications"
                             Click="RefreshRunningApps_Click" Margin="6,0,0,0">
@@ -162,13 +178,20 @@
                 </DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Executable name" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
                 <DockPanel DockPanel.Dock="Top">
-                    <Button DockPanel.Dock="Right" x:Name="AddButton" IsEnabled="False" Content="Add" AutomationProperties.Name="Add exclusion"
-                            Click="AddExclusion_Click" Style="{StaticResource Button.Primary}" Margin="6,0,0,0"/>
+                    <Button DockPanel.Dock="Right" x:Name="AddButton" IsEnabled="False" AutomationProperties.Name="Add exclusion"
+                            Click="AddExclusion_Click" Style="{StaticResource Button.Primary}" Padding="9,0" Margin="6,0,0,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <materialDesign:PackIcon Kind="Plus" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,4,0"
+                                                     Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                            <TextBlock Text="Add" VerticalAlignment="Center" FontSize="12" FontWeight="Medium"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </StackPanel>
+                    </Button>
                     <TextBox x:Name="ExclusionTextBox" AutomationProperties.Name="Application executable name"
                              Style="{StaticResource CompactTextBoxStyle}" KeyDown="ExclusionTextBox_KeyDown" Tag="e.g. obs64.exe"/>
                 </DockPanel>
-                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="0,1,0,0" Padding="0,7,0,0">
-                    <TextBlock Text="Applications skipped when 'Automatically center new windows' is on. Manual shortcuts are also blocked unless allowed in General."
+                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                    <TextBlock Text="Excluded apps are skipped during automatic centering. Manual shortcut behavior follows your General setting."
                                Style="{StaticResource CaptionText}" TextWrapping="Wrap"/>
                 </Border>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

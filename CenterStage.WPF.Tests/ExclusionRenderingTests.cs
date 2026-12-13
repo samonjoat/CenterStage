@@ -23,7 +23,14 @@ public sealed class ExclusionRenderingTests
         var search = Assert.IsType<TextBox>(page.FindName("SearchTextBox"));
         var list = Assert.IsType<ListBox>(page.FindName("ExclusionListBox"));
         Assert.Equal(expected, list.Items.Cast<string>().Order());
+        Assert.Equal("2 rules", page.RuleCountText.Text);
+        Assert.False(page.RemoveButton.IsEnabled);
+        Assert.Equal("Select an app to remove", page.RemoveHintText.Text);
         search.Text = "  DiT  "; await Idle();
+        Assert.Equal("1 of 2 rules", page.RuleCountText.Text);
+        list.SelectedIndex = 0; await Idle();
+        Assert.True(page.RemoveButton.IsEnabled);
+        Assert.Equal("Press Remove or Del key", page.RemoveHintText.Text);
         Assert.Equal("editor.exe", Assert.Single(list.Items.Cast<string>()));
         AssertSavedRules();
         search.Clear(); await Idle();
@@ -82,7 +89,11 @@ public sealed class ExclusionRenderingTests
                 var frame = Assert.IsType<Border>(page.FindName("ExclusionListFrame"));
                 Assert.Equal(new CornerRadius(6), frame.CornerRadius);
                 Assert.Equal(new Thickness(1), frame.BorderThickness);
-                Assert.Equal(page.ActualHeight - 13 - 14 - 28 - 28 - 16, frame.ActualHeight, 5);
+                var top = page.SearchTextBox.TranslatePoint(new Point(0, page.SearchTextBox.ActualHeight), page).Y;
+                var bottom = page.RemoveButton.TranslatePoint(new Point(), page).Y;
+                Assert.Equal(top + 8, frame.TranslatePoint(new Point(), page).Y, 5);
+                Assert.Equal(bottom - top - 16, frame.ActualHeight, 5);
+                Assert.Equal(page.ActualHeight - 14, bottom + page.RemoveButton.ActualHeight, 5);
                 Assert.Equal(new Thickness(4), frame.Padding);
                 foreach (var width in new[] { 544d, 640d, 560d, 720d })
                 {

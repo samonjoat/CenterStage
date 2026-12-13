@@ -125,31 +125,38 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
-                <Image x:Name="TitleBarAppIcon" Source="{x:Static services:AppBranding.Icon}" Width="16" Height="16"
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                <Image x:Name="TitleBarAppIcon" Source="{x:Static services:AppBranding.Icon}" Width="18" Height="18"
                        Margin="0,0,8,0" IsHitTestVisible="False" Focusable="False" RenderOptions.BitmapScalingMode="HighQuality"/>
                 <TextBlock x:Name="TitleBarName" Text="CenterStage" Foreground="{DynamicResource TitleBar.Foreground}"
                            FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <TextBlock VerticalAlignment="Center" Margin="0,0,7,0">
+                <TextBlock x:Name="TitleBarStatusText" Text="Active" VerticalAlignment="Center" Margin="0,0,7,0">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
-                            <Setter Property="Text" Value="Active"/>
+                            <Setter Property="FontWeight" Value="Medium"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsPaused}" Value="True">
-                                    <Setter Property="Text" Value="Paused"/>
-                                    <Setter Property="Foreground" Value="{DynamicResource Text.Muted}"/>
+                                    <Setter Property="Visibility" Value="Collapsed"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <Button x:Name="ResumeButton" Content="Resume" Click="Resume_Click" Style="{StaticResource Button.Primary}"
-                        Height="22" Padding="8,0" Margin="0,0,8,0" WindowChrome.IsHitTestVisibleInChrome="True"
-                        Visibility="{Binding IsPaused, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                <ToggleButton x:Name="EnableCenterStageSwitch" Style="{StaticResource AppSwitch}" Margin="0,0,16,0"
+                <Border x:Name="PausedPill" Background="{DynamicResource Surface.Soft}"
+                        BorderBrush="{DynamicResource Border.Restrained}" BorderThickness="1"
+                        CornerRadius="6" Padding="9,2,3,2" VerticalAlignment="Center" Margin="0,0,10,0"
+                        WindowChrome.IsHitTestVisibleInChrome="True"
+                        Visibility="{Binding IsPaused, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Paused" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Button x:Name="ResumeButton" Content="Resume" Click="Resume_Click" Style="{StaticResource Button.Primary}"
+                                Height="21" Padding="8,0" FontSize="11" WindowChrome.IsHitTestVisibleInChrome="True"/>
+                    </StackPanel>
+                </Border>
+                <ToggleButton x:Name="EnableCenterStageSwitch" Style="{StaticResource AppSwitch}" Margin="0,0,14,0"
                               AutomationProperties.Name="Enable CenterStage" ToolTip="Enable CenterStage"
                               WindowChrome.IsHitTestVisibleInChrome="True" IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
                 <Button x:Name="MinimizeButton" Content="&#xE921;" Style="{StaticResource TitleBarButtonStyle}"

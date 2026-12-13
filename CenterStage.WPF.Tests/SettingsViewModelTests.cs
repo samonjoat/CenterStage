@@ -89,7 +89,7 @@ public sealed class SettingsViewModelTests : IDisposable
         model.ShowNotifications = true;
         model.Hotkey = "Control";
         theme.ApplyTheme(ThemeMode.Dark);
-        model.HotkeyPressCount = 4;
+        model.HotkeyPressCount = 2;
 
         var saved = service.LoadSettings();
         Assert.False(saved.IsEnabled);
@@ -97,7 +97,7 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.True(saved.ShowNotifications);
         Assert.Equal("Control", saved.Hotkey);
         Assert.Equal(ThemeMode.Dark, saved.Theme);
-        Assert.Equal(4, saved.HotkeyPressCount);
+        Assert.Equal(2, saved.HotkeyPressCount);
     }
 
     [Fact]

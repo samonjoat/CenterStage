@@ -32,6 +32,7 @@ namespace CenterStage.WPF.Views;
                 if (e.NewValue is SettingsViewModel newModel)
                     CollectionChangedEventManager.AddHandler(newModel.ExcludedApplications, ExclusionsChanged);
                 RefreshAddButton();
+                UpdateRuleCount();
                 RequestRunningApps();
             };
         }
@@ -39,7 +40,17 @@ namespace CenterStage.WPF.Views;
         private void ExclusionsChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
             RefreshAddButton();
+            UpdateRuleCount();
             RequestRunningApps();
+        }
+
+        private void UpdateRuleCount()
+        {
+            var total = (DataContext as SettingsViewModel)?.ExcludedApplications.Count ?? 0;
+            var visible = ExclusionListBox.Items.Count;
+            var filtering = !string.IsNullOrWhiteSpace(SearchTextBox.Text);
+            var noun = total == 1 ? "rule" : "rules";
+            RuleCountText.Text = filtering ? $"{visible} of {total} {noun}" : $"{total} {noun}";
         }
 
         private void RefreshAddButton()
@@ -188,6 +199,7 @@ namespace CenterStage.WPF.Views;
             view.Filter = string.IsNullOrWhiteSpace(searchText)
                 ? null
                 : item => item is string appName && appName.Contains(searchText, StringComparison.OrdinalIgnoreCase);
+            UpdateRuleCount();
         }
 
         private void AddExclusion_Click(object sender, System.Windows.RoutedEventArgs e) => AddExclusion();
