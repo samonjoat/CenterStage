@@ -99,6 +99,48 @@ public sealed class DiagnosticsOptionsTests : IDisposable
     }, offscreen: false);
 
     [Fact]
+    public Task ResetButtonConfirmsAgainstTheDisplayedHistoryAndRestoresFocus() =>
+        WithMainWindowAsync(async (window, settings) =>
+        {
+            using var dir = new TempDir(create: true);
+            var store = new StatisticsStore(statsPath: dir.File("history.json"));
+            store.SaveStats(new CenteringStatistics { TotalCenteringAttempts = 1, FailedCenterings = 1 });
+            var monitors = new MonitorService();
+            using var engine = new CenteringService(new WindowBoundsService(), monitors, new WindowStateService(
+                new WindowDetectionService(), new ApplicationExclusionService(), settings, monitors),
+                new NotificationService(), settings, statsStore: store);
+            var page = new StatisticsPage(new StatisticsResetCommand(), engine);
+            window.NavigateToPage(page, window.StatisticsNavButton);
+            await Idle();
+            var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            engine.StatisticsChanged += (_, _) => completed.TrySetResult();
+            foreach (var accept in new[] { false, true })
+            {
+                Assert.True(page.ResetButton.Focus());
+                var check = window.Dispatcher.InvokeAsync(() =>
+                {
+                    var dialog = Assert.Single(window.OwnedWindows.OfType<AppDialog>());
+                    try
+                    {
+                        Assert.Equal("Reset statistics?", dialog.Title);
+                        Assert.Equal(1, store.LoadStats().TotalCenteringAttempts);
+                        Assert.True(dialog.CancelAction.IsKeyboardFocused);
+                        (accept ? dialog.PrimaryAction : dialog.CancelAction).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    }
+                    finally { if (dialog.IsVisible) dialog.Close(); }
+                }, DispatcherPriority.ApplicationIdle);
+                page.ResetButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await check;
+                if (accept) await completed.Task.WaitAsync(TimeSpan.FromSeconds(4), TestContext.Current.CancellationToken);
+                await Idle();
+                Assert.Equal(accept ? 0 : 1, store.LoadStats().TotalCenteringAttempts);
+                if (!accept) Assert.True(page.ResetButton.IsKeyboardFocused);
+                Assert.False(window.DialogShade.IsVisible);
+            }
+            window.NavigateToGeneralSettings();
+        }, showActivated: true);
+
+    [Fact]
     public Task ClosingImmediatelyAfterConfirmationDrainsTheQueuedReset() => RunAsync(async () =>
     {
         using var dir = new TempDir(create: true);

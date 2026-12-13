@@ -13,6 +13,7 @@ namespace CenterStage.WPF.Views;
 public partial class StatisticsPage : System.Windows.Controls.UserControl
 {
     private StatisticsViewModel? _viewModel;
+    private readonly ICenteringService? _injectedService;
     private ICenteringService? _centeringService;
     private int _refreshQueued;
     private bool _resetPending;
@@ -21,9 +22,10 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
 
     public StatisticsPage() : this((WpfApplication.Current as App)?.StatisticsReset ?? new()) { }
 
-    internal StatisticsPage(Services.StatisticsResetCommand reset)
+    internal StatisticsPage(Services.StatisticsResetCommand reset, ICenteringService? service = null)
     {
         _reset = reset;
+        _injectedService = service;
         InitializeComponent();
         Loaded += StatisticsPage_Loaded;
         Unloaded += StatisticsPage_Unloaded;
@@ -34,7 +36,7 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
         try
         {
             ReleaseStatistics();
-            _centeringService = (WpfApplication.Current as App)?.ServiceProvider?.GetService<ICenteringService>();
+            _centeringService = _injectedService ?? (WpfApplication.Current as App)?.ServiceProvider?.GetService<ICenteringService>();
             var stats = _centeringService?.GetStats() ?? new CenteringStatistics();
             AttachViewModel(stats);
             if (_centeringService != null)
