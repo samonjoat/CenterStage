@@ -91,11 +91,18 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
             var top = _stats.ApplicationCounts.OrderByDescending(pair => pair.Value)
                 .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Take(10).ToList();
             var maximum = top.Count == 0 ? 0 : top[0].Value;
-            return top.Select(pair => new AppStatistic
+            var applications = top.Select(pair => new AppStatistic
             {
                 AppName = ApplicationName.DisplayName(pair.Key), Executable = ApplicationName.Normalize(pair.Key),
                 Count = pair.Value, MaxCount = maximum
             }).ToList();
+            foreach (var group in applications.GroupBy(app => app.AppName, StringComparer.OrdinalIgnoreCase))
+            {
+                if (group.Count() < 2) continue;
+                foreach (var app in group)
+                    app.AppName = System.IO.Path.GetFileName(app.Executable);
+            }
+            return applications;
         }
     }
 
