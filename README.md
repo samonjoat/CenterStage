@@ -31,10 +31,10 @@ Get the latest Windows x64 build from [GitHub Releases](https://github.com/samon
 - **Skip the dragging.** Automatically bring supported new windows to the center
   of their monitor without changing their size.
 - **Recenter on command.** Tap Shift three times to center the active window.
-  Prefer Control, a different tap count, or a custom timeout (`300–2000 ms`)? Change the shortcut in General.
+  In General, choose Shift, Control or Alt, two or three taps, and a timeout of 300 to 2000 ms.
 - **Leave chosen apps alone.** Pick from currently running apps or type an executable name in Exclusions.
   Changes save as you make them.
-- **Keep it in the background.** Run from the tray, pause or resume centering from General or the tray,
+- **Keep it in the background.** Run from the tray, pause or resume centering from the title bar or tray,
   and choose whether to launch at sign-in.
 
 Light, Dark and System appearance are available, with support for Windows high contrast.
@@ -48,9 +48,14 @@ Light, Dark and System appearance are available, with support for Windows high c
 3. **Bring a window back.** Focus it and tap Shift three separate times within
    one second. You can change the key, tap count and timing in General.
 
-Use **Exclusions** for apps you want to leave alone. **Enable CenterStage** in General
-(and **Enabled** in the tray menu) pauses both automatic and manual centering; the
-**Automatically center new windows** switch in General lets you keep just the shortcut.
+Use **Exclusions** for apps you want to leave alone. Selecting a running app adds it
+immediately. Press Escape to clear the filter or Delete on a selected list entry
+to remove it. To use the shortcut for excluded apps, turn on **Allow manual
+centering of excluded apps** in General.
+
+Turn off the **Active** switch in the title bar or choose **Pause** in the tray
+menu to pause both kinds of centering. Choose **Resume** to start again.
+To keep manual centering only, turn off **Automatically center new windows** in General.
 
 ## A few things to know
 
@@ -75,8 +80,11 @@ Compatibility with every window is not guaranteed.
 <details>
 <summary>How do I keep it running or stop it?</summary>
 
-Close the settings window to keep centering active in the tray. Double-click its icon or choose
-**Open Settings** to reopen the window; choose **Exit** to stop CenterStage.
+Close the settings window to keep centering active in the tray. Double-click its icon to
+reopen settings. Right-click for **Center Active Window**, **Pause** or **Resume**,
+**Diagnostic Logging**, **Open Settings** and **Exit**. The centering command targets
+the window you were using before opening the tray. It stays unavailable when paused
+or when that window doesn't qualify.
 Windows may put the icon in the tray's hidden-icons menu.
 
 **Minimize to tray** and **Launch on startup** are controlled in General.
@@ -97,9 +105,15 @@ Data stays in local files under `%APPDATA%/CenterStage/`:
 | `statistics.json.reset` | Identifies the latest statistics reset across Windows sessions |
 | `debug_*.log` | Optional diagnostic logs |
 
-Statistics and CSV export are in **Diagnostics → Statistics**. Optional logging
-is in **Diagnostics → Logging**. Settings and statistics keep recoverable backups.
+Open **Statistics** to see activity and export a CSV. The period changes the chart.
+Totals, top applications and the export cover the time since the last reset.
+Open **Logs** to enable diagnostic logging, filter entries or copy them.
+Settings and statistics keep recoverable backups.
 Updated copies running in separate Windows sessions for the same account share preferences and activity. A window already at the center adds no new move to Statistics. Older totals are preserved. Restart the app after editing JSON files directly.
+
+Before upgrading, exit older copies in all Windows sessions for the same account.
+An older copy may overwrite settings it doesn't recognize, such as Alt. Four- and
+five-tap shortcuts from earlier builds become three taps.
 
 Executable names can appear in activity and diagnostic files. Raw keystrokes and
 window titles are not recorded. Check files for private details before sharing them.
