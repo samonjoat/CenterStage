@@ -11,7 +11,7 @@
         <Style x:Key="Option" TargetType="Border">
             <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}"/>
             <Setter Property="BorderThickness" Value="0,1,0,0"/>
-            <Setter Property="MinHeight" Value="37"/>
+            <Setter Property="MinHeight" Value="33"/>
         </Style>
         <Style x:Key="OptionText" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -26,52 +26,59 @@
                 <ColumnDefinition Width="16"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <StackPanel>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition/><RowDefinition/>
+                </Grid.RowDefinitions>
                 <TextBlock Text="Behavior" Style="{StaticResource SectionHeader}" AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,6"/>
-                <TextBlock Text="{Binding AutomaticCenteringStatus}" Style="{StaticResource CollapsibleText}" Margin="0,0,0,5"
+                <TextBlock Grid.Row="1" Text="{Binding AutomaticCenteringStatus}" Style="{StaticResource CollapsibleText}" Margin="0,0,0,5"
                            AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
                            AutomationProperties.HelpText="Automatic centering status" helpers:StatusAnnouncement.Enabled="True"/>
-                <Border Style="{StaticResource Option}" BorderThickness="0">
+                <Border Grid.Row="2" Style="{StaticResource Option}" BorderThickness="0">
                     <DockPanel>
                         <ToggleButton DockPanel.Dock="Right" x:Name="AutoCenterNewWindowsSwitch" Style="{StaticResource AppSwitch}"
                                       AutomationProperties.Name="Automatically center new windows" IsChecked="{Binding AutoCenterNewWindows, Mode=TwoWay}"/>
                         <TextBlock Text="Automatically center new windows" Style="{StaticResource OptionText}"/>
                     </DockPanel>
                 </Border>
-                <Border Style="{StaticResource Option}">
+                <Border Grid.Row="3" Style="{StaticResource Option}">
                     <DockPanel>
                         <ToggleButton DockPanel.Dock="Right" x:Name="AllowManualCenteringOfExcludedAppsSwitch" Style="{StaticResource AppSwitch}"
                                       AutomationProperties.Name="Allow manual centering of excluded applications" IsChecked="{Binding AllowManualCenteringOfExcludedApps, Mode=TwoWay}"/>
                         <TextBlock Text="Allow manual centering of excluded apps" Style="{StaticResource OptionText}"/>
                     </DockPanel>
                 </Border>
-                <Border Style="{StaticResource Option}">
+                <Border Grid.Row="4" Style="{StaticResource Option}">
                     <DockPanel>
                         <ToggleButton DockPanel.Dock="Right" x:Name="MinimizeToTraySwitch" Style="{StaticResource AppSwitch}"
                                       AutomationProperties.Name="Minimize to tray" IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"/>
                         <TextBlock Text="Minimize to tray" Style="{StaticResource OptionText}"/>
                     </DockPanel>
                 </Border>
-                <Border Style="{StaticResource Option}">
+                <Border Grid.Row="5" Style="{StaticResource Option}">
                     <DockPanel>
                         <ToggleButton DockPanel.Dock="Right" x:Name="StartWithWindowsSwitch" Style="{StaticResource AppSwitch}"
                                       AutomationProperties.Name="Launch on startup" IsChecked="{Binding StartWithWindows, Mode=TwoWay}"/>
                         <TextBlock Text="Launch on startup" Style="{StaticResource OptionText}"/>
                     </DockPanel>
                 </Border>
-                <StackPanel Visibility="{Binding HasStartupRepair, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,6">
+                <StackPanel Grid.Row="6" Visibility="{Binding HasStartupRepair, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,6">
                     <TextBlock Text="{Binding StartupRepairDescription}" Style="{StaticResource CaptionText}" TextWrapping="Wrap"/>
                     <Button x:Name="RepairStartupButton" Content="Use this copy at sign-in" HorizontalAlignment="Left"
                             Click="RepairStartup_Click" Margin="0,5,0,0"/>
                 </StackPanel>
-                <Border Style="{StaticResource Option}">
+                <Border Grid.Row="7" Style="{StaticResource Option}">
                     <DockPanel>
                         <ToggleButton DockPanel.Dock="Right" x:Name="ShowNotificationsSwitch" Style="{StaticResource AppSwitch}"
                                       AutomationProperties.Name="Show notifications" IsChecked="{Binding ShowNotifications, Mode=TwoWay}"/>
                         <TextBlock Text="Show notifications" Style="{StaticResource OptionText}"/>
                     </DockPanel>
                 </Border>
-                <Border Style="{StaticResource Option}">
+                <Border Grid.Row="8" Style="{StaticResource Option}">
                     <DockPanel>
                         <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}">
                             <StackPanel Orientation="Horizontal">
@@ -98,7 +105,7 @@
                         <TextBlock Text="Theme" Style="{StaticResource OptionText}"/>
                     </DockPanel>
                 </Border>
-            </StackPanel>
+            </Grid>
 
             <Border Grid.Column="2" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Border.Subtle}" Padding="16,0,0,0">
                 <DockPanel>
