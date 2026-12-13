@@ -27,7 +27,7 @@ public sealed class LogRenderingTests
         resources.MergedDictionaries.Add(new ResourceDictionary
         { Source = new Uri($"/CenterStage;component/Themes/{theme}.xaml", UriKind.Relative) });
         var surface = new DebugLogsPage(new FakeDebugFileLogger(path), resources);
-        var window = CreateWindow(surface, 720, 620);
+        var window = CreateWindow(surface, 544, 303, style: WindowStyle.None);
         window.SetResourceReference(Window.BackgroundProperty, "Surface.Window");
         window.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Text.Primary");
         try
@@ -38,16 +38,19 @@ public sealed class LogRenderingTests
             var field = Assert.IsType<TextBox>(surface.FindName("LogTextBox"));
             Assert.Contains("first owned line", field.Text);
             Assert.Contains("last owned line", field.Text);
-            Assert.Equal(new Thickness(16), field.Padding);
+            Assert.Equal(new Thickness(10), field.Padding);
             Assert.True(StartsAtTopInset(field));
             var originalText = field.Text;
             var originalSize = field.RenderSize;
             var originalX = field.GetRectFromCharacterIndex(0).X;
 
-            // Restoring the original inherited value must break the real first-line check.
-            field.VerticalContentAlignment = VerticalAlignment.Stretch; await Idle();
+            // The compact template owns the content host. Moving that host must fail the first-line check.
+            Assert.Equal(VerticalAlignment.Top, field.VerticalContentAlignment);
+            var host = Assert.IsType<ScrollViewer>(field.Template.FindName("PART_ContentHost", field));
+            var inset = host.Margin;
+            host.Margin = new Thickness(inset.Left, inset.Top + 8, inset.Right, inset.Bottom); await Idle();
             Assert.False(StartsAtTopInset(field));
-            field.VerticalContentAlignment = VerticalAlignment.Top; await Idle();
+            host.Margin = inset; await Idle();
             Assert.True(StartsAtTopInset(field));
             Assert.Equal(originalSize, field.RenderSize);
             Assert.Equal(originalX, field.GetRectFromCharacterIndex(0).X);

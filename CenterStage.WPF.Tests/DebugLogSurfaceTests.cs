@@ -127,7 +127,7 @@ public sealed class DebugLogSurfaceTests : IDisposable
         WithLogPageAsync(new FakeDebugFileLogger(_dir.File("missing.log")), async (page, model) =>
         {
             var token = TestContext.Current.CancellationToken;
-            var button = LogicalChildren(page).OfType<Button>().Single(item => Equals(item.Content, "Open Folder"));
+            var button = LogicalChildren(page).OfType<Button>().Single(item => Equals(item.Content, "Folder"));
             var peer = new ButtonAutomationPeer(button);
             Assert.True(peer.IsEnabled());
             Directory.Delete(_dir.FullPath);
@@ -144,10 +144,8 @@ public sealed class DebugLogSurfaceTests : IDisposable
         {
             var texts = LogicalChildren(page).OfType<TextBlock>().ToList();
             Assert.DoesNotContain(texts, text => text.Text == "Logs");
-            var filter = Assert.Single(texts, text => text.Text == "Filter:");
-            var peer = UIElementAutomationPeer.CreatePeerForElement(filter);
-            Assert.NotNull(peer);
-            Assert.Equal(AutomationHeadingLevel.None, peer.GetHeadingLevel());
+            Assert.DoesNotContain(texts, text => text.Text == "Filter:");
+            Assert.Equal("Log level filter", Peer(page.LogLevelFilter).GetName());
             return Task.CompletedTask;
         }, waitForRead: false);
 
@@ -227,15 +225,17 @@ public sealed class DebugLogSurfaceTests : IDisposable
         var logger = new FakeDebugFileLogger(first);
         await WithLogPageAsync(logger, async (surface, model) =>
         {
-            var location = Assert.IsType<TextBlock>(surface.FindName("LogPathText"));
+            Assert.Null(surface.FindName("LogPathText"));
+            var location = Assert.IsType<Button>(surface.FindName("OpenFolderButton"));
+            Assert.Equal("Folder", location.Content);
             var messages = Assert.IsType<TextBox>(surface.FindName("LogTextBox"));
-            Assert.Equal(first, location.Text);
+            Assert.Equal(first, model.DisplayPath);
             Assert.Equal(first, Assert.IsType<string>(location.ToolTip));
             Assert.Contains("first marker", messages.Text);
             logger.CurrentPath = second;
             await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5), token);
             await Idle();
-            Assert.Equal(second, location.Text);
+            Assert.Equal(second, model.DisplayPath);
             Assert.Equal(second, Assert.IsType<string>(location.ToolTip));
             Assert.Contains("second marker", messages.Text);
             Assert.DoesNotContain("first marker", messages.Text);
@@ -276,6 +276,47 @@ public sealed class DebugLogSurfaceTests : IDisposable
                 Assert.Equal(result, status.Text);
                 Assert.Equal(result, peer.GetName());
             }
+        });
+    }
+
+    [Fact]
+    public async Task CopyButtonUsesVisibleFilterAndReportsContentionAndLoggingChanges()
+    {
+        var path = await WriteLogAsync("copy.log", DebugLogReaderTests.Entry("Information", "hidden") + "\n" +
+            DebugLogReaderTests.Entry("Error", "visible") + "\n   at Fixture.Stack()\n");
+        await WithLogPageAsync(new FakeDebugFileLogger(path), async (page, viewer) =>
+        {
+            var copy = page.CopyLogButton;
+            Assert.True(copy.IsEnabled);
+            string? copied = null;
+            page.CopyText = value => copied = value;
+            var filter = page.LogLevelFilter;
+            filter.SelectedItem = filter.Items.Cast<ComboBoxItem>().Single(i => Equals(i.Content, "Error"));
+            await viewer.PendingRead; await Idle();
+            ((IInvokeProvider)Peer(copy).GetPattern(PatternInterface.Invoke)!).Invoke();
+            await Idle();
+            Assert.Equal(page.LogTextBox.Text, copied);
+            Assert.Contains("visible", copied);
+            Assert.Contains("Fixture.Stack()", copied);
+            Assert.DoesNotContain("hidden", copied);
+            Assert.Equal("Copied visible log entries.", page.StatusText.Text);
+            page.CopyText = _ => throw new System.Runtime.InteropServices.COMException("busy");
+            copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Contains("clipboard is busy", viewer.Status);
+            filter.SelectedItem = filter.Items.Cast<ComboBoxItem>().Single(i => Equals(i.Content, "Critical"));
+            await viewer.PendingRead; await Idle();
+            Assert.False(copy.IsEnabled);
+            filter.SelectedIndex = 0;
+            await viewer.PendingRead; await Idle();
+            Assert.True(copy.IsEnabled);
+            page.FileLoggingSwitch.IsChecked = false;
+            await page.PendingFileLoggingChange; await Idle();
+            Assert.False(copy.IsEnabled);
+            Assert.Contains("Enable logging below", page.LogTextBox.Text);
+            page.FileLoggingSwitch.IsChecked = true;
+            await page.PendingFileLoggingChange; await Idle();
+            Assert.True(copy.IsEnabled);
+            Assert.Contains("visible", page.LogTextBox.Text);
         });
     }
 

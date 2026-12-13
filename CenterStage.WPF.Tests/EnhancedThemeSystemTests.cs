@@ -11,6 +11,8 @@ public sealed class EnhancedThemeSystemTests
     {
         var pairs = new (string Foreground, string Background, double Minimum)[]
         {
+            ("Text.Muted", "Surface.Chrome", 4.5), ("Text.ListSelected", "Surface.ListSelected", 4.5),
+            ("Text.Control.Selected", "Accent", 4.5), ("Text.Muted", "Surface.Soft", 4.5),
             ("Text.Primary", "Surface.Window", 4.5), ("Text.Primary", "Surface.Card", 4.5),
             ("Text.Muted", "Surface.Window", 4.5), ("Text.Muted", "Surface.Card", 4.5),
             ("BtnFg", "BtnBg", 4.5), ("BtnFg", "BtnHover", 4.5), ("BtnFg", "BtnPressed", 4.5),

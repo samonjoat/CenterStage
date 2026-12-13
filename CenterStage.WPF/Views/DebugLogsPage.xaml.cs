@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using CenterStage.Core.Services;
@@ -11,6 +12,13 @@ namespace CenterStage.WPF.Views;
 public partial class DebugLogsPage : System.Windows.Controls.UserControl
 {
     private DebugLogViewModel? _viewer;
+    private IDebugFileLogger? _logger;
+    private Window? _owner;
+    private bool _refreshing, _changing;
+    private string? _changeError;
+    internal Task PendingFileLoggingChange { get; private set; } = Task.CompletedTask;
+    internal Action<string> CopyText { get; set; } = System.Windows.Clipboard.SetText;
+
     public DebugLogsPage() : this(null, null) { }
     internal DebugLogsPage(IDebugFileLogger? injectedLogger, ResourceDictionary? resources)
     {
@@ -19,12 +27,94 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
         Loaded += (_, _) =>
         {
             if (_viewer != null) return;
-            var logger = injectedLogger ?? (System.Windows.Application.Current as App)?.ServiceProvider?.GetService<IDebugFileLogger>();
-            _viewer = new DebugLogViewModel(logger, Dispatcher);
+            _logger = injectedLogger ?? (System.Windows.Application.Current as App)?.ServiceProvider?.GetService<IDebugFileLogger>();
+            _viewer = new DebugLogViewModel(_logger, Dispatcher);
+            _owner = Window.GetWindow(this);
+            if (_owner != null) _owner.Activated += OwnerActivated;
+            SyncSwitch();
             DataContext = _viewer;
-            _ = _viewer.SelectLevel((LogLevelFilter.SelectedItem as ComboBoxItem)?.Content?.ToString());
+            _ = LoadLogAsync(_viewer);
         };
-        Unloaded += (_, _) => { _viewer?.Dispose(); _viewer = null; DataContext = null; };
+        Unloaded += (_, _) =>
+        {
+            if (_owner != null) _owner.Activated -= OwnerActivated;
+            _owner = null;
+            _viewer?.Dispose();
+            _viewer = null;
+            DataContext = null;
+        };
+    }
+
+    private async Task LoadLogAsync(DebugLogViewModel viewer)
+    {
+        await viewer.SelectLevel((LogLevelFilter.SelectedItem as ComboBoxItem)?.Content?.ToString());
+        if (_changeError != null && viewer == _viewer && IsLoaded)
+        {
+            viewer.ReportAction(_changeError);
+            _changeError = null;
+        }
+    }
+
+    private void OwnerActivated(object? sender, EventArgs e)
+    {
+        if (_changing || _viewer == null) return;
+        if (FileLoggingSwitch.IsChecked != (_logger?.IsEnabled == true) || !_viewer.IsCurrentSession)
+        {
+            _changeError = null;
+            SyncSwitch();
+            _ = _viewer.RefreshAsync();
+        }
+    }
+
+    private void SyncSwitch()
+    {
+        _refreshing = true;
+        try
+        {
+            FileLoggingSwitch.IsEnabled = _logger != null && !_changing;
+            if (!_changing) FileLoggingSwitch.IsChecked = _logger?.IsEnabled == true;
+        }
+        finally { _refreshing = false; }
+    }
+
+    private void FileLogging_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing || _changing || !IsLoaded || _logger == null) return;
+        PendingFileLoggingChange = ChangeFileLoggingAsync(_logger, FileLoggingSwitch.IsChecked == true);
+    }
+
+    private async Task ChangeFileLoggingAsync(IDebugFileLogger logger, bool enabled)
+    {
+        _changing = true;
+        _changeError = null;
+        SyncSwitch();
+        _viewer?.ReportAction("Updating diagnostic logging…");
+        try
+        {
+            var services = (System.Windows.Application.Current as App)?.ServiceProvider;
+            await Services.FileLoggingChange.ApplyAsync(logger, enabled, services);
+        }
+        catch (Exception ex) { _changeError = "File logging was not changed: " + ex.Message; }
+        finally
+        {
+            _changing = false;
+            if (IsLoaded) SyncSwitch();
+        }
+        if (IsLoaded && _viewer is { } viewer) await LoadLogAsync(viewer);
+    }
+
+    private void Copy_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewer is not { CanCopy: true } viewer) return;
+        try
+        {
+            CopyText(LogTextBox.Text);
+            viewer.ReportAction("Copied visible log entries.");
+        }
+        catch (ExternalException)
+        {
+            viewer.ReportAction("Could not copy log entries. The clipboard is busy. Try again.");
+        }
     }
 
     private void LogLevelFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)

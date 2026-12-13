@@ -22,8 +22,10 @@ public sealed class HciExclusionsTests
     public Task PageDescribesPolicyAndOnlyShowsSaveStatusWhenNeeded() => WithPage(async (page, model) =>
     {
         var labels = Descendants(page).OfType<TextBlock>().ToList();
-        var heading = Assert.Single(labels, label => label.Text == "Exclusions");
-        Assert.Equal(AutomationHeadingLevel.Level1, new TextBlockAutomationPeer(heading).GetHeadingLevel());
+        Assert.Equal("Exclusions", Peer(page).GetName());
+        Assert.Equal(AutomationHeadingLevel.Level1, Peer(page).GetHeadingLevel());
+        var heading = Assert.Single(labels, label => label.Text == "Excluded apps");
+        Assert.Equal(AutomationHeadingLevel.Level2, new TextBlockAutomationPeer(heading).GetHeadingLevel());
         Assert.Contains(labels, label => label.Text ==
             "Applications skipped when 'Automatically center new windows' is on. Manual shortcuts are also blocked unless allowed in General.");
         var status = Assert.Single(labels, label => AutomationProperties.GetHelpText(label) == "Exclusion save status");
@@ -88,12 +90,13 @@ public sealed class HciExclusionsTests
         var updated = WaitForItems(picker, "editor.exe", "player.exe");
         model.AddExclusion("music");
         await updated;
-        picker.SelectedItem = "player.exe";
-        Assert.Equal("player.exe", page.ExclusionTextBox.Text);
-        Assert.True(page.AddButton.IsEnabled);
         Assert.Equal("music.exe", Assert.Single(model.ExcludedApplications));
         updated = WaitForItems(picker, "editor.exe");
-        page.AddButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        picker.SelectedItem = "player.exe";
+        Assert.Contains("player.exe", model.ExcludedApplications);
+        Assert.Equal(2, model.ExcludedApplications.Count);
+        Assert.Equal(-1, picker.SelectedIndex);
+        Assert.False(page.AddButton.IsEnabled);
         await updated;
         Assert.Empty(page.ExclusionTextBox.Text);
         page.RunningAppsProvider = () => [];
@@ -118,6 +121,46 @@ public sealed class HciExclusionsTests
         Assert.True(page.AddButton.IsEnabled);
         Assert.Equal("manual", page.ExclusionTextBox.Text);
     }, () => ["PLAYER", "player.exe", "music", "Editor", "*.exe"]);
+
+    [Fact]
+    public Task PickerResetsOnSaveFailureAndRetryPreservesTheManualDraft() =>
+        WithSettingsPageAsync<ExclusionsPage>(async (page, model, settings) =>
+        {
+            var picker = page.RunningAppsComboBox;
+            await WaitForItems(picker, "paint.exe", "writer.exe");
+            page.ExclusionTextBox.Text = "draft";
+            page.SearchTextBox.Text = "no match";
+            using (System.IO.File.Open(settings.SettingsPath, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.None))
+            {
+                picker.SelectedItem = "paint.exe";
+                await Idle();
+                Assert.Equal(-1, picker.SelectedIndex);
+                Assert.Empty(model.ExcludedApplications);
+                Assert.False(string.IsNullOrEmpty(model.SaveError));
+                Assert.Equal("draft", page.ExclusionTextBox.Text);
+                Assert.Equal("no match", page.SearchTextBox.Text);
+            }
+            picker.SelectedItem = "paint.exe";
+            Assert.Empty(page.SearchTextBox.Text);
+            Assert.Equal("paint.exe", page.ExclusionListBox.SelectedItem);
+            Assert.Equal("draft", page.ExclusionTextBox.Text);
+            Assert.Equal(-1, picker.SelectedIndex);
+            // Before the asynchronous picker refresh, a second selection is already a duplicate.
+            picker.SelectedItem = "paint.exe";
+            Assert.Equal(-1, picker.SelectedIndex);
+            Assert.Equal("paint.exe is already excluded.", page.ValidationHintText.Text);
+            await WaitForItems(picker, "writer.exe");
+            using var reopened = new Core.Settings.SettingsService(settings.SettingsPath);
+            Assert.Equal("paint.exe", Assert.Single(reopened.LoadSettings().GetExcludedApplications()));
+            Assert.True(string.IsNullOrEmpty(model.SaveError));
+            page.SearchTextBox.Text = "other";
+            Assert.True(page.ClearSearchButton.IsVisible);
+            page.ClearSearchButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Empty(page.SearchTextBox.Text);
+            Assert.False(page.ClearSearchButton.IsVisible);
+            Assert.Equal("paint.exe", Assert.Single(page.ExclusionListBox.Items.Cast<string>()));
+        }, prepare: s => s.UpdateSettings(v => v.IsEnabled = false),
+        configurePage: page => page.RunningAppsProvider = () => ["paint", "writer"]);
 
     [Fact]
     public Task EditorsHaveHoverAndKeyboardFocusBorders() => WithPage(async (page, _) =>

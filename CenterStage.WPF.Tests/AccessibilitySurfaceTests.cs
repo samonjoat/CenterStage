@@ -16,7 +16,6 @@ using CenterStage.WPF.ViewModels;
 using CenterStage.WPF.Views;
 using static CenterStage.WPF.Tests.WpfTestHost;
 using Button = System.Windows.Controls.Button;
-using ComboBox = System.Windows.Controls.ComboBox;
 using ListBox = System.Windows.Controls.ListBox;
 using RadioButton = System.Windows.Controls.RadioButton;
 using TextBox = System.Windows.Controls.TextBox;
@@ -45,7 +44,7 @@ public sealed class AccessibilitySurfaceTests
             try
             {
                 window.Show(); await Idle();
-                var choices = Descendants(page).OfType<RadioButton>().Select(Peer)
+                var choices = Descendants(page).OfType<RadioButton>().Where(r => r.GroupName == "ThemeMode").Select(Peer)
                     .ToDictionary(p => p.GetName(), p => Assert.IsAssignableFrom<ISelectionItemProvider>(p.GetPattern(PatternInterface.SelectionItem)));
                 Assert.Equal(3, choices.Count);
                 if (!reopening)
@@ -66,41 +65,43 @@ public sealed class AccessibilitySurfaceTests
     public Task ShortcutInstructionsAndControls_FollowConfigurationChanges() =>
         WithSettingsPageAsync<GeneralSettingsPage>(async (page, model, _) =>
         {
-            var instructions = Descendants(page).OfType<TextBlock>().Single(text => text.Text.StartsWith("Configure the hotkey"));
+            var instructions = page.ShortcutSummary;
             foreach (var (key, count, timeout, expectedText) in new[] { ("Control", 4, 1600, "4 times"), ("Shift", 2, 800, "2 times") })
             {
                 model.Hotkey = key; model.HotkeyPressCount = count; model.HotkeyTimeoutMilliseconds = timeout;
                 await Idle();
-                Assert.Contains(expectedText, instructions.Text);
-                Assert.Equal(key, Assert.IsType<ComboBox>(page.FindName("HotkeyComboBox")).SelectedItem);
-                Assert.Equal(count, Assert.IsType<Slider>(page.FindName("pressCountSlider")).Value);
+                Assert.Contains(expectedText, Assert.IsType<string>(instructions.ToolTip));
+                Assert.Equal(count == 4 ? "4×-tap Ctrl · 1600 ms" : "Double-tap Shift · 800 ms", instructions.Text);
+                Assert.True(Assert.IsType<RadioButton>(page.FindName("Modifier" + key)).IsChecked);
+                Assert.True(Assert.IsType<RadioButton>(page.FindName("Tap" + count)).IsChecked);
                 Assert.Equal(timeout, Assert.IsType<Slider>(page.FindName("timeoutSlider")).Value);
             }
         });
 
     [Fact]
     public Task GeneralPauseStatus_ExposesMessageUntilResumed() =>
-        WithSettingsPageAsync<GeneralSettingsPage>(async (page, _, _) =>
+        WithMainWindowAsync(async (window, _) =>
         {
+            var page = Assert.IsType<GeneralSettingsPage>(window.PageContent.Content);
             var status = Descendants(page).OfType<TextBlock>().Single(text =>
                 AutomationProperties.GetHelpText(text) == "Automatic centering status");
             Assert.True(status.IsVisible);
             Assert.Equal("CenterStage is paused. Automatic centering and the keyboard shortcut are off.", status.Text);
             Assert.Equal(status.Text, Peer(status).GetName());
             Assert.Equal(AutomationLiveSetting.Polite, Peer(status).GetLiveSetting());
-            var resume = Assert.IsType<Button>(page.FindName("ResumeButton"));
+            var resume = Assert.IsType<Button>(window.FindName("ResumeButton"));
             Assert.IsAssignableFrom<IInvokeProvider>(Peer(resume).GetPattern(PatternInterface.Invoke)).Invoke();
             await Idle();
             Assert.False(status.IsVisible);
         }, prepare: s => s.UpdateSettings(v => v.IsEnabled = false));
 
     [Fact]
-    public Task GeneralIdentifiesItsThreeSettingsSections() => ShowAsync<GeneralSettingsPage>(page =>
+    public Task GeneralIdentifiesItsSettingsSections() => ShowAsync<GeneralSettingsPage>(page =>
     {
         var texts = Descendants(page).OfType<TextBlock>().ToArray();
-        foreach (var (title, level) in new[] { ("BEHAVIOR", AutomationHeadingLevel.Level2),
-            ("HOTKEY CONFIGURATION", AutomationHeadingLevel.Level2),
-            ("APPEARANCE", AutomationHeadingLevel.Level2),
+        foreach (var (title, level) in new[] { ("Behavior", AutomationHeadingLevel.Level2),
+            ("Shortcut", AutomationHeadingLevel.Level2),
+            ("Theme", AutomationHeadingLevel.None),
             ("Minimize to tray", AutomationHeadingLevel.None) })
         {
             var peer = Peer(Assert.Single(texts, text => text.Text == title));
@@ -127,36 +128,29 @@ public sealed class AccessibilitySurfaceTests
     public Task ExclusionListTitleExposesHeading() => ShowAsync<ExclusionsPage>(page =>
     {
         var texts = Descendants(page).OfType<TextBlock>().ToArray();
-        var heading = Peer(Assert.Single(texts, text => text.Text == "EXCLUSION LIST"));
-        Assert.Equal("EXCLUSION LIST", heading.GetName());
+        var heading = Peer(Assert.Single(texts, text => text.Text == "Excluded apps"));
+        Assert.Equal("Excluded apps", heading.GetName());
         Assert.Equal(AutomationHeadingLevel.Level2, heading.GetHeadingLevel());
         var caption = Assert.Single(texts, text => text.Text == "Applications skipped when 'Automatically center new windows' is on. Manual shortcuts are also blocked unless allowed in General.");
         Assert.Equal(AutomationHeadingLevel.None, Peer(caption).GetHeadingLevel());
     });
 
     [Fact]
-    public Task LoggingSectionsExposeHeadings() => ShowAsync<DiagnosticsOptionsPage>(page =>
+    public Task LoggingSwitchExposesVisibleLabel() => ShowAsync<DebugLogsPage>(page =>
     {
-        var texts = Descendants(page).OfType<TextBlock>().ToArray();
-        foreach (var (title, level) in new[] { ("FILE LOGGING", AutomationHeadingLevel.Level2),
-            ("CONSOLE LOGGING", AutomationHeadingLevel.Level2), ("Enable console logging", AutomationHeadingLevel.None),
-            ("Save diagnostic logs to file", AutomationHeadingLevel.None) })
-        {
-            var peer = Peer(Assert.Single(texts, text => text.Text == title));
-            Assert.Equal(title, peer.GetName());
-            Assert.Equal(level, peer.GetHeadingLevel());
-        }
+        var label = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "Enable logging");
+        Assert.Equal(label.Text, Peer(page.FileLoggingSwitch).GetName());
+        Assert.Equal(AutomationHeadingLevel.Level1, Peer(page).GetHeadingLevel());
     });
 
     [Fact]
     public Task StatisticsIdentifiesItsReportSections() => ShowAsync<StatisticsPage>(page =>
     {
         var texts = Descendants(page).OfType<TextBlock>().ToArray();
-        Assert.DoesNotContain(texts, text => text.Text == "Statistics");
-        foreach (var (title, level) in new[] { ("KEY METRICS", AutomationHeadingLevel.Level2),
-            ("ACTIVITY TIMELINE", AutomationHeadingLevel.Level2),
-            ("TOP APPLICATIONS", AutomationHeadingLevel.Level2),
-            ("Failed Attempts", AutomationHeadingLevel.None) })
+        foreach (var (title, level) in new[] { ("Statistics", AutomationHeadingLevel.Level1),
+            ("Activity", AutomationHeadingLevel.Level2),
+            ("Top Applications", AutomationHeadingLevel.Level2),
+            ("Failed", AutomationHeadingLevel.None) })
             Assert.Equal(level, Peer(Assert.Single(texts, text => text.Text == title)).GetHeadingLevel());
     });
 
@@ -164,9 +158,9 @@ public sealed class AccessibilitySurfaceTests
     public Task AboutExposesItsHeadingStructure() => ShowAsync<AboutPage>(page =>
     {
         var texts = Descendants(page).OfType<TextBlock>().ToArray();
-        foreach (var (title, level) in new[] { ("About", AutomationHeadingLevel.Level1),
-            ("CENTER A WINDOW", AutomationHeadingLevel.Level2), ("KEEP IT RUNNING IN THE TRAY", AutomationHeadingLevel.Level2),
-            ("YOUR WORKSPACE, YOUR SETTINGS", AutomationHeadingLevel.Level2) })
+        foreach (var (title, level) in new[] { ("CenterStage", AutomationHeadingLevel.Level1),
+            ("Center a window", AutomationHeadingLevel.Level2), ("System tray", AutomationHeadingLevel.Level2),
+            ("Local data", AutomationHeadingLevel.Level2) })
             Assert.Equal(level, Peer(Assert.Single(texts, text => text.Text == title)).GetHeadingLevel());
         Assert.Equal(AutomationHeadingLevel.None, Peer(Assert.IsType<TextBlock>(page.FindName("AboutShortcut"))).GetHeadingLevel());
     });
@@ -175,18 +169,17 @@ public sealed class AccessibilitySurfaceTests
     public Task SelectedShortcutFollowsSettings() =>
         WithSettingsPageAsync<GeneralSettingsPage>(async (page, model, _) =>
         {
-            var combo = Assert.IsType<ComboBox>(page.FindName("HotkeyComboBox"));
             var handle = new WindowInteropHelper(Window.GetWindow(page)!).Handle;
-            var exposedCombo = await Task.Run(() => AutomationElement.FromHandle(handle).FindFirst(TreeScope.Descendants,
-                new PropertyCondition(AutomationElement.AutomationIdProperty, "HotkeyComboBox")), TestContext.Current.CancellationToken);
-            Assert.NotNull(exposedCombo);
-            var selection = Assert.IsAssignableFrom<ISelectionProvider>(Peer(combo).GetPattern(PatternInterface.Selection));
             foreach (var key in new[] { "Control", "Shift" })
             {
+                var exposed = await Task.Run(() => AutomationElement.FromHandle(handle).FindFirst(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.AutomationIdProperty, "Modifier" + key)), TestContext.Current.CancellationToken);
+                Assert.NotNull(exposed);
                 model.Hotkey = key;
                 await Idle();
-                var selected = Assert.Single(selection.GetSelection());
-                Assert.Equal(key, selected.GetPropertyValue(AutomationElementIdentifiers.NameProperty.Id));
+                var selected = Assert.Single(Descendants(page).OfType<RadioButton>(), r => r.GroupName == "Modifier" && r.IsChecked == true);
+                Assert.Equal("Modifier " + key, Peer(selected).GetName());
+                Assert.True(Assert.IsAssignableFrom<ISelectionItemProvider>(Peer(selected).GetPattern(PatternInterface.SelectionItem)).IsSelected);
             }
         });
 
@@ -199,9 +192,10 @@ public sealed class AccessibilitySurfaceTests
             static void AssertRange(IRangeValueProvider range, double min, double max, double value)
             { Assert.Equal(min, range.Minimum); Assert.Equal(max, range.Maximum); Assert.Equal(value, range.Value); }
 
-            var presses = RangeFor("pressCountSlider");
+            var presses = Enumerable.Range(2, 4).ToDictionary(n => n, n => Assert.IsAssignableFrom<ISelectionItemProvider>(
+                Peer((RadioButton)page.FindName("Tap" + n)).GetPattern(PatternInterface.SelectionItem)));
             var timeout = RangeFor("timeoutSlider");
-            AssertRange(presses, 2, 5, model.HotkeyPressCount);
+            Assert.Equal(model.HotkeyPressCount, Assert.Single(presses, p => p.Value.IsSelected).Key);
             AssertRange(timeout, 300, 2000, model.HotkeyTimeoutMilliseconds);
 
             var nextCount = model.HotkeyPressCount == 5 ? 2 : 5;
@@ -209,42 +203,29 @@ public sealed class AccessibilitySurfaceTests
             model.HotkeyPressCount = nextCount;
             model.HotkeyTimeoutMilliseconds = nextTimeout;
             await Idle();
-            AssertRange(presses, 2, 5, nextCount);
+            Assert.Equal(nextCount, Assert.Single(presses, p => p.Value.IsSelected).Key);
             AssertRange(timeout, 300, 2000, nextTimeout);
         });
 
     [Fact]
-    public Task WindowGlyphsAndCollapsedNavigation_HaveStableActionNamesAndKeyboardFocus() =>
+    public Task WindowGlyphsAndTopNavigation_HaveStableActionNamesAndKeyboardFocus() =>
         WithMainWindowAsync(async (window, _) =>
         {
             foreach (var (name, purpose) in new[] { ("MinimizeButton", "Minimize to tray"), ("CloseButton", "Close to tray"),
                 ("GeneralNavButton", "General Settings"), ("ExclusionsNavButton", "Application Exclusions"),
-                ("AboutNavButton", "About"), ("DiagnosticsNavButton", "Diagnostics") })
+                ("AboutNavButton", "About"), ("LogsNavButton", "Logs"), ("StatisticsNavButton", "Statistics") })
             {
                 var button = Assert.IsType<Button>(window.FindName(name));
                 Assert.Equal(purpose, Peer(button).GetName());
                 Assert.NotNull(button.FocusVisualStyle);
             }
-            var toggle = Assert.IsType<Button>(window.FindName("ToggleSidebarButton"));
-            var label = Assert.IsAssignableFrom<FrameworkElement>(window.FindName("GeneralLabel"));
-            var initiallyVisible = label.IsVisible;
-            var invoke = (IInvokeProvider)Peer(toggle).GetPattern(PatternInterface.Invoke)!;
-            Assert.Equal(initiallyVisible ? "Collapse navigation" : "Expand navigation", Peer(toggle).GetName());
-            foreach (var visible in new[] { !initiallyVisible, initiallyVisible })
-            {
-                invoke.Invoke();
-                await Idle();
-                Assert.Equal(visible, label.IsVisible);
-                Assert.Equal(visible ? "Collapse navigation" : "Expand navigation", Peer(toggle).GetName());
-            }
-            Assert.Equal("General Settings", Peer(Assert.IsType<Button>(window.FindName("GeneralNavButton"))).GetName());
-
-            foreach (var visible in new[] { !initiallyVisible, initiallyVisible })
+            foreach (var toggle in new[] { window.StatisticsNavButton, window.LogsNavButton, window.GeneralNavButton })
             {
                 Assert.Same(toggle, Keyboard.Focus(toggle));
                 KeyDown(toggle, Key.Enter);
                 await Idle();
-                Assert.Equal(visible, label.IsVisible);
+                Assert.Equal("Active", toggle.Tag);
+                Assert.Equal("Selected", Peer(toggle).GetItemStatus());
                 Assert.Same(toggle, Keyboard.FocusedElement);
                 Assert.True(toggle.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
                 var next = Assert.IsAssignableFrom<FrameworkElement>(Keyboard.FocusedElement);
@@ -291,12 +272,12 @@ public sealed class AccessibilitySurfaceTests
     [Fact]
     public Task GeneralFields_ExposePurposeNamesAndRangeOrTogglePatterns() => ShowAsync<GeneralSettingsPage>(page =>
     {
-        foreach (var (name, purpose) in new[] { ("HotkeyComboBox", "Centering shortcut key"),
-            ("pressCountSlider", "Shortcut press count"), ("timeoutSlider", "Shortcut timeout in milliseconds") })
+        foreach (var (name, purpose) in new[] { ("ModifierControl", "Modifier Control"),
+            ("Tap2", "2 taps"), ("timeoutSlider", "Shortcut timeout in milliseconds") })
         {
             var element = Assert.IsAssignableFrom<FrameworkElement>(page.FindName(name));
             Assert.Equal(purpose, Peer(element).GetName());
-            if (element is Slider) Assert.NotNull(Peer(element).GetPattern(PatternInterface.RangeValue));
+            Assert.NotNull(Peer(element).GetPattern(element is Slider ? PatternInterface.RangeValue : PatternInterface.SelectionItem));
         }
         foreach (var (name, purpose) in new[]
         {

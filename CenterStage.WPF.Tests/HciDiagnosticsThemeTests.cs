@@ -23,7 +23,7 @@ public sealed class HciDiagnosticsThemeTests
         var palette = new ResourceDictionary { Source = new Uri($"/CenterStage;component/Themes/{theme}.xaml", UriKind.Relative) };
         panel.Resources.MergedDictionaries.Add(palette);
         var secondary = new Button { Content = "Refresh", Style = (Style)panel.FindResource("Button.Secondary") };
-        var toggle = new ToggleButton { Content = "24h" };
+        var toggle = new ToggleButton { Content = "24h", Style = (Style)panel.FindResource("SegmentedToggleStyle") };
         var combo = new ComboBox();
         var primary = new Button { Content = "_Open File", Style = (Style)panel.FindResource("Button.Primary") };
         var danger = new Button { Content = "Clear", Style = (Style)panel.FindResource("Button.DangerPrimary") };
@@ -31,18 +31,26 @@ public sealed class HciDiagnosticsThemeTests
         ButtonBase[] buttons = [secondary, toggle, primary, danger, ordinary];
         foreach (var button in buttons) panel.Children.Add(button);
         panel.Children.Add(combo);
+        var well = new Border { Style = (Style)panel.FindResource("SegmentedWellBorder") };
+        var quiet = new Border { Style = (Style)panel.FindResource("QuietPanelStyle") };
+        panel.Children.Add(well);
+        panel.Children.Add(quiet);
         await ShowInWindowAsync(panel, async _ =>
         {
-            var expectedOutline = Assert.IsType<SolidColorBrush>(palette["Control.Outline"]);
+            var expectedOutline = theme == "HighContrast" ? SystemColors.WindowTextColor : Color.FromArgb(0, 0, 0, 0);
             var comboToggle = Assert.IsType<ToggleButton>(combo.Template.FindName("DropDownToggle", combo));
-            var borders = new[]
+            var input = Assert.IsType<Border>(comboToggle.Template.FindName("Box", comboToggle));
+            Assert.Equal(Assert.IsType<SolidColorBrush>(palette["Border.Input"]).Color, Assert.IsType<SolidColorBrush>(input.BorderBrush).Color);
+            var borders = new[] { secondary, primary, danger, ordinary }
+                .Select(b => Assert.IsType<Border>(b.Template.FindName("bd", b))).Append(well).Append(quiet).ToArray();
+            Assert.All(borders, border =>
             {
-                Assert.IsType<Border>(secondary.Template.FindName("bd", secondary)),
-                Assert.IsType<Border>(toggle.Template.FindName("bd", toggle)),
-                Assert.IsType<Border>(comboToggle.Template.FindName("Box", comboToggle))
-            };
-            Assert.All(borders, border => Assert.Equal(expectedOutline.Color, Assert.IsType<SolidColorBrush>(border.BorderBrush).Color));
-            panel.Resources["Control.Outline"] = Brushes.DimGray;
+                Assert.Equal(new Thickness(1), border.BorderThickness);
+                Assert.Equal(expectedOutline, Assert.IsType<SolidColorBrush>(border.BorderBrush).Color);
+            });
+            Assert.Equal(Assert.IsType<SolidColorBrush>(palette["Accent"]).Color, Assert.IsType<SolidColorBrush>(primary.Background).Color);
+            Assert.NotEqual(Assert.IsType<SolidColorBrush>(primary.Foreground).Color, Assert.IsType<SolidColorBrush>(primary.Background).Color);
+            panel.Resources["Border.Restrained"] = Brushes.DimGray;
             await Idle();
             Assert.All(borders, border => Assert.Equal(Colors.DimGray, Assert.IsType<SolidColorBrush>(border.BorderBrush).Color));
             Assert.Equal('O', Assert.Single(Descendants(primary).OfType<AccessText>()).AccessKey);
@@ -58,22 +66,6 @@ public sealed class HciDiagnosticsThemeTests
             }
         }, 720, 560);
     });
-
-    [Fact]
-    public Task RestartNoticeRemainsVisibleWhenConsoleLoggingIsSwitchedOff() =>
-        WithSettingsPageAsync<DiagnosticsOptionsPage>(async (page, model, _) =>
-        {
-            var toggle = Assert.IsType<ToggleButton>(page.FindName("EnableConsoleDiagnosticsSwitch"));
-            var notice = Assert.Single(Descendants(page).OfType<TextBlock>(),
-                text => text.Text == "Console logging changes take effect after restarting CenterStage.");
-            foreach (var enabled in new[] { true, false })
-            {
-                toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, enabled);
-                await Idle();
-                Assert.Equal(enabled, model.EnableConsoleDiagnostics);
-                Assert.True(notice.IsVisible);
-            }
-        });
 
     [Fact]
     public Task LastCenteringTileShowsTheFullLocalTimestampOnHover() =>

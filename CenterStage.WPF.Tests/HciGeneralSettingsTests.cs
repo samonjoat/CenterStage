@@ -6,6 +6,7 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using CenterStage.Core.Settings;
+using CenterStage.WPF.ViewModels;
 using CenterStage.WPF.Views;
 using static CenterStage.WPF.Tests.WpfTestHost;
 using Button = System.Windows.Controls.Button;
@@ -20,17 +21,17 @@ public sealed class HciGeneralSettingsTests
     public Task GeneralHasOnePageHeadingAndUsesTheAppThemeRadioStyle() =>
         WithSettingsPageAsync<GeneralSettingsPage>((page, _, _) =>
         {
-            var heading = Assert.Single(Descendants(page).OfType<TextBlock>(), text =>
-                AutomationProperties.GetHeadingLevel(text) == AutomationHeadingLevel.Level1);
-            Assert.Equal("General", heading.Text);
+            Assert.Equal(AutomationHeadingLevel.Level1, Peer(page).GetHeadingLevel());
+            Assert.Equal("General", Peer(page).GetName());
 
             var choices = Descendants(page).OfType<RadioButton>().Where(radio => radio.GroupName == "ThemeMode").ToArray();
             Assert.Equal(new[] { "Light", "Dark", "System (match Windows)" },
-                choices.Select(radio => Assert.IsType<string>(radio.Content)));
+                choices.Select(radio => Peer(radio).GetName()));
             Assert.All(choices, radio =>
             {
-                Assert.Same(DependencyProperty.UnsetValue, radio.ReadLocalValue(FrameworkElement.StyleProperty));
-                Assert.Same(page.FindResource(typeof(RadioButton)), radio.Style);
+                Assert.Same(page.FindResource("SegmentedRadioStyle"), radio.Style);
+                Assert.Equal(Peer(radio).GetName(), radio.ToolTip);
+                Assert.IsType<MaterialDesignThemes.Wpf.PackIcon>(radio.Content);
                 Assert.NotNull(radio.FocusVisualStyle);
             });
             return Task.CompletedTask;
@@ -38,8 +39,9 @@ public sealed class HciGeneralSettingsTests
 
     [Fact]
     public Task MasterSwitchAndResumeButtonFollowBothLocalAndExternalChanges() =>
-        WithSettingsPageAsync<GeneralSettingsPage>(async (page, model, settings) =>
+        WithMainWindowAsync(async (page, settings) =>
         {
+            var model = Assert.IsType<SettingsViewModel>(page.DataContext);
             model.AutoCenterNewWindows = false;
             var toggle = Assert.IsType<ToggleButton>(page.FindName("EnableCenterStageSwitch"));
             var resume = Assert.IsType<Button>(page.FindName("ResumeButton"));
@@ -66,6 +68,36 @@ public sealed class HciGeneralSettingsTests
             await Idle();
             Assert.True(toggle.IsChecked);
             Assert.False(resume.IsVisible);
+        });
+
+    [Fact]
+    public Task HighContrastSliderShowsRemainingRangeAgainstWindow() =>
+        WithSettingsPageAsync<GeneralSettingsPage>(async (page, _, _) =>
+        {
+            page.Resources.MergedDictionaries.Add(new ResourceDictionary
+                { Source = new Uri("/CenterStage;component/Themes/HighContrast.xaml", UriKind.Relative) });
+            await Idle();
+            var slider = page.timeoutSlider;
+            var track = Assert.IsType<Track>(slider.Template.FindName("PART_Track", slider));
+            var empty = Assert.Single(Descendants(track.IncreaseRepeatButton).OfType<Border>());
+            Assert.Equal(new Thickness(1), empty.BorderThickness);
+            Assert.Equal(SystemColors.WindowTextColor, Assert.IsType<System.Windows.Media.SolidColorBrush>(empty.BorderBrush).Color);
+            Assert.Equal(SystemColors.WindowColor, Assert.IsType<System.Windows.Media.SolidColorBrush>(empty.Background).Color);
+        });
+
+    [Fact]
+    public Task ModifierSelectionPersistsAndPreviewLeavesTheSettingsAlone() =>
+        WithSettingsPageAsync<GeneralSettingsPage>(async (page, _, settings) =>
+        {
+            var control = Assert.IsAssignableFrom<ISelectionItemProvider>(Peer(page.ModifierControl).GetPattern(PatternInterface.SelectionItem));
+            control.Select(); await Idle();
+            using var reopened = new SettingsService(settings.SettingsPath);
+            Assert.Equal("Control", reopened.LoadSettings().Hotkey);
+            Assert.Equal("Triple-tap Ctrl · 1000 ms", page.ShortcutSummary.Text);
+            var saved = File.ReadAllText(settings.SettingsPath);
+            page.TryShortcutButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(SystemParameters.ClientAreaAnimation, page.PreviewOffset.HasAnimatedProperties);
+            Assert.Equal(saved, File.ReadAllText(settings.SettingsPath));
         });
 
     [Fact]

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
              xmlns:helpers="clr-namespace:CenterStage.WPF.Helpers"
+             AutomationProperties.Name="Exclusions" AutomationProperties.HeadingLevel="Level1"
              Background="{DynamicResource Surface.Window}">
 
     <UserControl.Resources>
@@ -11,198 +12,140 @@
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Foreground" Value="{DynamicResource Text.Muted}"/>
         </Style>
-        <Style x:Key="ExclusionEditorStyle" TargetType="TextBox">
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Height" Value="36"/>
-            <Setter Property="Padding" Value="10,8"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Control.Outline}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Background" Value="{DynamicResource Surface.Card}"/>
-            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TextBox">
-                        <Grid>
-                            <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="{DynamicResource CornerRadius.Medium}"/>
-                            <!-- Reserve the resting border inset independently of the focus outline. -->
-                            <Grid Margin="1">
-                                <TextBlock x:Name="Placeholder" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                           Foreground="{DynamicResource Text.Muted}" FontSize="13" Margin="10,0,0,0"
-                                           VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed"/>
-                                <ScrollViewer x:Name="PART_ContentHost" Margin="8,0"/>
-                            </Grid>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Text" Value="">
-                                <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Border.Strong}"/>
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Text.Primary}"/>
-                                <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24">
-            <TextBlock Text="Exclusions" AutomationProperties.HeadingLevel="Level1"
-                       Style="{StaticResource TitleText}" Margin="0,0,0,20"/>
-            <!-- EXCLUSION LIST Card -->
-            <Border Style="{StaticResource CardSurface}">
-                <StackPanel>
-                    <TextBlock Style="{StaticResource SectionHeader}"
-                               Text="EXCLUSION LIST"
-                               AutomationProperties.HeadingLevel="Level2"
-                               Margin="0,0,0,8"/>
-
-                    <TextBlock Text="Applications skipped when 'Automatically center new windows' is on. Manual shortcuts are also blocked unless allowed in General."
-                               Style="{StaticResource CaptionText}"
-                               TextWrapping="Wrap"
-                               Margin="0,0,0,10"/>
-                    <TextBlock Text="{Binding SaveError}" TextWrapping="Wrap"
-                               Style="{StaticResource OptionalCaption}" Margin="0,0,0,10"
-                               Foreground="{DynamicResource Text.Primary}"
-                               AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HelpText="Exclusion save status" helpers:StatusAnnouncement.Enabled="True"/>
-
-                    <!-- Search Box -->
-                    <TextBox Name="SearchTextBox" AutomationProperties.Name="Search exclusions"
-                             Style="{StaticResource ExclusionEditorStyle}" Text="" Margin="0,0,0,12"
-                             TextChanged="SearchTextBox_TextChanged" KeyDown="SearchTextBox_KeyDown"
-                             ToolTip="Type to search exclusions" Tag="Search exclusions..."/>
-
-                    <!-- Exclusion List -->
-                    <Border x:Name="ExclusionListFrame" BorderBrush="{DynamicResource Control.Outline}"
-                            BorderThickness="1"
-                            CornerRadius="{DynamicResource CornerRadius.Medium}"
-                            Margin="0,0,0,10"
-                            Height="180">
-                        <Grid>
-                            <ListBox Name="ExclusionListBox" AutomationProperties.Name="Excluded applications" KeyDown="ExclusionListBox_KeyDown" KeyboardNavigation.TabNavigation="Once"
-                                     SizeChanged="ExclusionListBox_SizeChanged"
-                                     ItemsSource="{Binding ExcludedApplications}"
-                                     Background="{DynamicResource Surface.Card}"
-                                     BorderThickness="0"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                     VirtualizingPanel.IsVirtualizing="True"
-                                     VirtualizingPanel.VirtualizationMode="Recycling"
-                                     ToolTip="List of applications excluded from auto-centering">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
-                                        <Setter Property="FocusVisualStyle" Value="{StaticResource {x:Static SystemParameters.FocusVisualStyleKey}}"/>
-                                        <Setter Property="Padding" Value="10,8"/>
-                                        <Setter Property="Margin" Value="0"/>
-                                        <Setter Property="Background" Value="Transparent"/>
-                                        <Setter Property="BorderThickness" Value="0"/>
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="ListBoxItem">
-                                                    <Border Background="{TemplateBinding Background}"
-                                                            Padding="{TemplateBinding Padding}"
-                                                            BorderThickness="0">
-                                                        <ContentPresenter/>
-                                                    </Border>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource Surface.Control.Hover}"/>
-                                            </Trigger>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource Surface.Control.Selected}"/>
-                                                <Setter Property="Foreground" Value="{DynamicResource Text.Control.Selected}"/>
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                            </Grid.ColumnDefinitions>
-
-                                            <!-- App Icon (real or fallback) -->
-                                            <Grid Grid.Column="0" Width="18" Height="18" Margin="0,0,10,0">
-                                                <!-- Real Icon -->
-                                                <Image x:Name="AppIconImage" Focusable="False" IsHitTestVisible="False" helpers:ApplicationIcon.Name="{Binding}"
-                                                       RenderOptions.BitmapScalingMode="HighQuality"
-                                                       VerticalAlignment="Center"
-                                                       HorizontalAlignment="Center"/>
-
-                                                <!-- Fallback Icon (shows when Image has no source) -->
-                                                <materialDesign:PackIcon Kind="ApplicationOutline" Focusable="False" IsHitTestVisible="False"
-                                                                        Width="18"
-                                                                        Height="18"
-                                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                                                        VerticalAlignment="Center"
-                                                                        HorizontalAlignment="Center">
-                                                    <materialDesign:PackIcon.Style>
-                                                        <Style TargetType="materialDesign:PackIcon">
-                                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding Source, ElementName=AppIconImage}" Value="{x:Null}">
-                                                                    <Setter Property="Visibility" Value="Visible"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </materialDesign:PackIcon.Style>
-                                                </materialDesign:PackIcon>
-                                            </Grid>
-
-                                            <!-- App Name -->
-                                            <TextBlock Grid.Column="1"
-                                                      Text="{Binding}"
-                                                      FontSize="13"
-                                                      Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                                      VerticalAlignment="Center"/>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                            <TextBlock x:Name="EmptyStateText" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       IsHitTestVisible="False" TextWrapping="Wrap">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Setter Property="Text" Value="No exclusions match your search."/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasItems, ElementName=ExclusionListBox}" Value="False">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding ExcludedApplications.Count, FallbackValue=0}" Value="0">
-                                                <Setter Property="Text" Value="No excluded applications yet."/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Grid>
+    <Grid Margin="16,13,16,14">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.25*"/>
+            <ColumnDefinition Width="16"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <DockPanel>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" x:Name="RemoveButton" Content="Remove" AutomationProperties.Name="Remove selected exclusion"
+                        Click="RemoveExclusion_Click" ToolTip="Remove selected application (Delete)">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SelectedItem, ElementName=ExclusionListBox}" Value="{x:Null}">
+                                    <Setter Property="IsEnabled" Value="False"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Excluded apps" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}"/>
+                    <Border Style="{StaticResource SegmentedWellBorder}" Margin="7,0,0,0" Padding="6,0">
+                        <TextBlock Text="{Binding Items.Count, ElementName=ExclusionListBox}" Style="{StaticResource CaptionText}"/>
                     </Border>
+                </StackPanel>
+            </DockPanel>
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                <TextBox x:Name="SearchTextBox" AutomationProperties.Name="Search exclusions" Style="{StaticResource CompactTextBoxStyle}"
+                         TextChanged="SearchTextBox_TextChanged" KeyDown="SearchTextBox_KeyDown" Padding="28,0,26,0"
+                         Tag="Filter excluded apps…" ToolTip="Type to search exclusions"/>
+                <materialDesign:PackIcon Kind="Magnify" Foreground="{DynamicResource Text.Muted}" VerticalAlignment="Center"
+                                         Margin="8,0" IsHitTestVisible="False"/>
+                <Button x:Name="ClearSearchButton" Content="×" FontSize="16" HorizontalAlignment="Right" Width="24" Height="24"
+                        Margin="2" Padding="0" AutomationProperties.Name="Clear search" Click="ClearSearch_Click">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Button.Plain}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=SearchTextBox}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </Grid>
+            <Border x:Name="ExclusionListFrame" Style="{StaticResource QuietPanelStyle}" CornerRadius="6" Padding="4">
+                <Grid>
+                    <ListBox x:Name="ExclusionListBox" AutomationProperties.Name="Excluded applications"
+                             KeyDown="ExclusionListBox_KeyDown" KeyboardNavigation.TabNavigation="Once"
+                             SizeChanged="ExclusionListBox_SizeChanged" ItemsSource="{Binding ExcludedApplications}"
+                             Background="Transparent" BorderThickness="0" Padding="0" Style="{x:Null}"
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                             ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="FocusVisualStyle" Value="{DynamicResource {x:Static SystemParameters.FocusVisualStyleKey}}"/>
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
+                                <Setter Property="Margin" Value="0,0,0,3"/>
+                                <Setter Property="Height" Value="30"/>
+                                <Setter Property="BorderThickness" Value="0"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="5" Padding="8,0">
+                                                <ContentPresenter VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource Surface.Soft}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource Surface.ListSelected}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource Text.ListSelected}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel ToolTip="{Binding}">
+                                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource AppIconTemplate}" Margin="0,0,8,0"/>
+                                    <TextBlock Text="{Binding}" FontSize="12" FontFamily="{StaticResource Font.Mono}" VerticalAlignment="Center"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="EmptyStateText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsHitTestVisible="False" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Setter Property="Text" Value="No exclusions match your search."/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasItems, ElementName=ExclusionListBox}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding ExcludedApplications.Count, FallbackValue=0}" Value="0">
+                                        <Setter Property="Text" Value="No excluded applications yet."/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Border>
 
-                    <Grid Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
+        </DockPanel>
+        <Border Grid.Column="2" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Border.Subtle}" Padding="16,0,0,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Add application" Style="{StaticResource SectionHeader}"
+                           AutomationProperties.HeadingLevel="Level2" Margin="0,4,0,13"/>
+                <TextBlock DockPanel.Dock="Top" Text="Running apps" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" x:Name="RefreshRunningAppsButton" Style="{StaticResource Button.Icon}"
+                            AutomationProperties.Name="Refresh running applications" ToolTip="Refresh list of open applications"
+                            Click="RefreshRunningApps_Click" Margin="6,0,0,0">
+                        <materialDesign:PackIcon Kind="Refresh" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                    <Grid>
                         <ComboBox x:Name="RunningAppsComboBox" AutomationProperties.Name="Running applications"
                                   SelectionChanged="RunningApps_SelectionChanged" IsEnabled="False"
                                   ToolTipService.ShowOnDisabled="True" ToolTip="No other running applications found"
                                   MaxDropDownHeight="240" IsSynchronizedWithCurrentItem="False"/>
-                        <TextBlock Text="Choose a running application" Margin="12,0,30,0" VerticalAlignment="Center"
+                        <TextBlock Text="Pick a running app…" Margin="10,0,24,0" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
@@ -215,55 +158,29 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <Button x:Name="RefreshRunningAppsButton" Grid.Column="1" Content="Refresh"
-                                AutomationProperties.Name="Refresh running applications" ToolTip="Refresh list of open applications"
-                                Click="RefreshRunningApps_Click" Style="{StaticResource Button.Secondary}" Margin="8,0,0,0"/>
                     </Grid>
-
-                    <!-- Add New Application -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-
-                        <TextBox Grid.Column="0" Name="ExclusionTextBox" AutomationProperties.Name="Application executable name"
-                                 Style="{StaticResource ExclusionEditorStyle}" KeyDown="ExclusionTextBox_KeyDown" Margin="0,0,8,0"
-                                 ToolTip="Enter application executable name (e.g., notepad.exe)" Tag="Enter app name (e.g., notepad.exe)"/>
-
-                        <Button Grid.Column="1"
-                                Name="AddButton" IsEnabled="False"
-                                Content="Add" AutomationProperties.Name="Add exclusion"
-                                Click="AddExclusion_Click"
-                                Style="{StaticResource Button.Primary}"
-                                Height="36"
-                                MinWidth="70"
-                                Margin="0,0,8,0"
-                                ToolTip="Add the application to the exclusion list"/>
-
-                        <Button Grid.Column="2"
-                                Content="Remove" AutomationProperties.Name="Remove selected exclusion"
-                                Click="RemoveExclusion_Click"
-                                Height="36"
-                                MinWidth="70"
-                                ToolTip="Remove selected application from the exclusion list">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedItem, ElementName=ExclusionListBox}" Value="{x:Null}">
-                                            <Setter Property="IsEnabled" Value="False"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                    </Grid>
-                    <TextBlock x:Name="ValidationHintText" Style="{StaticResource OptionalCaption}" TextWrapping="Wrap"
-                               Margin="0,6,0,0" AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
-                               helpers:StatusAnnouncement.Enabled="True"/>
-                </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Executable name" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" x:Name="AddButton" IsEnabled="False" Content="Add" AutomationProperties.Name="Add exclusion"
+                            Click="AddExclusion_Click" Style="{StaticResource Button.Primary}" Margin="6,0,0,0"/>
+                    <TextBox x:Name="ExclusionTextBox" AutomationProperties.Name="Application executable name"
+                             Style="{StaticResource CompactTextBoxStyle}" KeyDown="ExclusionTextBox_KeyDown" Tag="e.g. obs64.exe"/>
+                </DockPanel>
+                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="0,1,0,0" Padding="0,7,0,0">
+                    <TextBlock Text="Applications skipped when 'Automatically center new windows' is on. Manual shortcuts are also blocked unless allowed in General."
+                               Style="{StaticResource CaptionText}" TextWrapping="Wrap"/>
+                </Border>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <TextBlock x:Name="ValidationHintText" Style="{StaticResource OptionalCaption}" Margin="0,5,0,0"
+                                   AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" helpers:StatusAnnouncement.Enabled="True"/>
+                        <TextBlock Text="{Binding SaveError}" Style="{StaticResource OptionalCaption}" Margin="0,5,0,0"
+                                   Foreground="{DynamicResource Text.Primary}" AutomationProperties.HelpText="Exclusion save status"
+                                   AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" helpers:StatusAnnouncement.Enabled="True"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
 </UserControl>

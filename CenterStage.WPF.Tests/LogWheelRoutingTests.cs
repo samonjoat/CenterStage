@@ -13,36 +13,38 @@ namespace CenterStage.WPF.Tests;
 public sealed class LogWheelRoutingTests
 {
     [Fact]
-    public async Task WheelOverLogContents_UsesPageForShortLogs_AndChainsAtTheEndOfLongLogs()
+    public async Task WheelOverLogContents_KeepsToolbarAndFooterFixedForShortAndLongLogs()
     {
         using var dir = new TempDir(create: true);
         var path = dir.File("wheel.log");
         await File.WriteAllTextAsync(path, DebugLogReaderTests.Entry("Information", "short fixture"), TestContext.Current.CancellationToken);
-        await ShowAsync(() => new DiagnosticsPage(new FakeDebugFileLogger(path)), async (page, window) =>
+        await ShowAsync(() => new DebugLogsPage(new FakeDebugFileLogger(path), null), async (page, window) =>
         {
             var field = Descendants(page).OfType<TextBox>().Single(text => text.Name == "LogTextBox");
             var model = Assert.IsType<DebugLogViewModel>(field.DataContext);
             await model.PendingRead; await Idle();
             var scrollers = Ancestors(field).OfType<ScrollViewer>().ToArray();
-            var log = scrollers[0]; var outer = scrollers[1];
-            Assert.True(outer.ScrollableHeight > 0);
+            var log = Assert.Single(scrollers);
+            var toolbar = page.LogLevelFilter.TranslatePoint(new Point(), page);
+            var footer = page.FileLoggingSwitch.TranslatePoint(new Point(), page);
             Assert.Equal(0, log.ScrollableHeight);
             Wheel(field); await Idle();
-            Assert.True(outer.VerticalOffset > 0, "Short log contents must not swallow the page's wheel movement.");
+            Assert.Equal(0, log.VerticalOffset);
 
             await File.WriteAllTextAsync(path, string.Join('\n', Enumerable.Range(1, 60).Select(index =>
                 DebugLogReaderTests.Entry("Information", $"long fixture {index}"))), TestContext.Current.CancellationToken);
             await model.RefreshAsync(); await Idle();
             Assert.False(field.GetRectFromCharacterIndex(field.Text.Length - 1).IsEmpty);
             window.UpdateLayout(); await Idle();
-            outer.ScrollToTop(); log.ScrollToTop(); await Idle();
+            log.ScrollToTop(); await Idle();
             Assert.True(log.ScrollableHeight > 0, "Long logs must use a bounded log section, rather than expanding the whole page.");
             Wheel(field); await Idle();
             Assert.True(log.VerticalOffset > 0);
-            Assert.Equal(0, outer.VerticalOffset);
+            Assert.Equal(toolbar, page.LogLevelFilter.TranslatePoint(new Point(), page));
             log.ScrollToBottom(); await Idle();
             Wheel(field); await Idle();
-            Assert.True(outer.VerticalOffset > 0, "The page must receive further wheel movement at the log section's boundary.");
+            Assert.Equal(log.ScrollableHeight, log.VerticalOffset, 2);
+            Assert.Equal(footer, page.FileLoggingSwitch.TranslatePoint(new Point(), page));
             Assert.True(field.IsReadOnly);
         }, 640, 400);
     }

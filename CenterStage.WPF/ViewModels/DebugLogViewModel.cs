@@ -24,6 +24,10 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     private long _version;
     private int _disposed;
     private bool _clearing;
+    private bool _hasVisibleEntries;
+    private string? CurrentPath => _logger?.IsEnabled == true ? _logger.GetCurrentLogFilePath() : null;
+    internal bool IsCurrentSession => string.Equals(_path, CurrentPath, StringComparison.OrdinalIgnoreCase);
+    public bool CanCopy => _hasVisibleEntries && CanClear && IsCurrentSession;
     private string _content = "";
     private string _status = "No active log file";
     private string? _path;
@@ -61,8 +65,9 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     {
         _dispatcher.VerifyAccess();
         if (Volatile.Read(ref _disposed) != 0 || _clearing) return Task.CompletedTask;
-        var request = new Request(Interlocked.Increment(ref _version), _logger?.GetCurrentLogFilePath(), _filter,
+        var request = new Request(Interlocked.Increment(ref _version), CurrentPath, _filter,
             note, new(TaskCreationOptions.RunContinuationsAsynchronously));
+        _hasVisibleEntries = false;
         _status = "Loading log snapshot...";
         OnPropertyChanged(null);
         if (!_requests.Writer.TryWrite(request)) request.Done.TrySetResult();
@@ -90,9 +95,12 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                         if (!SessionMatches(request)) return;
                         _path = request.Path;
                         CanOpenFolder = folderExists;
-                        _content = result?.Text ?? "File logging is off.\n\nEnable 'Save diagnostic logs to file'\nunder Diagnostics > Logging.\n\nThis is separate from console logging.";
+                        _hasVisibleEntries = result?.VisibleEntries > 0 && !string.IsNullOrEmpty(result.Text);
+                        _content = result?.Text ?? "Diagnostic logging is off.\nTurn on Enable logging below to record events.";
                         _status = result == null ? "No active log file" :
-                            $"Showing {result.VisibleEntries:N0} of {result.Entries:N0} entries ({result.Lines:N0} lines)" +
+                            (request.Level == null && result.Entries == result.VisibleEntries
+                                ? $"{result.Entries:N0} {(result.Entries == 1 ? "entry" : "entries")}"
+                                : $"{result.VisibleEntries:N0} of {result.Entries:N0} entries") +
                             (request.Level == null ? "" : $"; {request.Level}") +
                             (result.DisplayLimited ? $"; latest {DebugLogReader.MaximumVisibleEntries} matching entries only — open the log folder to view the full file" : "") +
                             (result.Truncated ? "; bounded tail excerpt" : "");
@@ -129,7 +137,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
 
     private bool SessionMatches(Request request)
     {
-        if (string.Equals(request.Path, _logger?.GetCurrentLogFilePath(), StringComparison.OrdinalIgnoreCase)) return true;
+        if (string.Equals(request.Path, CurrentPath, StringComparison.OrdinalIgnoreCase)) return true;
         _ = RefreshAsync(request.Note);
         return false;
     }

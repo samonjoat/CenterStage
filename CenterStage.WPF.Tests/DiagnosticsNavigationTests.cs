@@ -4,7 +4,6 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Media;
 using CenterStage.WPF.Models;
 using CenterStage.WPF.ViewModels;
 using CenterStage.WPF.Views;
@@ -18,18 +17,12 @@ namespace CenterStage.WPF.Tests;
 public sealed class DiagnosticsNavigationTests
 {
     [Fact]
-    public Task Diagnostics_IsLast_AndOwnsLogsStatisticsAndLoggingOptions() =>
+    public Task DirectLogsAndStatisticsTabs_ReleaseAndRecreateReadersAndRetainPeriod() =>
         WithMainWindowAsync(async (window, _) =>
         {
-            var diagnosticButton = Assert.IsType<Button>(window.FindName("DiagnosticsNavButton"));
-            Assert.Null(window.FindName("StatisticsNavButton"));
-            Assert.Null(window.FindName("DebugLogsNavButton"));
-            var sidebar = Assert.IsType<StackPanel>(diagnosticButton.Parent);
-            Assert.Equal(new[] { "AboutNavButton", "DiagnosticsNavButton" },
-                sidebar.Children.OfType<Button>().Where(b => b.Name.EndsWith("NavButton")).Select(b => b.Name));
-            var primary = Assert.IsType<StackPanel>(((Button)window.FindName("GeneralNavButton")).Parent);
-            Assert.Equal(new[] { "GeneralNavButton", "ExclusionsNavButton" },
-                primary.Children.OfType<Button>().Where(b => b.Name.EndsWith("NavButton")).Select(b => b.Name));
+            Assert.Null(window.FindName("DiagnosticsNavButton"));
+            var logsButton = Assert.IsType<Button>(window.FindName("LogsNavButton"));
+            var statsButton = Assert.IsType<Button>(window.FindName("StatisticsNavButton"));
             var general = Assert.IsType<GeneralSettingsPage>(((ContentControl)window.FindName("PageContent")).Content);
             Assert.Null(general.FindName("EnableConsoleDiagnosticsSwitch"));
             var content = Assert.IsType<ContentControl>(window.FindName("PageContent"));
@@ -39,35 +32,28 @@ public sealed class DiagnosticsNavigationTests
             Assert.IsType<Button>(window.FindName("AboutNavButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Idle();
             Assert.IsType<AboutPage>(content.Content);
-            diagnosticButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Idle();
-            var page = Assert.IsType<DiagnosticsPage>(content.Content);
-            var tabs = Descendants(page).OfType<TabControl>().Single();
-            Assert.Equal(new[] { "Logs", "Statistics", "Logging" }, tabs.Items.Cast<TabItem>().Select(item => (string)item.Header));
-            var logs = Assert.Single(Descendants(page).OfType<DebugLogsPage>());
+            logsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Idle();
+            var logs = Assert.IsType<DebugLogsPage>(content.Content);
             var oldReader = Assert.IsType<DebugLogViewModel>(logs.DataContext);
-            var expandedWidth = page.ActualWidth;
-            foreach (var collapsed in new[] { false, true })
+            Assert.Single(Descendants(logs).OfType<ToggleButton>(), toggle => toggle.Name == "FileLoggingSwitch");
+            Assert.Null(logs.FindName("EnableConsoleDiagnosticsSwitch"));
+            Rect Bounds(FrameworkElement element) => element.TransformToAncestor(logs).TransformBounds(new Rect(element.RenderSize));
+            var filter = Bounds(Assert.IsType<ComboBox>(logs.FindName("LogLevelFilter")));
+            Assert.Equal(16, filter.Left, 1);
+            Assert.Equal(124, filter.Width, 1);
+            double last = filter.Right;
+            foreach (var label in new[] { "Copy", "Refresh", "Clear", "Folder" })
             {
-                if (collapsed)
-                {
-                    ((Button)window.FindName("ToggleSidebarButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    await Idle();
-                    Assert.True(page.ActualWidth > expandedWidth);
-                }
-                var filter = Assert.IsType<ComboBox>(logs.FindName("LogLevelFilter"));
-                var filterBounds = filter.TransformToAncestor(page).TransformBounds(new Rect(filter.RenderSize));
-                var filterCenterY = filterBounds.Top + filterBounds.Height / 2;
-                foreach (var label in new[] { "Refresh", "Clear", "Open Folder" })
-                {
-                    var button = Descendants(logs).OfType<Button>().Single(candidate => Equals(candidate.Content, label));
-                    var bounds = button.TransformToAncestor(page).TransformBounds(new Rect(button.RenderSize));
-                    Assert.InRange(bounds.Left, 0, page.ActualWidth);
-                    Assert.InRange(bounds.Right, 0, page.ActualWidth + 1);
-                    Assert.InRange(Math.Abs(bounds.Top + bounds.Height / 2 - filterCenterY), 0, 2);
-                }
+                var button = Descendants(logs).OfType<Button>().Single(candidate => Equals(candidate.Content, label));
+                var bounds = Bounds(button);
+                Assert.True(bounds.Left > last);
+                if (label != "Copy") Assert.Equal(6, bounds.Left - last, 1);
+                Assert.InRange(Math.Abs(bounds.Top + bounds.Height / 2 - filter.Top - filter.Height / 2), 0, 1);
+                last = bounds.Right;
             }
-            tabs.SelectedIndex = 1; await Idle();
-            var statistics = Assert.Single(Descendants(page).OfType<StatisticsPage>());
+            Assert.Equal(16, logs.ActualWidth - last, 1);
+            statsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Idle();
+            var statistics = Assert.IsType<StatisticsPage>(content.Content);
             var oldStatistics = Assert.IsType<StatisticsViewModel>(statistics.DataContext);
             await oldStatistics.PendingTimelineUpdate;
             Assert.IsType<ToggleButton>(statistics.FindName("WeekButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -76,11 +62,10 @@ public sealed class DiagnosticsNavigationTests
             Assert.Equal(7, oldStatistics.TimelineData.Count);
             await oldReader.Completion.WaitAsync(TimeSpan.FromSeconds(3));
             Assert.Null(logs.DataContext);
-            tabs.SelectedIndex = 2; await Idle();
+            window.AboutNavButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Idle();
             Assert.Null(statistics.DataContext);
-            Assert.Single(Descendants(page).OfType<ToggleButton>(), toggle => toggle.Name == "EnableConsoleDiagnosticsSwitch");
-            Assert.Single(Descendants(page).OfType<ToggleButton>(), toggle => toggle.Name == "FileLoggingSwitch");
-            tabs.SelectedIndex = 1; await Idle();
+            statsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Idle();
+            Assert.Same(statistics, content.Content);
             var replacementStatistics = Assert.IsType<StatisticsViewModel>(statistics.DataContext);
             Assert.NotSame(oldStatistics, replacementStatistics);
             await replacementStatistics.PendingTimelineUpdate;
@@ -89,8 +74,8 @@ public sealed class DiagnosticsNavigationTests
             Assert.True(Assert.IsType<ToggleButton>(statistics.FindName("WeekButton")).IsChecked);
             Assert.False(Assert.IsType<ToggleButton>(statistics.FindName("TodayButton")).IsChecked);
             Assert.False(Assert.IsType<ToggleButton>(statistics.FindName("MonthButton")).IsChecked);
-            tabs.SelectedIndex = 0; await Idle();
-            Assert.Single(Descendants(page).OfType<DebugLogsPage>());
+            logsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Idle();
+            Assert.Same(logs, content.Content);
             Assert.Null(statistics.DataContext);
             var replacementReader = Assert.IsType<DebugLogViewModel>(logs.DataContext);
             Assert.NotSame(oldReader, replacementReader);
@@ -102,8 +87,8 @@ public sealed class DiagnosticsNavigationTests
             Assert.Null(logs.DataContext);
             Assert.False(replacementReader.CanRefresh);
             await replacementReader.Completion.WaitAsync(TimeSpan.FromSeconds(3));
-            diagnosticButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Idle();
-            Assert.Same(page, Assert.IsType<DiagnosticsPage>(content.Content));
+            logsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await Idle();
+            Assert.Same(logs, Assert.IsType<DebugLogsPage>(content.Content));
             var revisitedReader = Assert.IsType<DebugLogViewModel>(logs.DataContext);
             Assert.NotSame(replacementReader, revisitedReader);
             await revisitedReader.PendingRead;
@@ -140,47 +125,16 @@ public sealed class DiagnosticsNavigationTests
     });
 
     [Fact]
-    public Task DiagnosticsTitleIsLevelOne() => ShowAsync<DiagnosticsPage>(page =>
+    public Task BothDiagnosticPagesExposePurposeAndHeading() => WithMainWindowAsync(async (window, _) =>
     {
-        var title = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "Diagnostics");
-        Assert.Equal(AutomationHeadingLevel.Level1, new TextBlockAutomationPeer(title).GetHeadingLevel());
-    });
-
-    [Fact]
-    public Task DiagnosticsTabNamesMatchTheirPurpose() => ShowAsync<DiagnosticsPage>(page =>
-    {
-        var tabs = Assert.Single(Descendants(page).OfType<TabControl>());
-        var items = new TabControlAutomationPeer(tabs).GetChildren().OfType<TabItemAutomationPeer>().ToArray();
-        foreach (var (header, expected) in new[] { ("Logs", "Diagnostic logs"),
-            ("Statistics", "Diagnostic statistics"), ("Logging", "Logging controls") })
+        foreach (var button in new[] { window.StatisticsNavButton, window.LogsNavButton })
         {
-            var tab = Assert.Single(tabs.Items.Cast<TabItem>(), item => Equals(item.Header, header));
-            Assert.Equal(expected, Assert.Single(items, item => ReferenceEquals(item.Item, tab)).GetName());
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Idle();
+            var page = Assert.IsAssignableFrom<FrameworkElement>(window.PageContent.Content);
+            var title = page is DebugLogsPage ? page : Descendants(page).OfType<TextBlock>().Single(t => t.Text == "Statistics");
+            Assert.Equal(Peer(button).GetName(), Peer(title).GetName());
+            Assert.Equal(AutomationHeadingLevel.Level1, Peer(title).GetHeadingLevel());
         }
-    });
-
-    [Theory]
-    [InlineData("Dark")]
-    [InlineData("Light")]
-    public Task DiagnosticsTabs_DistinguishSelectedFromUnselectedText(string theme) => RunAsync(async () =>
-    {
-        var resources = WpfTestResources.Create();
-        resources.MergedDictionaries.Add(new ResourceDictionary
-        { Source = new Uri($"/CenterStage;component/Themes/{theme}.xaml", UriKind.Relative) });
-        var page = new DiagnosticsPage();
-        page.Resources.MergedDictionaries.Add(resources);
-        await ShowInWindowAsync(page, p =>
-        {
-            var tabs = Assert.Single(Descendants(p).OfType<TabControl>());
-            var selected = Assert.IsType<TabItem>(tabs.Items[0]);
-            var unselected = Assert.IsType<TabItem>(tabs.Items[1]);
-            var selectedText = Descendants(Assert.IsType<Border>(selected.Template.FindName("TabSurface", selected))).OfType<TextBlock>().Single();
-            var unselectedText = Descendants(Assert.IsType<Border>(unselected.Template.FindName("TabSurface", unselected))).OfType<TextBlock>().Single();
-            var expectedPrimary = Assert.IsType<SolidColorBrush>(resources["Text.Primary"]).Color;
-            var expectedMuted = Assert.IsType<SolidColorBrush>(resources["Text.Muted"]).Color;
-            Assert.Equal(expectedPrimary, Assert.IsType<SolidColorBrush>(selectedText.Foreground).Color);
-            Assert.Equal(expectedMuted, Assert.IsType<SolidColorBrush>(unselectedText.Foreground).Color);
-            Assert.NotEqual(expectedPrimary, expectedMuted);
-        });
     });
 }

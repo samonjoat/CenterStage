@@ -1,8 +1,5 @@
 using System.ComponentModel;
-using System.IO;
 using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using CenterStage.Core.Monitoring;
@@ -11,7 +8,6 @@ using CenterStage.Core.Settings;
 using CenterStage.WPF.Services;
 using CenterStage.WPF.ViewModels;
 using CenterStage.WPF.Views;
-using MaterialDesignThemes.Wpf;
 using WpfApplication = System.Windows.Application;
 using WpfButton = System.Windows.Controls.Button;
 using WpfMessageBox = System.Windows.MessageBox;
@@ -31,15 +27,14 @@ public partial class MainWindow : Window
             (_, value) => (WpfWindowState)value == WpfWindowState.Maximized ? WpfWindowState.Normal : value));
     }
 
-    private readonly ISettingsService? _settingsService;
     private SettingsViewModel? _viewModel;
     private HwndSource? _fixedSizeSource;
-    private bool _isSidebarCollapsed;
     private WpfUserControl? _currentPage;
     private WpfButton? _activeNavButton;
     private GeneralSettingsPage? _generalSettingsPage;
     private ExclusionsPage? _exclusionsPage;
-    private DiagnosticsPage? _diagnosticsPage;
+    private readonly StatisticsPage _statisticsPage = new();
+    private readonly DebugLogsPage _logsPage = new();
     private AboutPage? _aboutPage;
 
     public MainWindow(ISettingsService settingsService, IThemeService themeService, IWindowMonitor? monitor = null)
@@ -56,16 +51,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        _settingsService = settingsService;
         _viewModel = new SettingsViewModel(settingsService, themeService, monitor);
         DataContext = _viewModel;
 
-        _isSidebarCollapsed = _viewModel.IsSidebarCollapsed;
-        ApplySidebarState();
-
         _generalSettingsPage = new GeneralSettingsPage { DataContext = _viewModel };
         _exclusionsPage = new ExclusionsPage { DataContext = _viewModel };
-        _diagnosticsPage = new DiagnosticsPage { DataContext = _viewModel };
         _aboutPage = new AboutPage { DataContext = _viewModel };
 
         NavigateToGeneralSettings();
@@ -77,7 +67,6 @@ public partial class MainWindow : Window
         _viewModel?.Dispose();
         _generalSettingsPage = null;
         _exclusionsPage = null;
-        _diagnosticsPage = null;
         _aboutPage = null;
         base.OnClosed(e);
     }
@@ -96,37 +85,11 @@ public partial class MainWindow : Window
     public void NavigateToGeneralSettings() => NavigateToPage(_generalSettingsPage!, GeneralNavButton);
     private void NavigateToGeneralSettings_Click(object sender, RoutedEventArgs e) => NavigateToGeneralSettings();
     private void NavigateToExclusions_Click(object sender, RoutedEventArgs e) => NavigateToPage(_exclusionsPage!, ExclusionsNavButton);
-    private void NavigateToDiagnostics_Click(object sender, RoutedEventArgs e) => NavigateToPage(_diagnosticsPage!, DiagnosticsNavButton);
     private void NavigateToAbout_Click(object sender, RoutedEventArgs e) => NavigateToPage(_aboutPage!, AboutNavButton);
 
-    private void ApplySidebarState()
-    {
-        var navigationAction = _isSidebarCollapsed ? "Expand navigation" : "Collapse navigation";
-        AutomationProperties.SetName(ToggleSidebarButton, navigationAction);
-        ToggleSidebarButton.ToolTip = navigationAction;
-        ToggleIcon.Kind = _isSidebarCollapsed ? PackIconKind.ChevronDoubleRight : PackIconKind.ChevronDoubleLeft;
-
-        var visibility = _isSidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;
-        MenuLabel.Visibility = visibility;
-        GeneralLabel.Visibility = visibility;
-        ExclusionsLabel.Visibility = visibility;
-        DiagnosticsLabel.Visibility = visibility;
-        AboutLabel.Visibility = visibility;
-    }
-
-    private void ToggleSidebar_Click(object sender, RoutedEventArgs e)
-    {
-        _isSidebarCollapsed = !_isSidebarCollapsed;
-        ApplySidebarState();
-
-        try { _settingsService!.UpdateSettings(settings => settings.IsSidebarCollapsed = _isSidebarCollapsed); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
-        {
-            _isSidebarCollapsed = _settingsService!.LoadSettings().IsSidebarCollapsed;
-            ApplySidebarState();
-            WpfMessageBox.Show($"Sidebar preference was not saved: {ex.Message}", "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
+    private void NavigateToStatistics_Click(object sender, RoutedEventArgs e) => NavigateToPage(_statisticsPage, StatisticsNavButton);
+    private void NavigateToLogs_Click(object sender, RoutedEventArgs e) => NavigateToPage(_logsPage, LogsNavButton);
+    private void Resume_Click(object sender, RoutedEventArgs e) => _viewModel?.Resume();
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {

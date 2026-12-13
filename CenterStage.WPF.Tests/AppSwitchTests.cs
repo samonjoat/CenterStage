@@ -53,13 +53,13 @@ public sealed class AppSwitchTests
                     var track = Assert.IsType<Border>(toggle.Template.FindName("Track", toggle));
                     var thumb = Assert.IsType<Ellipse>(toggle.Template.FindName("Thumb", toggle));
                     Assert.Null(toggle.Template.FindName("Mark", toggle));
-                    Assert.Equal(new CornerRadius(12), track.CornerRadius);
+                    Assert.Equal(new CornerRadius(9), track.CornerRadius);
                     Assert.Equal(state.Checked ? HorizontalAlignment.Right : HorizontalAlignment.Left, thumb.HorizontalAlignment);
                     Assert.Equal(new Thickness(3, 0, 3, 0), thumb.Margin);
                     var dpi = VisualTreeHelper.GetDpi(thumb);
-                    Assert.InRange(Math.Abs(thumb.ActualWidth - 18), 0, 1 / dpi.DpiScaleX);
-                    Assert.InRange(Math.Abs(thumb.ActualHeight - 18), 0, 1 / dpi.DpiScaleY);
-                    Assert.Equal(44, track.ActualWidth); Assert.Equal(24, track.ActualHeight);
+                    Assert.InRange(Math.Abs(thumb.ActualWidth - 12), 0, 1 / dpi.DpiScaleX);
+                    Assert.InRange(Math.Abs(thumb.ActualHeight - 12), 0, 1 / dpi.DpiScaleY);
+                    Assert.Equal(34, track.ActualWidth); Assert.Equal(18, track.ActualHeight);
                     Assert.NotNull(toggle.FocusVisualStyle);
                     var suffix = !state.Enabled ? "Disabled" : state.Checked ? "On" : "Off";
                     Assert.Equal(Brush(state.Card, "Switch.Track." + suffix), Assert.IsType<SolidColorBrush>(track.Background).Color);

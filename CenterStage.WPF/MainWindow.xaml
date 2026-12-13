@@ -4,14 +4,13 @@
         xmlns:helpers="clr-namespace:CenterStage.WPF.Helpers"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
         xmlns:services="clr-namespace:CenterStage.WPF.Services"
         mc:Ignorable="d"
-        Title="CenterStage"
+        Title="CenterStage" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display"
         Icon="{x:Static services:AppBranding.Icon}"
         ResizeMode="CanMinimize"
-        Width="720" MinWidth="720" MaxWidth="720"
-        Height="560" MinHeight="560" MaxHeight="560"
+        Width="544" MinWidth="544" MaxWidth="544"
+        Height="372" MinHeight="372" MaxHeight="372"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Surface.Window}"
         TextElement.Foreground="{DynamicResource Text.Primary}"
@@ -20,7 +19,7 @@
         <Style TargetType="Window">
             <Setter Property="WindowChrome.WindowChrome">
                 <Setter.Value>
-                    <WindowChrome CaptionHeight="32" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+                    <WindowChrome CaptionHeight="36" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
                 </Setter.Value>
             </Setter>
         </Style>
@@ -32,8 +31,8 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource TitleBar.Foreground}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Width" Value="46"/>
-            <Setter Property="Height" Value="32"/>
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="36"/>
             <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Padding" Value="0"/>
@@ -78,82 +77,49 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="SidebarToggleButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Height" Value="48"/>
+        <Style x:Key="TopTab" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="4,0"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text.Muted}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,2,0"/>
+            <Setter Property="FocusVisualStyle" Value="{DynamicResource {x:Static SystemParameters.FocusVisualStyleKey}}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                              RecognizesAccessKey="True"/>
-                        </Border>
+                        <Grid Background="{TemplateBinding Background}">
+                            <TextBlock Text="{TemplateBinding Content}" Margin="11,0" VerticalAlignment="Center"
+                                       Foreground="{TemplateBinding Foreground}" FontWeight="{TemplateBinding FontWeight}"/>
+                            <Border x:Name="Indicator" Height="2" Margin="9,0,9,-1" CornerRadius="2,2,0,0"
+                                    VerticalAlignment="Bottom" Background="{DynamicResource Accent}" Visibility="Hidden"/>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BtnHover}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BtnPressed}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
                             </Trigger>
                             <Trigger Property="Tag" Value="Active">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Nav.Selected}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource Nav.Selected.Text}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="AutomationProperties.ItemStatus" Value="Selected"/>
+                                <Setter TargetName="Indicator" Property="Visibility" Value="Visible"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-
-        <Style x:Key="SidebarButtonStyle" TargetType="Button" BasedOn="{StaticResource SidebarToggleButtonStyle}">
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Style.Triggers>
-                <Trigger Property="IsKeyboardFocused" Value="True">
-                    <Setter Property="BorderBrush" Value="{DynamicResource BtnFocus}"/>
-                    <Setter Property="BorderThickness" Value="1"/>
-                </Trigger>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Background" Value="{DynamicResource BtnDisabledBg}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource BtnDisabledFg}"/>
-                    <Setter Property="Opacity" Value="0.6"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <Style x:Key="SidebarIcon" TargetType="materialDesign:PackIcon">
-            <Setter Property="Width" Value="24"/>
-            <Setter Property="Height" Value="24"/>
-            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="HorizontalAlignment" Value="Center"/>
-        </Style>
-
-        <Style x:Key="SidebarNavLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Padding" Value="0,0,20,0"/>
-        </Style>
     </Window.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="32"/>
+            <RowDefinition Height="36"/>
+            <RowDefinition Height="33"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-
         <!-- Custom Title Bar -->
-        <Grid Grid.Row="0" Background="{DynamicResource TitleBar.Background}" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+        <Grid Grid.Row="0" Background="{DynamicResource Surface.Chrome}" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -163,10 +129,29 @@
                 <Image x:Name="TitleBarAppIcon" Source="{x:Static services:AppBranding.Icon}" Width="16" Height="16"
                        Margin="0,0,8,0" IsHitTestVisible="False" Focusable="False" RenderOptions.BitmapScalingMode="HighQuality"/>
                 <TextBlock x:Name="TitleBarName" Text="CenterStage" Foreground="{DynamicResource TitleBar.Foreground}"
-                           FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                           FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <TextBlock VerticalAlignment="Center" Margin="0,0,7,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                            <Setter Property="Text" Value="Active"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                    <Setter Property="Text" Value="Paused"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource Text.Muted}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <Button x:Name="ResumeButton" Content="Resume" Click="Resume_Click" Style="{StaticResource Button.Primary}"
+                        Height="22" Padding="8,0" Margin="0,0,8,0" WindowChrome.IsHitTestVisibleInChrome="True"
+                        Visibility="{Binding IsPaused, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                <ToggleButton x:Name="EnableCenterStageSwitch" Style="{StaticResource AppSwitch}" Margin="0,0,16,0"
+                              AutomationProperties.Name="Enable CenterStage" ToolTip="Enable CenterStage"
+                              WindowChrome.IsHitTestVisibleInChrome="True" IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
                 <Button x:Name="MinimizeButton" Content="&#xE921;" Style="{StaticResource TitleBarButtonStyle}"
                         Click="MinimizeButton_Click" WindowChrome.IsHitTestVisibleInChrome="True"
                         AutomationProperties.Name="{Binding MinimizeAction, FallbackValue=Minimize to tray}"
@@ -177,89 +162,36 @@
             </StackPanel>
         </Grid>
 
-        <!-- Content Area -->
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="SidebarColumn" Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-
-            <!-- Left Sidebar -->
-            <Border Grid.Column="0" Background="{DynamicResource Surface.Card}" BorderBrush="{DynamicResource Border.Default}" BorderThickness="0,0,1,0">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <StackPanel Grid.Row="0" x:Name="SidebarPrimary">
-                        <Button x:Name="ToggleSidebarButton" Style="{StaticResource SidebarToggleButtonStyle}" Click="ToggleSidebar_Click"
-                                AutomationProperties.Name="Toggle navigation" ToolTip="Collapse/Expand Sidebar">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" x:Name="MenuLabel" Text="Menu" Style="{StaticResource SidebarNavLabel}" Padding="12,0,20,0"/>
-                                <materialDesign:PackIcon Grid.Column="1" x:Name="ToggleIcon" Kind="ChevronDoubleLeft" Style="{StaticResource SidebarIcon}"/>
-                            </Grid>
-                        </Button>
-
-                        <Button x:Name="GeneralNavButton" Style="{StaticResource SidebarButtonStyle}" Click="NavigateToGeneralSettings_Click"
-                                AutomationProperties.Name="General Settings" ToolTip="General Settings">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <materialDesign:PackIcon Grid.Column="0" Kind="Cog" Style="{StaticResource SidebarIcon}"/>
-                                <TextBlock Grid.Column="1" x:Name="GeneralLabel" Text="General" Style="{StaticResource SidebarNavLabel}"/>
-                            </Grid>
-                        </Button>
-
-                        <Button x:Name="ExclusionsNavButton" Style="{StaticResource SidebarButtonStyle}" Click="NavigateToExclusions_Click"
-                                AutomationProperties.Name="Application Exclusions" ToolTip="Application Exclusions">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <materialDesign:PackIcon Grid.Column="0" Kind="BlockHelper" Style="{StaticResource SidebarIcon}"/>
-                                <TextBlock Grid.Column="1" x:Name="ExclusionsLabel" Text="Exclusions" Style="{StaticResource SidebarNavLabel}"/>
-                            </Grid>
-                        </Button>
-                    </StackPanel>
-
-                    <StackPanel x:Name="SidebarFooter" Grid.Row="1" Margin="0,0,0,8">
-                        <Button x:Name="AboutNavButton" Style="{StaticResource SidebarButtonStyle}" Click="NavigateToAbout_Click"
-                                AutomationProperties.Name="About" ToolTip="About">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <materialDesign:PackIcon Grid.Column="0" Kind="HelpCircle" Style="{StaticResource SidebarIcon}"/>
-                                <TextBlock Grid.Column="1" x:Name="AboutLabel" Text="About" Style="{StaticResource SidebarNavLabel}"/>
-                            </Grid>
-                        </Button>
-
-                        <Button x:Name="DiagnosticsNavButton" Style="{StaticResource SidebarButtonStyle}" Click="NavigateToDiagnostics_Click"
-                                AutomationProperties.Name="Diagnostics" ToolTip="Diagnostics">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <materialDesign:PackIcon Grid.Column="0" Kind="TextBox" Style="{StaticResource SidebarIcon}"/>
-                                <TextBlock Grid.Column="1" x:Name="DiagnosticsLabel" Text="Diagnostics" Style="{StaticResource SidebarNavLabel}"/>
-                            </Grid>
-                        </Button>
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <!-- Right Content Area -->
-            <DockPanel Grid.Column="1">
-                <TextBlock x:Name="WindowSaveErrorText" DockPanel.Dock="Bottom" Text="{Binding SaveError}" Margin="12,4"
-                           AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
-                           AutomationProperties.HelpText="Settings save status" helpers:StatusAnnouncement.Enabled="True">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock" BasedOn="{StaticResource CollapsibleText}">
-                            <Style.Triggers>
-                                <Trigger Property="helpers:StatusAnnouncement.Enabled" Value="False">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-                <ContentControl x:Name="PageContent"/>
-            </DockPanel>
-        </Grid>
+        <Border Grid.Row="1" Background="{DynamicResource Surface.Chrome}" BorderBrush="{DynamicResource Border.Subtle}"
+                BorderThickness="0,0,0,1" Padding="12,0">
+            <StackPanel Orientation="Horizontal" AutomationProperties.Name="Settings">
+                <Button x:Name="GeneralNavButton" Style="{StaticResource TopTab}" Content="General"
+                        AutomationProperties.Name="General Settings" Click="NavigateToGeneralSettings_Click"/>
+                <Button x:Name="ExclusionsNavButton" Style="{StaticResource TopTab}" Content="Exclusions"
+                        AutomationProperties.Name="Application Exclusions" Click="NavigateToExclusions_Click"/>
+                <Button x:Name="StatisticsNavButton" Style="{StaticResource TopTab}" Content="Statistics"
+                        AutomationProperties.Name="Statistics" Click="NavigateToStatistics_Click"/>
+                <Button x:Name="LogsNavButton" Style="{StaticResource TopTab}" Content="Logs"
+                        AutomationProperties.Name="Logs" Click="NavigateToLogs_Click"/>
+                <Button x:Name="AboutNavButton" Style="{StaticResource TopTab}" Content="About"
+                        AutomationProperties.Name="About" Click="NavigateToAbout_Click"/>
+            </StackPanel>
+        </Border>
+        <DockPanel Grid.Row="2">
+            <TextBlock x:Name="WindowSaveErrorText" DockPanel.Dock="Bottom" Text="{Binding SaveError}" Margin="12,4" MaxHeight="32" TextTrimming="CharacterEllipsis" ToolTip="{Binding SaveError}"
+                       AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                       AutomationProperties.HelpText="Settings save status" helpers:StatusAnnouncement.Enabled="True">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource CollapsibleText}">
+                        <Style.Triggers>
+                            <Trigger Property="helpers:StatusAnnouncement.Enabled" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <ContentControl x:Name="PageContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        </DockPanel>
     </Grid>
 </Window>

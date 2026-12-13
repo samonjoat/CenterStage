@@ -41,6 +41,11 @@ public class TimelineDataPoint : System.ComponentModel.INotifyPropertyChanged
     /// </summary>
     public double BarHeight { get; set; }
 
+    // Map the aggregation scale to the available height, including when a notice is visible.
+    public System.Windows.GridLength FilledSpace => new(BarHeight, System.Windows.GridUnitType.Star);
+    public System.Windows.GridLength EmptySpace => new(150 - BarHeight, System.Windows.GridUnitType.Star);
+    public string Readout => TooltipText.Replace("\n", " · ", StringComparison.Ordinal);
+
     /// <summary>
     /// Formatted tooltip text to display on hover.
     /// Format: "{Label}\n{Count} centerings"

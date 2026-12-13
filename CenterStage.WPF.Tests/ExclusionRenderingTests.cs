@@ -41,13 +41,39 @@ public sealed class ExclusionRenderingTests
     [InlineData("Light")]
     [InlineData("Dark")]
     [InlineData("HighContrast")]
+    public Task SelectionKeepsItsColorsWhenFocusLeavesTheList(string theme) =>
+        WithSettingsPageAsync<ExclusionsPage>(async (page, _, _) =>
+        {
+            var list = page.ExclusionListBox;
+            list.SelectedIndex = 0;
+            var row = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
+            foreach (var active in new[] { true, false })
+            {
+                Assert.True(active ? row.Focus() : page.SearchTextBox.Focus());
+                await Idle();
+                Assert.Equal(active, Selector.GetIsSelectionActive(row));
+                Assert.True(row.IsSelected);
+                Assert.Equal(Assert.IsType<SolidColorBrush>(page.FindResource("Surface.ListSelected")).Color,
+                    Assert.IsType<SolidColorBrush>(row.Background).Color);
+                Assert.Equal(Assert.IsType<SolidColorBrush>(page.FindResource("Text.ListSelected")).Color,
+                    Assert.IsType<SolidColorBrush>(row.Foreground).Color);
+            }
+        }, prepare: s => s.UpdateSettings(v => v.ExcludedApplications.Add("editor.exe")),
+        configurePage: page => page.Resources.MergedDictionaries.Add(new ResourceDictionary
+            { Source = new Uri($"/CenterStage;component/Themes/{theme}.xaml", UriKind.Relative) }), showActivated: true);
+
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    [InlineData("HighContrast")]
     public Task RoundedOutline_RemainsVisibleWithEmptyAndSelectedContents_AfterWidthChanges(string theme) => RunAsync(async () =>
     {
         var page = new ExclusionsPage();
         page.Resources.MergedDictionaries.Add(WpfTestResources.Create());
         page.Resources.MergedDictionaries.Add(new ResourceDictionary
         { Source = new Uri($"/CenterStage;component/Themes/{theme}.xaml", UriKind.Relative) });
-        var window = CreateWindow(page, 640, 620);
+        var window = CreateWindow(page, 544, 303, style: WindowStyle.None);
+        window.ResizeMode = ResizeMode.NoResize;
         window.SetResourceReference(Window.BackgroundProperty, "Surface.Window");
         try
         {
@@ -56,8 +82,9 @@ public sealed class ExclusionRenderingTests
                 var frame = Assert.IsType<Border>(page.FindName("ExclusionListFrame"));
                 Assert.Equal(new CornerRadius(6), frame.CornerRadius);
                 Assert.Equal(new Thickness(1), frame.BorderThickness);
-                Assert.Equal(180, frame.ActualHeight);
-                foreach (var width in new[] { 640d, 560d, 720d })
+                Assert.Equal(page.ActualHeight - 13 - 14 - 28 - 28 - 16, frame.ActualHeight, 5);
+                Assert.Equal(new Thickness(4), frame.Padding);
+                foreach (var width in new[] { 544d, 640d, 560d, 720d })
                 {
                     window.Width = width; await Idle();
                     list.ItemsSource = Array.Empty<string>(); await Idle();
@@ -68,17 +95,40 @@ public sealed class ExclusionRenderingTests
                     Assert.Equal(0, await OverpaintedOutlineSamples(page, frame, list));
                     var item = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
                     Assert.True(item.IsSelected);
+                    Assert.Equal(30, item.ActualHeight);
+                    Assert.Equal(new Thickness(0, 0, 0, 3), item.Margin);
+                    Assert.Equal(new Thickness(0), item.BorderThickness);
+                    Assert.Equal(new Thickness(0), Assert.IsType<Border>(VisualTreeHelper.GetChild(item, 0)).BorderThickness);
+                    var selected = Assert.IsType<SolidColorBrush>(item.Background).Color;
+                    var foreground = Assert.IsType<SolidColorBrush>(item.Foreground).Color;
+                    Assert.Equal(Assert.IsType<SolidColorBrush>(page.FindResource("Surface.ListSelected")).Color, selected);
+                    Assert.Equal(Assert.IsType<SolidColorBrush>(page.FindResource("Text.ListSelected")).Color, foreground);
+                    if (theme == "HighContrast")
+                    {
+                        Assert.Equal(SystemColors.HighlightColor, selected);
+                        Assert.Equal(SystemColors.HighlightTextColor, foreground);
+                    }
+                    else Assert.True(EnhancedThemeSystemTests.Contrast(foreground, selected) >= 11);
                     Assert.NotNull(item.FocusVisualStyle);
                     var rowBounds = item.TransformToAncestor(list).TransformBounds(new Rect(item.RenderSize));
                     var rowCenter = new Point(rowBounds.Left + rowBounds.Width / 2, rowBounds.Top + rowBounds.Height / 2);
                     var rowHit = Assert.IsAssignableFrom<DependencyObject>(list.InputHitTest(rowCenter));
                     Assert.Same(item, Ancestors(rowHit).Prepend(rowHit).OfType<ListBoxItem>().FirstOrDefault());
 
-                    // The original uncontained paint must fail the same visible-outline check.
-                    var clip = list.Clip;
+                    // Include the entire inset in the fault: removing only the clip still leaves four pixels of protection.
+                    var clip = Assert.IsType<RectangleGeometry>(list.Clip);
+                    Assert.Equal(new Rect(list.RenderSize), clip.Rect);
+                    Assert.Equal(5, clip.RadiusX);
+                    var fill = list.Background;
+                    list.Background = Brushes.Magenta;
+                    frame.Padding = new Thickness(0);
+                    await Idle();
                     list.Clip = null;
                     Assert.True(await OverpaintedOutlineSamples(page, frame, list) > 0);
-                    list.Clip = clip;
+                    list.Background = fill;
+                    frame.Padding = new Thickness(4);
+                    await Idle();
+                    Assert.Equal(0, await OverpaintedOutlineSamples(page, frame, list));
 
                     list.ScrollIntoView(list.Items[^1]); await Idle();
                     var last = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(9));
@@ -115,17 +165,17 @@ public sealed class ExclusionRenderingTests
                     var scrollCenter = new Point(scrollBounds.Left + scrollBounds.Width / 2, scrollBounds.Top + scrollBounds.Height / 2);
                     var scrollHit = Assert.IsAssignableFrom<DependencyObject>(list.InputHitTest(scrollCenter));
                     Assert.Same(scrollbar, Ancestors(scrollHit).Prepend(scrollHit).OfType<ScrollBar>().FirstOrDefault());
-                    Assert.True(list.Clip.FillContains(scrollCenter));
-                    Assert.Equal(178, list.ActualHeight);
-                    Assert.Equal(frame.ActualWidth - 2, list.ActualWidth, 5);
+                    Assert.True(Assert.IsType<RectangleGeometry>(list.Clip).FillContains(scrollCenter));
+                    Assert.Equal(frame.ActualHeight - 10, list.ActualHeight);
+                    Assert.Equal(frame.ActualWidth - 10, list.ActualWidth, 5);
                 }
                 // Clipping the list must not alter the neighbouring editors' accepted insets.
                 foreach (var name in new[] { "SearchTextBox", "ExclusionTextBox" })
                 {
                     var field = Assert.IsType<TextBox>(page.FindName(name));
                     field.Text = "notepad.exe"; await Idle();
-                    Assert.Equal(11, field.GetRectFromCharacterIndex(0).X, 5);
-                    Assert.Equal(36, field.ActualHeight);
+                    Assert.Equal(name == "SearchTextBox" ? 30 : 11, field.GetRectFromCharacterIndex(0).X, 5);
+                    Assert.Equal(28, field.ActualHeight);
                 }
         }
         finally { window.Close(); }

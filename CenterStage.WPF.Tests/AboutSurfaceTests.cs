@@ -19,6 +19,10 @@ public sealed class AboutSurfaceTests
             Assert.Contains("Control", shortcut.Text); Assert.Contains("4 times", shortcut.Text);
             model.Hotkey = "Shift"; model.HotkeyPressCount = 2; await Idle();
             Assert.Contains("Shift", shortcut.Text); Assert.Contains("2 times", shortcut.Text);
+            model.MinimizeToTray = false; await Idle();
+            Assert.Contains("taskbar", page.TrayNote.Text);
+            model.MinimizeToTray = true; await Idle();
+            Assert.Contains("system tray", page.TrayNote.Text);
             var scroll = Assert.IsType<ScrollViewer>(page.FindName("AboutScroll"));
             Assert.True(scroll.ScrollableHeight > 0);
             scroll.ScrollToBottom(); await Idle();
@@ -26,5 +30,5 @@ public sealed class AboutSurfaceTests
             var credit = Assert.IsType<TextBlock>(page.FindName("AboutCredit"));
             var bounds = credit.TransformToAncestor(scroll).TransformBounds(new Rect(credit.RenderSize));
             Assert.InRange(bounds.Bottom, 0, scroll.ViewportHeight + 1);
-        }, width: 400, height: 360);
+        }, width: 400, height: 240);
 }

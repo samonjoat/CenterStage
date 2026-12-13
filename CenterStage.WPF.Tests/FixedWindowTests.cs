@@ -11,7 +11,7 @@ public sealed class FixedWindowTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task MainWindow_Stays720By560_AndRejectsMaximizeThroughAllExposedRoutes(bool maximize) =>
+    public Task MainWindow_Stays544By372_AndRejectsMaximizeThroughAllExposedRoutes(bool maximize) =>
         WithMainWindowAsync(async (window, _) =>
         {
             if (maximize)
@@ -28,12 +28,12 @@ public sealed class FixedWindowTests
             }
             else
             {
-                Assert.Equal(720, window.MinWidth); Assert.Equal(720, window.MaxWidth);
-                Assert.Equal(560, window.MinHeight); Assert.Equal(560, window.MaxHeight);
+                Assert.Equal(544, window.MinWidth); Assert.Equal(544, window.MaxWidth);
+                Assert.Equal(372, window.MinHeight); Assert.Equal(372, window.MaxHeight);
                 window.Width = 1000; window.Height = 800; await Idle();
-                Assert.Equal(720, window.ActualWidth); Assert.Equal(560, window.ActualHeight);
+                Assert.Equal(544, window.ActualWidth); Assert.Equal(372, window.ActualHeight);
                 window.Width = 400; window.Height = 300; await Idle();
-                Assert.Equal(720, window.ActualWidth); Assert.Equal(560, window.ActualHeight);
+                Assert.Equal(544, window.ActualWidth); Assert.Equal(372, window.ActualHeight);
             }
         });
 

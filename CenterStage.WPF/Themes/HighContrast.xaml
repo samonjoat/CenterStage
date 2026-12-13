@@ -61,4 +61,22 @@
     <SolidColorBrush x:Key="Switch.Track.Disabled" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
     <SolidColorBrush x:Key="Switch.Border.Disabled" Color="{DynamicResource {x:Static SystemColors.GrayTextColorKey}}"/>
     <SolidColorBrush x:Key="Switch.Thumb.Disabled" Color="{DynamicResource {x:Static SystemColors.GrayTextColorKey}}"/>
+
+    <SolidColorBrush x:Key="Surface.Chrome" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
+    <SolidColorBrush x:Key="Surface.Soft" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
+    <SolidColorBrush x:Key="Surface.SoftHover" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
+    <SolidColorBrush x:Key="Surface.SoftPressed" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
+    <SolidColorBrush x:Key="Surface.ListSelected" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}"/>
+    <SolidColorBrush x:Key="Text.ListSelected" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}"/>
+    <SolidColorBrush x:Key="Border.Restrained" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
+    <SolidColorBrush x:Key="Border.Subtle" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
+    <SolidColorBrush x:Key="Border.Input" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
+    <SolidColorBrush x:Key="Accent.Hover" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}"/>
+    <SolidColorBrush x:Key="Surface.Pill" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}"/>
+    <SolidColorBrush x:Key="Text.Pill" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}"/>
+    <SolidColorBrush x:Key="Text.OnAccent" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
+    <SolidColorBrush x:Key="Chart.Bar" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
+    <SolidColorBrush x:Key="Chart.Track" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
+    <Thickness x:Key="TrackOutline">1</Thickness>
+    <Style x:Key="SelectedPill" TargetType="Border"/>
 </ResourceDictionary>

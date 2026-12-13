@@ -118,14 +118,14 @@ public sealed class ActivityTimelineSurfaceTests
             await Idle();
             var detail = Assert.Single(Assert.IsType<DockPanel>(chart.Content).Children.OfType<TextBlock>(),
                 text => DockPanel.GetDock(text) == Dock.Bottom);
-            Assert.Equal($"{hour:MMM d, h tt} (local)\n1 centering", detail.Text);
+            Assert.Equal($"{hour:MMM d, h tt} (local) · 1 centering", detail.Text);
             stats.CenteringEvents.Add(new CenteringEvent { Timestamp = hour.AddMinutes(6), WasSuccessful = true });
             clock.AdvancePastThrottle();
             model.UpdateStats(stats);
             await model.PendingTimelineUpdate;
             await Idle();
             Assert.Equal(1, bars.SelectedIndex);
-            Assert.Equal($"{hour:MMM d, h tt} (local)\n2 centerings", detail.Text);
+            Assert.Equal($"{hour:MMM d, h tt} (local) · 2 centerings", detail.Text);
         });
     }
 
@@ -195,7 +195,8 @@ public sealed class ActivityTimelineSurfaceTests
             await Idle();
             var bars = Descendants(chart).OfType<Border>().Where(item => item.Name == "ActivityBar").ToArray();
             Assert.Equal(24, bars.Length);
-            Assert.Equal(75, bars[0].ActualHeight); Assert.Equal(150, bars[1].ActualHeight);
+            Assert.Equal(46, bars[0].ActualHeight); Assert.Equal(92, bars[1].ActualHeight);
+            Assert.All(bars.Skip(2), bar => Assert.Equal(0, bar.ActualHeight));
             Assert.Equal(2, model.ChartMaximum);
             Assert.Equal("3 successful centerings (local time)", model.TimelineSummary);
             chart.Resources.MergedDictionaries.Add(new ResourceDictionary
@@ -212,6 +213,29 @@ public sealed class ActivityTimelineSurfaceTests
             Assert.StartsWith("0 successful", model.TimelineSummary);
         }
         finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task HighContrastRankingBarKeepsEmptyTrackDistinctFromFilledPart() => RunAsync(async () =>
+    {
+        var stats = new CenteringStatistics();
+        stats.ApplicationCounts["one.exe"] = 4;
+        stats.ApplicationCounts["two.exe"] = 1;
+        using var model = new StatisticsViewModel(stats, new FakeClock());
+        await WithStatisticsPageAsync(model, async page =>
+        {
+            page.Resources.MergedDictionaries.Add(new ResourceDictionary
+                { Source = new Uri("/CenterStage;component/Themes/HighContrast.xaml", UriKind.Relative) });
+            await Idle();
+            var progress = Assert.Single(Descendants(page).OfType<ProgressBar>(), bar => bar.Value == 25);
+            var track = Assert.IsType<Grid>(progress.Template.FindName("PART_Track", progress));
+            var fill = Assert.IsType<Border>(progress.Template.FindName("PART_Indicator", progress));
+            var empty = Assert.Single(track.Children.OfType<Border>(), b => b != fill);
+            Assert.Equal(track.ActualWidth / 4, fill.ActualWidth, 4);
+            Assert.Equal(SystemColors.WindowColor, Assert.IsType<SolidColorBrush>(empty.Background).Color);
+            Assert.Equal(SystemColors.WindowTextColor, Assert.IsType<SolidColorBrush>(fill.Background).Color);
+            Assert.Equal(SystemColors.WindowTextColor, Assert.IsType<SolidColorBrush>(empty.BorderBrush).Color);
+        });
     });
 
     [Fact]
@@ -309,8 +333,8 @@ public sealed class ActivityTimelineSurfaceTests
                 var caption = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == label);
                 return Assert.Single(Assert.IsType<StackPanel>(caption.Parent).Children.OfType<TextBlock>(), text => text != caption);
             }
-            var total = ValueFor("Windows Centered");
-            var manual = ValueFor("Manual Centerings");
+            var total = ValueFor("Centered");
+            var manual = ValueFor("Manual");
             Assert.Equal(("5", "2"), (total.Text, manual.Text));
             stats.TotalCenteringAttempts++; stats.SuccessfulCenterings++;
             model.UpdateStats(stats); await Idle();
@@ -328,7 +352,7 @@ public sealed class ActivityTimelineSurfaceTests
         using var model = new StatisticsViewModel(stats, new FakeClock());
         await WithStatisticsPageAsync(model, async page =>
         {
-            var caption = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "Failed Attempts");
+            var caption = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "Failed");
             var value = Assert.Single(Assert.IsType<StackPanel>(caption.Parent).Children.OfType<TextBlock>(), text => text != caption);
             Assert.Equal("2", value.Text);
             stats.TotalCenteringAttempts++; stats.FailedCenterings++;
@@ -374,7 +398,7 @@ public sealed class ActivityTimelineSurfaceTests
                 await Idle();
                 Assert.True(item.IsSelected);
                 Assert.Same(bars.Items[hour], Assert.Single(bars.SelectedItems.Cast<object>()));
-                Assert.Equal($"{day.AddHours(hour):MMM d, h tt} (local)\n{count}", detail.Text);
+                Assert.Equal($"{day.AddHours(hour):MMM d, h tt} (local) · {count}", detail.Text);
             }
         });
     }
@@ -392,7 +416,7 @@ public sealed class ActivityTimelineSurfaceTests
             {
                 bars.SelectedIndex = hour;
                 await Idle();
-                Assert.Equal($"{day.AddHours(hour):MMM d, h tt} (local)\n{count}", detail.Text);
+                Assert.Equal($"{day.AddHours(hour):MMM d, h tt} (local) · {count}", detail.Text);
             }
         });
     }

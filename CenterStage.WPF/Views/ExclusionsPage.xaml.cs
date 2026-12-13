@@ -15,18 +15,14 @@ namespace CenterStage.WPF.Views;
     public partial class ExclusionsPage : System.Windows.Controls.UserControl
     {
         internal Func<IReadOnlyList<string>>? RunningAppsProvider { get; set; }
+        private bool _addingFromPicker;
         private bool _refreshRequested;
         private bool _refreshInProgress;
 
         public ExclusionsPage()
         {
             InitializeComponent();
-            ExclusionTextBox.TextChanged += (_, _) =>
-            {
-                if (RunningAppsComboBox.SelectedItem is string selected && selected != ExclusionTextBox.Text)
-                    RunningAppsComboBox.SelectedIndex = -1;
-                RefreshAddButton();
-            };
+            ExclusionTextBox.TextChanged += (_, _) => RefreshAddButton();
             Loaded += (_, _) => RequestRunningApps();
             Unloaded += (_, _) => _refreshRequested = false;
             DataContextChanged += (_, e) =>
@@ -93,14 +89,11 @@ namespace CenterStage.WPF.Views;
                         .Order(StringComparer.OrdinalIgnoreCase).ToArray();
                     if (!RunningAppsComboBox.Items.Cast<string>().SequenceEqual(available))
                     {
-                        var selected = RunningAppsComboBox.SelectedItem as string;
                         RunningAppsComboBox.ItemsSource = available;
-                        if (selected != null && available.Contains(selected))
-                            RunningAppsComboBox.SelectedItem = selected;
                     }
                     RunningAppsComboBox.IsEnabled = available.Length > 0;
                     RunningAppsComboBox.ToolTip = error ?? (available.Length == 0
-                        ? "No other running applications found" : "Choose an application to fill in its executable name");
+                        ? "No other running applications found" : "Choose an application to exclude it immediately");
                 }
             }
             finally { _refreshInProgress = false; }
@@ -129,8 +122,43 @@ namespace CenterStage.WPF.Views;
 
         private void RunningApps_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (RunningAppsComboBox.SelectedItem is string name)
-                ExclusionTextBox.Text = name;
+            if (_addingFromPicker || RunningAppsComboBox.SelectedItem is not string raw || DataContext is not SettingsViewModel model)
+                return;
+            _addingFromPicker = true;
+            try
+            {
+                var name = ApplicationName.Normalize(raw);
+                if (!ApplicationName.IsValid(raw))
+                    ValidationHintText.Text = "Choose a valid executable name.";
+                else if (model.ExcludedApplications.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    ValidationHintText.Text = $"{name} is already excluded.";
+                else
+                {
+                    RefreshAddButton();
+                    model.AddExclusion(name);
+                    RevealAddedRule(model, name);
+                }
+            }
+            finally
+            {
+                RunningAppsComboBox.SelectedIndex = -1;
+                _addingFromPicker = false;
+            }
+        }
+
+        private void ClearSearch_Click(object sender, System.Windows.RoutedEventArgs e)
+        {
+            SearchTextBox.Clear();
+            SearchTextBox.Focus();
+        }
+
+        private bool RevealAddedRule(SettingsViewModel model, string name)
+        {
+            if (!model.ExcludedApplications.Contains(name, StringComparer.OrdinalIgnoreCase)) return false;
+            SearchTextBox.Clear();
+            ExclusionListBox.SelectedItem = name;
+            ExclusionListBox.ScrollIntoView(name);
+            return true;
         }
 
         private void ExclusionListBox_SizeChanged(object sender, System.Windows.SizeChangedEventArgs e)
@@ -169,7 +197,7 @@ namespace CenterStage.WPF.Views;
             if (DataContext is not SettingsViewModel viewModel || !AddButton.IsEnabled) return;
             var appName = ApplicationName.Normalize(ExclusionTextBox.Text);
             viewModel.AddExclusion(appName);
-            if (viewModel.ExcludedApplications.Contains(appName, StringComparer.OrdinalIgnoreCase))
+            if (RevealAddedRule(viewModel, appName))
                 ExclusionTextBox.Clear();
         }
 

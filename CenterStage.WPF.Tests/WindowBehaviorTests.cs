@@ -26,7 +26,7 @@ public sealed class WindowBehaviorTests
         {
             var page = (FrameworkElement)((ContentControl)window.FindName("PageContent")).Content;
             Assert.Equal(milliseconds, ((Slider)page.FindName("timeoutSlider")).Value);
-            var resume = Assert.IsType<Button>(page.FindName("ResumeButton"));
+            var resume = Assert.IsType<Button>(window.FindName("ResumeButton"));
             Assert.True(resume.IsVisible);
             resume.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Idle();
@@ -156,26 +156,26 @@ public sealed class WindowBehaviorTests
         }, prepare: s => s.UpdateSettings(v => v.HotkeyTimeout = TimeSpan.FromMilliseconds(1000)));
 
     [Fact]
-    public Task PressCountDrag_SavesOnlyOnRelease() =>
+    public Task TapChoice_SavesOnceAndKeepsTimeout() =>
         WithSettingsPageAsync<GeneralSettingsPage>(async (page, _, service) =>
         {
             var timeout = TimeSpan.FromMilliseconds(750);
-            var slider = Assert.IsType<Slider>(page.FindName("pressCountSlider"));
-            int saves = 0;
+            var saves = 0;
             service.OnSettingsChanged += _ => saves++;
-            foreach (var cancel in new[] { true, false })
+            foreach (var count in new[] { 4, 5, 3, 2 })
             {
-                Assert.Equal(2, slider.Value);
-                slider.RaiseEvent(new DragStartedEventArgs(0, 0) { RoutedEvent = Thumb.DragStartedEvent });
-                foreach (var value in new[] { 3d, 4d }) slider.SetCurrentValue(RangeBase.ValueProperty, value);
-                Assert.Equal(0, saves);
-                slider.RaiseEvent(new DragCompletedEventArgs(0, 0, cancel) { RoutedEvent = Thumb.DragCompletedEvent });
+                var choice = Assert.IsType<System.Windows.Controls.RadioButton>(page.FindName("Tap" + count));
+                var provider = Assert.IsAssignableFrom<System.Windows.Automation.Provider.ISelectionItemProvider>(
+                    Peer(choice).GetPattern(System.Windows.Automation.Peers.PatternInterface.SelectionItem));
+                var before = saves;
+                provider.Select();
+                provider.Select();
                 await Idle();
                 using var reopened = new SettingsService(service.SettingsPath);
                 var saved = reopened.LoadSettings();
-                Assert.Equal(cancel ? 2 : 4, saved.HotkeyPressCount);
+                Assert.Equal(count, saved.HotkeyPressCount);
                 Assert.Equal(timeout, saved.HotkeyTimeout);
-                Assert.Equal(cancel ? 0 : 1, saves);
+                Assert.Equal(before + 1, saves);
             }
         }, prepare: s => s.UpdateSettings(v => { v.HotkeyPressCount = 2; v.HotkeyTimeout = TimeSpan.FromMilliseconds(750); }));
 

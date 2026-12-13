@@ -52,7 +52,7 @@ public class SystemTrayManager : IDisposable
             var settingsItem = new ToolStripMenuItem("Open Settings");
             settingsItem.Click += (_, _) => ShowSettingsWindow(navigateToGeneral: true);
 
-            _debugLoggingItem = new ToolStripMenuItem("File logging")
+            _debugLoggingItem = new ToolStripMenuItem("Diagnostic logging")
             {
                 Checked = _debugFileLogger.IsEnabled,
                 CheckOnClick = true,
@@ -152,7 +152,7 @@ public class SystemTrayManager : IDisposable
         try { await FileLoggingChange.ApplyAsync(_debugFileLogger, item.Checked, _serviceProvider); }
         catch (Exception ex)
         {
-            if (!_disposed) FormsMessageBox.Show(ex.Message, "File logging", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!_disposed) FormsMessageBox.Show(ex.Message, "Diagnostic logging", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally
         {

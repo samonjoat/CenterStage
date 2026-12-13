@@ -1,46 +1,65 @@
 <UserControl x:Class="CenterStage.WPF.Views.AboutPage" x:Name="AboutRoot"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
              xmlns:services="clr-namespace:CenterStage.WPF.Services"
              Background="{DynamicResource Surface.Window}">
     <ScrollViewer x:Name="AboutScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24">
-            <TextBlock Text="About" AutomationProperties.HeadingLevel="Level1" Style="{StaticResource TitleText}" Margin="0,0,0,20"/>
-            <Border Style="{StaticResource CardSurface}">
-                <StackPanel>
-                    <Grid Margin="0,0,0,16">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Image x:Name="AboutAppIcon" Source="{x:Static services:AppBranding.Icon}" Width="40" Height="40" Margin="0,0,14,0"
-                               VerticalAlignment="Center" IsHitTestVisible="False" Focusable="False" RenderOptions.BitmapScalingMode="HighQuality"/>
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Text="CenterStage" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary}"/>
-                            <TextBlock x:Name="AboutVersion" Text="{Binding DisplayVersion, ElementName=AboutRoot}"
-                                       Style="{StaticResource CaptionText}" Margin="0,4,0,0"/>
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock Text="Keep new windows centered, or center the active window with a shortcut."
-                               Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
+        <StackPanel Margin="16,15,16,12" VerticalAlignment="Center">
+            <DockPanel Margin="0,0,0,12">
+                <Border Style="{StaticResource QuietPanelStyle}" Width="48" Height="48" CornerRadius="12" Margin="0,0,13,0">
+                    <Image x:Name="AboutAppIcon" Source="{x:Static services:AppBranding.Icon}" Width="32" Height="32"
+                           IsHitTestVisible="False" Focusable="False" RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="CenterStage" AutomationProperties.HeadingLevel="Level1" FontSize="20" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="AboutVersion" Text="{Binding DisplayVersion, ElementName=AboutRoot}" Style="{StaticResource CaptionText}"/>
                 </StackPanel>
+            </DockPanel>
+            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Border.Subtle}" Padding="0,9">
+                <DockPanel>
+                    <md:PackIcon Kind="KeyboardOutline" Margin="0,1,10,0" Foreground="{DynamicResource Text.Muted}"/>
+                    <StackPanel>
+                        <TextBlock Text="Center a window" AutomationProperties.HeadingLevel="Level2" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                        <TextBlock x:Name="AboutShortcut" Text="{Binding HotkeySummaryText}" Style="{StaticResource CaptionText}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
             </Border>
-            <Border Style="{StaticResource CardSurface}">
-                <StackPanel>
-                    <TextBlock Text="CENTER A WINDOW" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
-                    <TextBlock x:Name="AboutShortcut" Text="{Binding HotkeySummaryText}" Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
-                    <TextBlock Text="Change the key, press count and timing in General. Use Exclusions to leave selected apps out of automatic centering."
-                               Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                    <TextBlock Text="KEEP IT RUNNING IN THE TRAY" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Margin="0,20,0,12"/>
-                    <TextBlock Text="Closing this window keeps CenterStage running in the tray. Choose Open Settings from the tray menu to bring it back, or Exit to stop the app."
-                               Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
-                </StackPanel>
+            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Border.Subtle}" Padding="0,9">
+                <DockPanel>
+                    <md:PackIcon Kind="WindowMinimize" Margin="0,1,10,0" Foreground="{DynamicResource Text.Muted}"/>
+                    <StackPanel>
+                        <TextBlock Text="System tray" AutomationProperties.HeadingLevel="Level2" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                        <TextBlock x:Name="TrayNote" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+                                    <Setter Property="Text" Value="Minimizes to the taskbar. Close to tray and use Open Settings to return."/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MinimizeToTray}" Value="True">
+                                            <Setter Property="Text" Value="Minimizes to the system tray. Choose Open Settings from the tray menu to return."/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </DockPanel>
             </Border>
-            <Border Style="{StaticResource CardSurface}">
-                <StackPanel>
-                    <TextBlock Text="YOUR WORKSPACE, YOUR SETTINGS" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
-                    <TextBlock Text="Settings and activity history are stored locally on this computer. File logging is optional. View logs, activity and logging controls in Diagnostics."
-                               Style="{StaticResource BodyText}" TextWrapping="Wrap"/>
-                </StackPanel>
+            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Border.Subtle}" Padding="0,9">
+                <DockPanel>
+                    <md:PackIcon Kind="FolderOutline" Margin="0,1,10,0" Foreground="{DynamicResource Text.Muted}"/>
+                    <StackPanel>
+                        <TextBlock Text="Local data" AutomationProperties.HeadingLevel="Level2" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                        <TextBlock Text="%APPDATA%\CenterStage" Style="{StaticResource CaptionText}" FontFamily="{StaticResource Font.Mono}"/>
+                    </StackPanel>
+                </DockPanel>
             </Border>
-            <TextBlock x:Name="AboutCredit" Text="Created by SJ" Style="{StaticResource CaptionText}" Margin="0,0,0,4"/>
+            <DockPanel Margin="0,9,0,0">
+                <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}" CornerRadius="5" Padding="8,3">
+                    <TextBlock Text="MIT License" FontWeight="SemiBold" Style="{StaticResource CaptionText}"/>
+                </Border>
+                <TextBlock x:Name="AboutCredit" Text="Created by SJ" Style="{StaticResource CaptionText}" VerticalAlignment="Center"/>
+            </DockPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

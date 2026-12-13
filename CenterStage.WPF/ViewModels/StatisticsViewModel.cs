@@ -84,7 +84,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
             var maximum = top.Count == 0 ? 0 : top[0].Value;
             return top.Select(pair => new AppStatistic
             {
-                AppName = ApplicationName.DisplayName(pair.Key), Icon = Icons.GetValueOrDefault(pair.Key, "Application"),
+                AppName = ApplicationName.DisplayName(pair.Key), Executable = ApplicationName.Normalize(pair.Key),
                 Count = pair.Value, MaxCount = maximum
             }).ToList();
         }
@@ -145,19 +145,6 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(TimelineSummary));
     }
 
-    private static readonly Dictionary<string, string> Icons = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["chrome.exe"] = "GoogleChrome", ["msedge.exe"] = "MicrosoftEdge",
-        ["firefox.exe"] = "Firefox", ["code.exe"] = "MicrosoftVisualStudioCode",
-        ["notepad.exe"] = "NoteText", ["calc.exe"] = "Calculator",
-        ["winword.exe"] = "MicrosoftWord", ["excel.exe"] = "MicrosoftExcel",
-        ["powerpnt.exe"] = "MicrosoftPowerpoint", ["devenv.exe"] = "MicrosoftVisualStudio",
-        ["explorer.exe"] = "Folder", ["mstsc.exe"] = "RemoteDesktop",
-        ["teams.exe"] = "MicrosoftTeams", ["discord.exe"] = "Discord",
-        ["slack.exe"] = "Slack", ["spotify.exe"] = "Spotify", ["vlc.exe"] = "Vlc",
-        ["photoshop.exe"] = "AdobePhotoshop", ["cmd.exe"] = "Console",
-        ["powershell.exe"] = "Powershell", ["pwsh.exe"] = "Powershell"
-    };
     public event PropertyChangedEventHandler? PropertyChanged;
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
@@ -175,7 +162,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
 public sealed class AppStatistic
 {
     public string AppName { get; set; } = string.Empty;
-    public string Icon { get; set; } = string.Empty;
+    public string Executable { get; set; } = string.Empty;
     public int Count { get; set; }
     public int MaxCount { get; set; }
     public double ProgressPercentage => MaxCount > 0 ? Count * 100.0 / MaxCount : 0;

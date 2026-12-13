@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Controls.Primitives;
 using CenterStage.WPF.ViewModels;
 
@@ -9,7 +11,6 @@ public partial class GeneralSettingsPage : System.Windows.Controls.UserControl
     public GeneralSettingsPage()
     {
         InitializeComponent();
-        HotkeyComboBox.ItemsSource = new[] { "Shift", "Control" };
         Unloaded += (_, _) => (DataContext as SettingsViewModel)?.FinishShortcutDrag(true);
     }
 
@@ -22,6 +23,17 @@ public partial class GeneralSettingsPage : System.Windows.Controls.UserControl
     private void RepairStartup_Click(object sender, RoutedEventArgs e) =>
         (DataContext as SettingsViewModel)?.RepairStartup();
 
-    private void Resume_Click(object sender, RoutedEventArgs e) =>
-        (DataContext as SettingsViewModel)?.Resume();
+    private void Try_Click(object sender, RoutedEventArgs e)
+    {
+        DoubleAnimation? Snap(double from) => SystemParameters.ClientAreaAnimation
+            ? new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(560))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            }
+            : null;
+
+        PreviewOffset.BeginAnimation(TranslateTransform.XProperty, Snap(-38));
+        PreviewOffset.BeginAnimation(TranslateTransform.YProperty, Snap(-12));
+    }
 }

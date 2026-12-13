@@ -2,14 +2,14 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- Surfaces -->
-    <SolidColorBrush x:Key="Surface.Window" Color="#FFFAFAFA"/>
+    <SolidColorBrush x:Key="Surface.Window" Color="#FFFFFFFF"/>
     <SolidColorBrush x:Key="Surface.Card" Color="#FFFFFFFF"/>
-    <SolidColorBrush x:Key="App.SurfaceAlt" Color="#FFF4F4F4"/>
-    <SolidColorBrush x:Key="Accent" Color="#FF111111"/>
+    <SolidColorBrush x:Key="App.SurfaceAlt" Color="#FFF5F5F5"/>
+    <SolidColorBrush x:Key="Accent" Color="#FF1A1A1A"/>
 
     <!-- Text -->
-    <SolidColorBrush x:Key="Text.Primary" Color="#FF111111"/>
-    <SolidColorBrush x:Key="Text.Muted" Color="#FF444444"/>
+    <SolidColorBrush x:Key="Text.Primary" Color="#FF141414"/>
+    <SolidColorBrush x:Key="Text.Muted" Color="#FF5C5C5C"/>
 
     <!-- Buttons -->
     <SolidColorBrush x:Key="BtnBg" Color="#FFFAFAFA"/>
@@ -19,13 +19,13 @@
     <SolidColorBrush x:Key="BtnPressed" Color="#FFE0E0E0"/>
     <SolidColorBrush x:Key="BtnFocus" Color="#FF2E2E2E"/>
     <SolidColorBrush x:Key="BtnDisabledFg" Color="#FF666666"/>
-    <SolidColorBrush x:Key="BtnDisabledBg" Color="#80FFFFFF"/>
+    <SolidColorBrush x:Key="BtnDisabledBg" Color="#FFF5F5F5"/>
     <SolidColorBrush x:Key="BtnDangerBg" Color="#FF111111"/>
 
     <!-- Borders & Separators -->
     <SolidColorBrush x:Key="Border.Default" Color="#FFCCCCCC"/>
     <SolidColorBrush x:Key="Border.Strong" Color="#FF666666"/>
-    <SolidColorBrush x:Key="Separator.DefaultBrush" Color="#FFE0E0E0"/>
+    <SolidColorBrush x:Key="Separator.DefaultBrush" Color="#FFE5E5E5"/>
     <SolidColorBrush x:Key="Brush.Focus.Inner" Color="#FFFFFFFF"/>
     <SolidColorBrush x:Key="Brush.Focus.Outer" Color="#FF444444"/>
 
@@ -40,10 +40,10 @@
     <!-- Navigation & Title Bar -->
     <SolidColorBrush x:Key="Nav.Selected" Color="#FF000000"/>
     <SolidColorBrush x:Key="Nav.Selected.Text" Color="#FFFFFFFF"/>
-    <SolidColorBrush x:Key="TitleBar.Background" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="TitleBar.Background" Color="#FFF5F5F5"/>
     <SolidColorBrush x:Key="TitleBar.Foreground" Color="#FF111111"/>
     <SolidColorBrush x:Key="TitleBar.CloseButtonForeground" Color="#FFFFFFFF"/>
-    <SolidColorBrush x:Key="TitleBar.ButtonHover" Color="#FFF4F4F4"/>
+    <SolidColorBrush x:Key="TitleBar.ButtonHover" Color="#FFECECEC"/>
     <SolidColorBrush x:Key="TitleBar.ButtonPressed" Color="#FFE0E0E0"/>
     <SolidColorBrush x:Key="TitleBar.CloseButtonHover" Color="#FFE81123"/>
     <SolidColorBrush x:Key="TitleBar.CloseButtonPressed" Color="#FFC50F1F"/>
@@ -54,11 +54,33 @@
     <SolidColorBrush x:Key="Switch.Track.OffPressed" Color="#FFC7C7C7"/>
     <SolidColorBrush x:Key="Switch.Border.Off" Color="#FF767676"/>
     <SolidColorBrush x:Key="Switch.Thumb.Off" Color="#FF555555"/>
-    <SolidColorBrush x:Key="Switch.Track.On" Color="#FF111111"/>
+    <SolidColorBrush x:Key="Switch.Track.On" Color="#FF1A1A1A"/>
     <SolidColorBrush x:Key="Switch.Track.OnHover" Color="#FF2E2E2E"/>
     <SolidColorBrush x:Key="Switch.Track.OnPressed" Color="#FF000000"/>
     <SolidColorBrush x:Key="Switch.Thumb.On" Color="#FFFFFFFF"/>
     <SolidColorBrush x:Key="Switch.Track.Disabled" Color="#FFEEEEEE"/>
     <SolidColorBrush x:Key="Switch.Border.Disabled" Color="#FFB0B0B0"/>
     <SolidColorBrush x:Key="Switch.Thumb.Disabled" Color="#FFA0A0A0"/>
+
+    <SolidColorBrush x:Key="Surface.Chrome" Color="#FFF5F5F5"/>
+    <SolidColorBrush x:Key="Surface.Soft" Color="#FFECECEC"/>
+    <SolidColorBrush x:Key="Surface.SoftHover" Color="#FFE2E2E2"/>
+    <SolidColorBrush x:Key="Surface.SoftPressed" Color="#FFD8D8D8"/>
+    <SolidColorBrush x:Key="Surface.ListSelected" Color="#FFE5E5E5"/>
+    <SolidColorBrush x:Key="Text.ListSelected" Color="#FF141414"/>
+    <SolidColorBrush x:Key="Border.Restrained" Color="#00000000"/>
+    <SolidColorBrush x:Key="Border.Subtle" Color="#FFE5E5E5"/>
+    <SolidColorBrush x:Key="Border.Input" Color="#FFD4D4D4"/>
+    <SolidColorBrush x:Key="Accent.Hover" Color="#FF2E2E2E"/>
+    <SolidColorBrush x:Key="Surface.Pill" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="Text.Pill" Color="#FF141414"/>
+    <SolidColorBrush x:Key="Text.OnAccent" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="Chart.Bar" Color="#FF808080"/>
+    <SolidColorBrush x:Key="Chart.Track" Color="#FFECECEC"/>
+    <Thickness x:Key="TrackOutline">0</Thickness>
+    <Style x:Key="SelectedPill" TargetType="Border">
+        <Setter Property="Effect">
+            <Setter.Value><DropShadowEffect BlurRadius="2" Direction="270" ShadowDepth="1" Opacity="0.10"/></Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>
