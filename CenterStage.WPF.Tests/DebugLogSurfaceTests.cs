@@ -20,6 +20,9 @@ public sealed class DebugLogSurfaceTests : IDisposable
 {
     private readonly TempDir _dir = new(create: true);
 
+    private static string Messages(DebugLogsPage page) => string.Join("\n",
+        Descendants(page.LogRows).OfType<TextBox>().Where(box => box.Name == "LogMessage").Select(box => box.Text));
+
     private async Task<string> WriteLogAsync(string name, string content)
     {
         var path = _dir.File(name);
@@ -45,22 +48,24 @@ public sealed class DebugLogSurfaceTests : IDisposable
                 var model = Assert.IsType<DebugLogViewModel>(surface.DataContext);
                 await model.PendingRead.WaitAsync(TimeSpan.FromSeconds(5), token);
                 await Dispatcher.Yield(DispatcherPriority.Background);
-                var text = Assert.IsType<TextBox>(surface.FindName("LogTextBox"));
-                Assert.Contains("information marker", text.Text);
-                var fullText = text.Text;
+                Assert.Contains("information marker", Messages(surface));
+                Assert.Contains(Descendants(surface).OfType<TextBlock>(), item => item.Text == "INFO");
+                Assert.Contains(Descendants(surface).OfType<TextBlock>(), item => item.Text == "ERR");
+                Assert.Contains(Descendants(surface).OfType<TextBlock>(), item => item.Text == "12:34:56");
+                var fullText = Messages(surface);
                 Assert.Contains("error marker", fullText);
                 Assert.Contains("Fixture.Stack()", fullText);
                 var filter = Assert.IsType<ComboBox>(surface.FindName("LogLevelFilter"));
                 filter.SelectedItem = filter.Items.Cast<ComboBoxItem>().Single(item => Equals(item.Content, "Error"));
                 await model.PendingRead.WaitAsync(TimeSpan.FromSeconds(5), token);
                 await Dispatcher.Yield(DispatcherPriority.Background);
-                Assert.Contains("error marker", text.Text);
-                Assert.Contains("Fixture.Stack()", text.Text);
-                Assert.DoesNotContain("information marker", text.Text);
+                Assert.Contains("error marker", Messages(surface));
+                Assert.Contains("Fixture.Stack()", Messages(surface));
+                Assert.DoesNotContain("information marker", Messages(surface));
                 filter.SelectedItem = filter.Items.Cast<ComboBoxItem>().Single(item => Equals(item.Content, "All Levels"));
                 await model.PendingRead.WaitAsync(TimeSpan.FromSeconds(5), token);
                 await Idle();
-                Assert.Equal(fullText, text.Text);
+                Assert.Equal(fullText, Messages(surface));
                 window.Content = null;
                 await Idle();
                 Assert.False(model.CanRefresh);
@@ -88,18 +93,17 @@ public sealed class DebugLogSurfaceTests : IDisposable
         var path = await WriteLogAsync("refresh.log", DebugLogReaderTests.Entry("Information", "first marker") + "\n");
         await WithLogPageAsync(new FakeDebugFileLogger(path), async (surface, model) =>
         {
-            var text = Assert.IsType<TextBox>(surface.FindName("LogTextBox"));
-            Assert.Contains("first marker", text.Text);
+            Assert.Contains("first marker", Messages(surface));
             await File.AppendAllTextAsync(path, DebugLogReaderTests.Entry("Information", "second marker") + "\n", token);
-            Assert.DoesNotContain("second marker", text.Text);
+            Assert.DoesNotContain("second marker", Messages(surface));
             var button = LogicalChildren(surface).OfType<Button>().Single(b => Equals(b.Content, "Refresh"));
             ((IInvokeProvider)new ButtonAutomationPeer(button)).Invoke();
             await Idle();
             await model.PendingRead.WaitAsync(TimeSpan.FromSeconds(5), token);
             await Idle();
-            Assert.Contains("second marker", text.Text);
-            Assert.True(text.Text.IndexOf("first marker", StringComparison.Ordinal) >= 0 &&
-                text.Text.IndexOf("first marker", StringComparison.Ordinal) < text.Text.IndexOf("second marker", StringComparison.Ordinal));
+            Assert.Contains("second marker", Messages(surface));
+            Assert.True(Messages(surface).IndexOf("first marker", StringComparison.Ordinal) >= 0 &&
+                Messages(surface).IndexOf("first marker", StringComparison.Ordinal) < Messages(surface).IndexOf("second marker", StringComparison.Ordinal));
         });
     }
 
@@ -109,7 +113,7 @@ public sealed class DebugLogSurfaceTests : IDisposable
         var path = await WriteLogAsync("readonly.log", DebugLogReaderTests.Entry("Information", "original message"));
         await WithLogPageAsync(new FakeDebugFileLogger(path), (surface, _) =>
         {
-            var text = Assert.IsType<TextBox>(surface.FindName("LogTextBox"));
+            var text = Assert.Single(Descendants(surface.LogRows).OfType<TextBox>(), box => box.Name == "LogMessage");
             var peer = Assert.IsType<TextBoxAutomationPeer>(UIElementAutomationPeer.CreatePeerForElement(text));
             var provider = Assert.IsAssignableFrom<IValueProvider>(peer.GetPattern(PatternInterface.Value));
             var original = provider.Value;
@@ -228,17 +232,16 @@ public sealed class DebugLogSurfaceTests : IDisposable
             Assert.Null(surface.FindName("LogPathText"));
             var location = Assert.IsType<Button>(surface.FindName("OpenFolderButton"));
             Assert.Equal("Folder", location.Content);
-            var messages = Assert.IsType<TextBox>(surface.FindName("LogTextBox"));
             Assert.Equal(first, model.DisplayPath);
             Assert.Equal(first, Assert.IsType<string>(location.ToolTip));
-            Assert.Contains("first marker", messages.Text);
+            Assert.Contains("first marker", Messages(surface));
             logger.CurrentPath = second;
             await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5), token);
             await Idle();
             Assert.Equal(second, model.DisplayPath);
             Assert.Equal(second, Assert.IsType<string>(location.ToolTip));
-            Assert.Contains("second marker", messages.Text);
-            Assert.DoesNotContain("first marker", messages.Text);
+            Assert.Contains("second marker", Messages(surface));
+            Assert.DoesNotContain("first marker", Messages(surface));
         });
     }
 
@@ -249,13 +252,12 @@ public sealed class DebugLogSurfaceTests : IDisposable
         var path = await WriteLogAsync("messages.log", string.Empty);
         await WithLogPageAsync(new FakeDebugFileLogger(path), async (surface, model) =>
         {
-            var text = Assert.IsType<TextBox>(surface.FindName("LogTextBox"));
-            var peer = Assert.IsType<TextBoxAutomationPeer>(UIElementAutomationPeer.CreatePeerForElement(text));
+            var peer = Peer(surface.LogRows);
             Assert.Equal("Diagnostic log contents", peer.GetName());
             await File.AppendAllTextAsync(path, DebugLogReaderTests.Entry("Information", "message marker"), token);
             await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5), token);
             await Idle();
-            Assert.Contains("message marker", text.Text);
+            Assert.Contains("message marker", Messages(surface));
             Assert.Equal("Diagnostic log contents", peer.GetName());
         });
     }
@@ -290,12 +292,21 @@ public sealed class DebugLogSurfaceTests : IDisposable
             Assert.True(copy.IsEnabled);
             string? copied = null;
             page.CopyText = value => copied = value;
+            page.LogRows.SelectedIndex = 1;
+            await Idle();
+            Assert.True(System.Windows.Input.ApplicationCommands.Copy.CanExecute(null, page.LogRows));
+            System.Windows.Input.ApplicationCommands.Copy.Execute(null, page.LogRows);
+            Assert.Equal(DebugLogReaderTests.Entry("Error", "visible") + Environment.NewLine +
+                "   at Fixture.Stack()" + Environment.NewLine, copied);
+            copy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Contains("hidden", copied);
+            Assert.Contains("visible", copied);
             var filter = page.LogLevelFilter;
             filter.SelectedItem = filter.Items.Cast<ComboBoxItem>().Single(i => Equals(i.Content, "Error"));
             await viewer.PendingRead; await Idle();
             ((IInvokeProvider)Peer(copy).GetPattern(PatternInterface.Invoke)!).Invoke();
             await Idle();
-            Assert.Equal(page.LogTextBox.Text, copied);
+            Assert.Equal(viewer.Content, copied);
             Assert.Contains("visible", copied);
             Assert.Contains("Fixture.Stack()", copied);
             Assert.DoesNotContain("hidden", copied);
@@ -312,11 +323,12 @@ public sealed class DebugLogSurfaceTests : IDisposable
             page.FileLoggingSwitch.IsChecked = false;
             await page.PendingFileLoggingChange; await Idle();
             Assert.False(copy.IsEnabled);
-            Assert.Contains("Enable logging below", page.LogTextBox.Text);
+            Assert.Equal("0 entries · Logging off", page.StatusText.Text);
+            Assert.Contains("Enable logging below", page.EmptyLog.Text);
             page.FileLoggingSwitch.IsChecked = true;
             await page.PendingFileLoggingChange; await Idle();
             Assert.True(copy.IsEnabled);
-            Assert.Contains("visible", page.LogTextBox.Text);
+            Assert.Contains("visible", Messages(page));
         });
     }
 

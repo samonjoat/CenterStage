@@ -5,7 +5,19 @@ using Microsoft.Extensions.Logging;
 
 namespace CenterStage.WPF.Services;
 
-internal sealed record DebugLogSnapshot(string Text, int Entries, int VisibleEntries, int Lines, bool Truncated, bool DisplayLimited = false);
+internal sealed record DebugLogSnapshot(string Text, int Entries, int VisibleEntries, int Lines, bool Truncated, bool DisplayLimited = false)
+{
+    public IReadOnlyList<LogRow> Rows { get; init; } = [];
+}
+
+// Reference identity keeps identical entries independently selectable.
+internal sealed class LogRow(string time, string level, string message, string original)
+{
+    public string Time { get; } = time;
+    public string Level { get; } = level;
+    public string Message { get; } = message;
+    public string Original { get; } = original;
+}
 
 /// <summary>Reads a bounded point-in-time excerpt and keeps multiline records together.</summary>
 internal sealed class DebugLogReader
@@ -46,8 +58,10 @@ internal sealed class DebugLogReader
         var result = new StringBuilder();
         var prefix = new StringBuilder();
         var entry = new StringBuilder();
-        var retained = new Queue<(string Text, int Lines)>();
+        var retained = new Queue<(string Text, int Lines, LogLevel Level, int Offset)>();
         using var lines = new StringReader(text);
+        var currentLevel = LogLevel.None;
+        var messageStart = 0;
         var hasHeader = false;
         var matching = false;
         var entries = 0;
@@ -57,9 +71,11 @@ internal sealed class DebugLogReader
         while (lines.ReadLine() is { } line)
         {
             cancellation.ThrowIfCancellationRequested();
-            if (TryHeader(line, out var header))
+            if (TryHeader(line, out var header, out var offset))
             {
                 CompleteEntry();
+                currentLevel = header;
+                messageStart = offset;
                 hasHeader = true;
                 entries++;
                 matching = level == null || level == header;
@@ -76,21 +92,41 @@ internal sealed class DebugLogReader
         CompleteEntry();
         var limited = matches > MaximumVisibleEntries;
         var displayedLines = 0;
-        if (!limited) { result.Append(prefix); displayedLines += prefixLines; }
-        foreach (var record in retained) { result.Append(record.Text); displayedLines += record.Lines; }
-        return new(result.ToString(), entries, retained.Count, displayedLines, truncated, limited);
+        var rows = new List<LogRow>();
+        if (!limited && prefixLines != 0)
+        {
+            var raw = prefix.ToString();
+            result.Append(raw);
+            displayedLines += prefixLines;
+            rows.Add(new("", "", raw.TrimEnd('\r', '\n'), raw));
+        }
+        foreach (var record in retained)
+        {
+            result.Append(record.Text);
+            displayedLines += record.Lines;
+            var tag = record.Level switch
+            {
+                LogLevel.Trace => "TRC", LogLevel.Debug => "DBG", LogLevel.Information => "INFO",
+                LogLevel.Warning => "WARN", LogLevel.Error => "ERR", LogLevel.Critical => "CRT",
+                _ => throw new InvalidOperationException("Unrecognized log level")
+            };
+            rows.Add(new(record.Text.Substring(12, 8), tag,
+                record.Text[record.Offset..^Environment.NewLine.Length], record.Text));
+        }
+        return new(result.ToString(), entries, retained.Count, displayedLines, truncated, limited) { Rows = rows };
 
         void CompleteEntry()
         {
             if (entryLines == 0) return;
-            retained.Enqueue((entry.ToString(), entryLines));
+            retained.Enqueue((entry.ToString(), entryLines, currentLevel, messageStart));
             if (retained.Count > MaximumVisibleEntries) retained.Dequeue();
             entry.Clear(); entryLines = 0;
         }
     }
 
-    private static bool TryHeader(string line, out LogLevel level)
+    private static bool TryHeader(string line, out LogLevel level, out int offset)
     {
+        offset = 0;
         level = default;
         if (line.Length < 33 || line[0] != '[' || line[24] != ']' || line[25] != ' ' || line[26] != '[') return false;
         if (!DateTime.TryParseExact(line.AsSpan(1, 23), "yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture,
@@ -100,6 +136,9 @@ internal sealed class DebugLogReader
             level is < LogLevel.Trace or >= LogLevel.None ||
             !line.AsSpan(27, end - 27).Equals(level.ToString(), StringComparison.OrdinalIgnoreCase)) return false;
         if (line.Length <= end + 3 || line[end + 1] != ' ' || line[end + 2] != '[') return false;
-        return line.IndexOf("] ", end + 3, StringComparison.Ordinal) >= 0;
+        var categoryEnd = line.IndexOf("] ", end + 3, StringComparison.Ordinal);
+        if (categoryEnd < 0) return false;
+        offset = categoryEnd + 2;
+        return true;
     }
 }

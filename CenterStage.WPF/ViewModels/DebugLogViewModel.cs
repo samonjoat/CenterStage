@@ -41,6 +41,8 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public string Content => _content;
+    public IReadOnlyList<LogRow> Rows { get; private set; } = [];
+    public string EmptyMessage { get; private set; } = "";
     public string Status => _status;
     public string DisplayPath => _path ?? "No log file active";
     public string? LogFolderPath => ResolveFolder(_path);
@@ -96,8 +98,14 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                         _path = request.Path;
                         CanOpenFolder = folderExists;
                         _hasVisibleEntries = result?.VisibleEntries > 0 && !string.IsNullOrEmpty(result.Text);
-                        _content = result?.Text ?? "Diagnostic logging is off.\nTurn on Enable logging below to record events.";
-                        _status = result == null ? "No active log file" :
+                        var loggingOff = _logger?.IsEnabled != true;
+                        _content = result?.Text ?? (loggingOff
+                            ? "Diagnostic logging is off.\nTurn on Enable logging below to record events."
+                            : "No active log file");
+                        Rows = result?.Rows ?? [];
+                        EmptyMessage = result == null ? _content : Rows.Count > 0 ? "" :
+                            result.Entries > 0 ? "No matching entries" : "No log entries yet.";
+                        _status = result == null ? (loggingOff ? "0 entries · Logging off" : "No active log file") :
                             (request.Level == null && result.Entries == result.VisibleEntries
                                 ? $"{result.Entries:N0} {(result.Entries == 1 ? "entry" : "entries")}"
                                 : $"{result.VisibleEntries:N0} of {result.Entries:N0} entries") +
@@ -120,7 +128,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                         {
                             if (!Current(request)) return;
                             if (!SessionMatches(request)) return;
-                            _path = request.Path; _content = "";
+                            _path = request.Path; _content = ""; Rows = []; EmptyMessage = "";
                             CanOpenFolder = folderExists;
                             _status = "Could not load log: " + ex.Message;
                             OnPropertyChanged(null);
@@ -157,7 +165,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
         _clearing = false;
         if (result.Status == DebugLogClearStatus.Cleared)
         {
-            _content = "";
+            _content = ""; Rows = []; EmptyMessage = "";
             await RefreshAsync("Log clear completed.");
         }
         else

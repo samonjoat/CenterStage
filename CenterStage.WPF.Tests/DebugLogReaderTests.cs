@@ -145,7 +145,12 @@ public sealed class DebugLogReaderTests : IDisposable
 
         Assert.Equal(text, fragmented.Text);
         Assert.Equal(2, fragmented.Entries);
-        Assert.Equal(baseline, fragmented);
+        Assert.Equal(baseline with { Rows = fragmented.Rows }, fragmented);
+        Assert.Equal(baseline.Rows.Select(row => (row.Time, row.Level, row.Message, row.Original)),
+            fragmented.Rows.Select(row => (row.Time, row.Level, row.Message, row.Original)));
+        Assert.Equal(new[] { ("12:34:56", "INFO", "first"), ("12:34:56", "ERR", "界 final") },
+            fragmented.Rows.Select(row => (row.Time, row.Level, row.Message)));
+        Assert.Equal(text, string.Concat(fragmented.Rows.Select(row => row.Original)));
     }
 
     private sealed class OneByteStream(byte[] bytes) : MemoryStream(bytes)

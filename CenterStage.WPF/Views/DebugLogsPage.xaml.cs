@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using CenterStage.Core.Services;
 using CenterStage.WPF.ViewModels;
+using CenterStage.WPF.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CenterStage.WPF.Views;
@@ -106,9 +107,25 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
         if (_viewer is not { CanCopy: true } viewer) return;
+        CopyEntries(viewer, viewer.Content);
+    }
+
+    private void CanCopyRows(object sender, System.Windows.Input.CanExecuteRoutedEventArgs e) =>
+        e.CanExecute = _viewer?.CanCopy == true && LogRows.SelectedItems.Count > 0;
+
+    private void CopyRows(object sender, System.Windows.Input.ExecutedRoutedEventArgs e)
+    {
+        if (_viewer is not { CanCopy: true } viewer) return;
+        var selected = LogRows.SelectedItems.Cast<LogRow>().ToHashSet();
+        CopyEntries(viewer, string.Concat(viewer.Rows.Where(selected.Contains).Select(row => row.Original)));
+        e.Handled = true;
+    }
+
+    private void CopyEntries(DebugLogViewModel viewer, string text)
+    {
         try
         {
-            CopyText(LogTextBox.Text);
+            CopyText(text);
             viewer.ReportAction("Copied visible log entries.");
         }
         catch (ExternalException)
