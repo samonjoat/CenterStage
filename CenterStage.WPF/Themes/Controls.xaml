@@ -119,6 +119,16 @@
         </Setter>
     </Style>
 
+    <DataTemplate x:Key="IconButtonLabel">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <md:PackIcon Kind="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"
+                         Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center"
+                         Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+            <AccessText Text="{Binding}" VerticalAlignment="Center"
+                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+        </StackPanel>
+    </DataTemplate>
+
     <!-- String labels follow their button's typography and retain keyboard mnemonics. -->
     <Style x:Key="ButtonLabelPresenter" TargetType="ContentPresenter">
         <Style.Resources>

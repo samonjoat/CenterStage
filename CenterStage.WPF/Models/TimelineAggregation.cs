@@ -26,12 +26,7 @@ internal static class TimelineAggregation
         return counts.Select((count, index) =>
         {
             var time = period == TimePeriod.Today ? start.AddHours(index) : start.AddDays(index);
-            var label = period switch
-            {
-                TimePeriod.Today => time.Hour % 6 == 0 ? time.Hour.ToString() : " ",
-                TimePeriod.Week => time.ToString("ddd"),
-                _ => time.Day % 5 == 0 || time.Day == 1 ? time.Day.ToString() : " "
-            };
+            var label = time.ToString(period == TimePeriod.Today ? "HH:mm" : "MMM d");
             var bucketLabel = period == TimePeriod.Today ? time.ToString("MMM d, h tt") : time.ToString("MMM d, yyyy");
             return new TimelineDataPoint
             {

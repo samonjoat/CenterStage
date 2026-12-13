@@ -148,9 +148,9 @@ public sealed class AccessibilitySurfaceTests
     {
         var texts = Descendants(page).OfType<TextBlock>().ToArray();
         foreach (var (title, level) in new[] { ("Statistics", AutomationHeadingLevel.Level1),
-            ("Activity", AutomationHeadingLevel.Level2),
+            ("Centered", AutomationHeadingLevel.Level2),
             ("Top Applications", AutomationHeadingLevel.Level2),
-            ("Failed", AutomationHeadingLevel.None) })
+            ("Success Rate", AutomationHeadingLevel.None) })
             Assert.Equal(level, Peer(Assert.Single(texts, text => text.Text == title)).GetHeadingLevel());
     });
 

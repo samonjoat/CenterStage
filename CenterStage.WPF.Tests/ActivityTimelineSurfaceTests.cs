@@ -92,17 +92,16 @@ public sealed class ActivityTimelineSurfaceTests
 
     [Fact]
     public Task DailyHourCaptionsMatchBarPositions() =>
-        WithTimelineAsync(new CenteringStatistics(), new FakeClock(), (_, _, bars) =>
+        WithTimelineAsync(new CenteringStatistics(), new FakeClock(), (chart, _, bars) =>
         {
             Assert.Equal(24, bars.Items.Count);
-            for (var hour = 0; hour < bars.Items.Count; hour++)
-            {
-                var item = Assert.IsType<ListBoxItem>(bars.ItemContainerGenerator.ContainerFromIndex(hour));
-                var caption = Assert.Single(Descendants(item).OfType<TextBlock>());
-                var expected = hour switch { 0 => "0", 6 => "6", 12 => "12", 18 => "18", _ => string.Empty };
-                Assert.True(caption.IsVisible);
-                Assert.Equal(expected, caption.Text.Trim());
-            }
+            Assert.Equal("00:00", chart.StartLabel.Text);
+            Assert.Equal("12:00", chart.MiddleLabel.Text);
+            Assert.Equal("23:00", chart.EndLabel.Text);
+            Assert.Equal(12, bars.SelectedIndex);
+            Assert.Equal("12:00 · 0 windows", chart.BucketReadout.Text);
+            Assert.True(chart.StartLabel.TranslatePoint(new Point(), chart).X < chart.MiddleLabel.TranslatePoint(new Point(), chart).X);
+            Assert.True(chart.MiddleLabel.TranslatePoint(new Point(), chart).X < chart.EndLabel.TranslatePoint(new Point(), chart).X);
             return Task.CompletedTask;
         });
 
@@ -116,16 +115,15 @@ public sealed class ActivityTimelineSurfaceTests
         {
             bars.SelectedIndex = 1;
             await Idle();
-            var detail = Assert.Single(Assert.IsType<DockPanel>(chart.Content).Children.OfType<TextBlock>(),
-                text => DockPanel.GetDock(text) == Dock.Bottom);
-            Assert.Equal($"{hour:MMM d, h tt} (local) · 1 centering", detail.Text);
+            var detail = chart.BucketReadout;
+            Assert.Equal("01:00 · 1 window", detail.Text);
             stats.CenteringEvents.Add(new CenteringEvent { Timestamp = hour.AddMinutes(6), WasSuccessful = true });
             clock.AdvancePastThrottle();
             model.UpdateStats(stats);
             await model.PendingTimelineUpdate;
             await Idle();
             Assert.Equal(1, bars.SelectedIndex);
-            Assert.Equal($"{hour:MMM d, h tt} (local) · 2 centerings", detail.Text);
+            Assert.Equal("01:00 · 2 windows", detail.Text);
         });
     }
 
@@ -195,7 +193,7 @@ public sealed class ActivityTimelineSurfaceTests
             await Idle();
             var bars = Descendants(chart).OfType<Border>().Where(item => item.Name == "ActivityBar").ToArray();
             Assert.Equal(24, bars.Length);
-            Assert.Equal(46, bars[0].ActualHeight); Assert.Equal(92, bars[1].ActualHeight);
+            Assert.Equal(74, bars[0].ActualHeight); Assert.Equal(148, bars[1].ActualHeight);
             Assert.All(bars.Skip(2), bar => Assert.Equal(0, bar.ActualHeight));
             Assert.Equal(2, model.ChartMaximum);
             Assert.Equal("3 successful centerings (local time)", model.TimelineSummary);
@@ -324,7 +322,7 @@ public sealed class ActivityTimelineSurfaceTests
     [Fact]
     public Task CenteringCardsShowTotalAndManualCounts() => RunAsync(async () =>
     {
-        var stats = new CenteringStatistics { TotalCenteringAttempts = 5, SuccessfulCenterings = 5, ManualCenteredWindows = 2 };
+        var stats = new CenteringStatistics { TotalCenteringAttempts = 5, SuccessfulCenterings = 5, ManualCenteredWindows = 2, AutoCenteredWindows = 3 };
         using var model = new StatisticsViewModel(stats, new FakeClock());
         await WithStatisticsPageAsync(model, async page =>
         {
@@ -333,15 +331,15 @@ public sealed class ActivityTimelineSurfaceTests
                 var caption = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == label);
                 return Assert.Single(Assert.IsType<StackPanel>(caption.Parent).Children.OfType<TextBlock>(), text => text != caption);
             }
-            var total = ValueFor("Centered");
-            var manual = ValueFor("Manual");
-            Assert.Equal(("5", "2"), (total.Text, manual.Text));
-            stats.TotalCenteringAttempts++; stats.SuccessfulCenterings++;
+            var total = ValueFor("Total Centered");
+            var manual = ValueFor("Manual / Auto");
+            Assert.Equal(("5", "2 / 3"), (total.Text, manual.Text));
+            stats.TotalCenteringAttempts++; stats.SuccessfulCenterings++; stats.AutoCenteredWindows++;
             model.UpdateStats(stats); await Idle();
-            Assert.Equal(("6", "2"), (total.Text, manual.Text));
+            Assert.Equal(("6", "2 / 4"), (total.Text, manual.Text));
             stats.TotalCenteringAttempts++; stats.SuccessfulCenterings++; stats.ManualCenteredWindows++;
             model.UpdateStats(stats); await Idle();
-            Assert.Equal(("7", "3"), (total.Text, manual.Text));
+            Assert.Equal(("7", "3 / 4"), (total.Text, manual.Text));
         });
     });
 
@@ -352,12 +350,12 @@ public sealed class ActivityTimelineSurfaceTests
         using var model = new StatisticsViewModel(stats, new FakeClock());
         await WithStatisticsPageAsync(model, async page =>
         {
-            var caption = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "Failed");
+            var caption = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "Success Rate");
             var value = Assert.Single(Assert.IsType<StackPanel>(caption.Parent).Children.OfType<TextBlock>(), text => text != caption);
-            Assert.Equal("2", value.Text);
+            Assert.Equal("71.4% (2 failed)", value.ToolTip);
             stats.TotalCenteringAttempts++; stats.FailedCenterings++;
             model.UpdateStats(stats); await Idle();
-            Assert.Equal("3", value.Text);
+            Assert.Equal("62.5% (3 failed)", value.ToolTip);
         });
     });
 
@@ -370,13 +368,12 @@ public sealed class ActivityTimelineSurfaceTests
             stats.CenteringEvents.Add(new CenteringEvent { Timestamp = clock.Now.UtcDateTime.AddHours(-hoursAgo), WasSuccessful = true });
         return WithTimelineAsync(stats, clock, async (chart, model, _) =>
         {
-            var summary = Assert.Single(Assert.IsType<DockPanel>(chart.Content).Children.OfType<TextBlock>(),
-                text => DockPanel.GetDock(text) == Dock.Top);
+            var summary = chart.ChartTitle;
             foreach (var (period, total) in new[] { (TimePeriod.Today, 1), (TimePeriod.Week, 3), (TimePeriod.Today, 1) })
             {
                 await model.LoadTimelineDataAsync(period);
                 await Idle();
-                Assert.Equal($"{total} successful centerings (local time)", summary.Text);
+                Assert.Equal($"{total} successful centerings (local time)", summary.ToolTip);
             }
         });
     }
@@ -389,16 +386,15 @@ public sealed class ActivityTimelineSurfaceTests
         return WithTimelineAsync(StatsAt(day, 0, 60, 61), clock, async (chart, _, bars) =>
         {
             var items = Peer(bars).GetChildren();
-            var detail = Assert.Single(Assert.IsType<DockPanel>(chart.Content).Children.OfType<TextBlock>(),
-                text => DockPanel.GetDock(text) == Dock.Bottom);
-            foreach (var (hour, count) in new[] { (0, "1 centering"), (1, "2 centerings") })
+            var detail = chart.BucketReadout;
+            foreach (var (hour, count) in new[] { (0, "1 window"), (1, "2 windows") })
             {
                 var item = Assert.IsAssignableFrom<ISelectionItemProvider>(items[hour].GetPattern(PatternInterface.SelectionItem));
                 item.Select();
                 await Idle();
                 Assert.True(item.IsSelected);
                 Assert.Same(bars.Items[hour], Assert.Single(bars.SelectedItems.Cast<object>()));
-                Assert.Equal($"{day.AddHours(hour):MMM d, h tt} (local) · {count}", detail.Text);
+                Assert.Equal($"{hour:00}:00 · {count}", detail.Text);
             }
         });
     }
@@ -410,13 +406,12 @@ public sealed class ActivityTimelineSurfaceTests
         var day = clock.Now.UtcDateTime.Date;
         return WithTimelineAsync(StatsAt(day, 0, 60, 61), clock, async (chart, _, bars) =>
         {
-            var detail = Assert.Single(Assert.IsType<DockPanel>(chart.Content).Children.OfType<TextBlock>(),
-                text => DockPanel.GetDock(text) == Dock.Bottom);
-            foreach (var (hour, count) in new[] { (0, "1 centering"), (1, "2 centerings") })
+            var detail = chart.BucketReadout;
+            foreach (var (hour, count) in new[] { (0, "1 window"), (1, "2 windows") })
             {
                 bars.SelectedIndex = hour;
                 await Idle();
-                Assert.Equal($"{day.AddHours(hour):MMM d, h tt} (local) · {count}", detail.Text);
+                Assert.Equal($"{hour:00}:00 · {count}", detail.Text);
             }
         });
     }
@@ -459,7 +454,7 @@ public sealed class ActivityTimelineSurfaceTests
             await model.LoadTimelineDataAsync(TimePeriod.Week);
             await Idle();
             var chart = Assert.Single(Descendants(page).OfType<ActivityTimeline>());
-            Assert.Contains(Descendants(chart).OfType<TextBlock>(), text => text.Text == "1 successful centerings (local time)");
+            Assert.Equal("1 successful centerings (local time)", chart.ChartTitle.ToolTip);
             Assert.Equal(string.Empty, status.Text);
         });
     });
@@ -471,14 +466,16 @@ public sealed class ActivityTimelineSurfaceTests
         var stats = StatsAt(clock.Now.UtcDateTime, -1, -2);
         return WithTimelineAsync(stats, clock, async (chart, model, _) =>
         {
-            var scale = Assert.IsType<TextBlock>(chart.FindName("MaximumLabel"));
-            Assert.Equal("2", scale.Text);
+            chart.ActivityBars.SelectedIndex = 11; await Idle();
+            Assert.Equal(2, model.ChartMaximum);
+            Assert.Equal("11:00 · 2 windows", chart.BucketReadout.Text);
             stats.CenteringEvents.Add(new CenteringEvent { Timestamp = clock.Now.UtcDateTime.AddMinutes(-3), WasSuccessful = true });
             clock.AdvancePastThrottle();
             model.UpdateStats(stats);
             await model.PendingTimelineUpdate;
             await Idle();
-            Assert.Equal("3", scale.Text);
+            Assert.Equal(3, model.ChartMaximum);
+            Assert.Equal("11:00 · 3 windows", chart.BucketReadout.Text);
         });
     }
 

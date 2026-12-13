@@ -49,9 +49,17 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         set { if (_selectedTimePeriod != value || TimelineError is not null) _ = LoadTimelineDataAsync(value); }
     }
     public int WindowsCentered => _stats.SuccessfulCenterings;
+    public string ManualAutoSummary => $"{ManualCenterings} / {_stats.AutoCenteredWindows}";
+    public string SuccessTooltip => $"{SuccessRate} ({FailedCenterings} failed)";
+    public bool HasStatistics => _stats.TotalCenteringAttempts > 0 || _stats.CenteringEvents.Count > 0 ||
+        _stats.ApplicationCounts.Count > 0 || _stats.SuccessfulCenterings > 0 || _stats.FailedCenterings > 0;
+    public string AxisStart => TimelineData.FirstOrDefault()?.Label ?? "";
+    public string AxisMiddle => TimelineData.ElementAtOrDefault(TimelineData.Count / 2)?.Label ?? "";
+    public string AxisEnd => TimelineData.LastOrDefault()?.Label ?? "";
+    public int CurrentBucket => _publishedPeriod == TimePeriod.Today ? _clock.GetLocalNow().Hour : TimelineData.Count - 1;
     public int ManualCenterings => _stats.ManualCenteredWindows;
     public string SuccessRate => $"{_stats.SuccessRate:F1}%";
-    public string AverageTime => $"{_stats.AverageResponseTime.TotalMilliseconds:F1}ms";
+    public string AverageTime => $"{_stats.AverageResponseTime.TotalMilliseconds:F1} ms";
     public string? PersistenceError => _stats.PersistenceError;
     public string? TimelineError => _timelineError;
     public int FailedCenterings => _stats.FailedCenterings;
@@ -141,6 +149,9 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
                 TimelineData[i].UpdateFrom(points[i]);
             else TimelineData.Insert(i, points[i]);
         }
+        OnPropertyChanged(nameof(AxisStart));
+        OnPropertyChanged(nameof(AxisMiddle));
+        OnPropertyChanged(nameof(AxisEnd));
         OnPropertyChanged(nameof(ChartMaximum));
         OnPropertyChanged(nameof(TimelineSummary));
     }

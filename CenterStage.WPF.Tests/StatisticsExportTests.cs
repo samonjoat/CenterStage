@@ -21,7 +21,7 @@ public sealed class StatisticsExportTests
             });
             var row = Assert.Single(StatisticsExport.Format(report).Split(Environment.NewLine),
                 line => line.StartsWith("\"Average Time\",", StringComparison.Ordinal));
-            Assert.Equal("\"Average Time\",\"42,5ms\"", row);
+            Assert.Equal("\"Average Time\",\"42,5 ms\"", row);
         }
         finally { System.Globalization.CultureInfo.CurrentCulture = previous; }
         return Task.CompletedTask;

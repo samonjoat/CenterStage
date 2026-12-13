@@ -48,7 +48,8 @@ public sealed class DiagnosticsOptionsTests : IDisposable
     [Fact]
     public Task ResetKeepsDispatcherResponsiveAndReportsCommitOnce() => RunAsync(async () =>
     {
-        var page = new StatisticsPage();
+        using var model = new StatisticsViewModel(new CenteringStatistics { TotalCenteringAttempts = 1, FailedCenterings = 1 });
+        var page = new StatisticsPage { DataContext = model };
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
         var pending = page.ResetConfirmedAsync(() =>
@@ -59,6 +60,7 @@ public sealed class DiagnosticsOptionsTests : IDisposable
         try
         {
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+            model.UpdateStats(new CenteringStatistics { TotalCenteringAttempts = 2, FailedCenterings = 2 });
             await Idle();
             Assert.False(((Button)page.FindName("ResetButton")).IsEnabled);
             Assert.Equal("Clearing statistics…", ((TextBlock)page.FindName("ResetStatus")).Text);
@@ -75,6 +77,11 @@ public sealed class DiagnosticsOptionsTests : IDisposable
     {
         var status = Assert.IsType<TextBlock>(page.FindName("ResetStatus"));
         var button = Assert.IsType<Button>(page.FindName("ResetButton"));
+        Assert.False(button.IsEnabled);
+        var model = Assert.IsType<StatisticsViewModel>(page.DataContext);
+        model.UpdateStats(new CenteringStatistics { TotalCenteringAttempts = 1, FailedCenterings = 1 });
+        await Idle();
+        Assert.True(button.IsEnabled);
         await page.ResetConfirmedAsync(() => throw new IOException("History unavailable"));
         Assert.Equal("History unavailable", status.Text);
         var peer = Peer(status);
@@ -86,6 +93,9 @@ public sealed class DiagnosticsOptionsTests : IDisposable
         Assert.Equal("Statistics cleared.", status.Text);
         Assert.Equal("Statistics cleared.", peer.GetName());
         Assert.True(button.IsEnabled);
+        model.UpdateStats(new CenteringStatistics());
+        await Idle();
+        Assert.False(button.IsEnabled);
     }, offscreen: false);
 
     [Fact]

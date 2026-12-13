@@ -180,7 +180,7 @@ public sealed class StatisticsViewModelTests
             System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
             var stats = new CenteringStatistics { AverageResponseTime = TimeSpan.FromMilliseconds(1250) };
             using var model = new StatisticsViewModel(stats, FixtureClock());
-            Assert.Equal("1250.0ms", model.AverageTime);
+            Assert.Equal("1250.0 ms", model.AverageTime);
         }
         finally { System.Globalization.CultureInfo.CurrentCulture = previous; }
     });

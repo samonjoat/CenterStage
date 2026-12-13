@@ -119,8 +119,8 @@ public sealed class DiagnosticsNavigationTests
     [Fact]
     public Task ActivityButtonsNameTheirFullTimeRanges() => ShowAsync<StatisticsPage>(page =>
     {
-        foreach (var (id, name) in new[] { ("TodayButton", "24h, Last 24 hours"),
-            ("WeekButton", "7d, Last 7 days"), ("MonthButton", "30d, Last 30 days") })
+        foreach (var (id, name) in new[] { ("TodayButton", "Today, local time"),
+            ("WeekButton", "7 Days, including today"), ("MonthButton", "30 Days, including today") })
             Assert.Equal(name, new ToggleButtonAutomationPeer(Assert.IsType<ToggleButton>(page.FindName(id))).GetName());
     });
 

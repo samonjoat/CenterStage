@@ -23,12 +23,12 @@
         <DockPanel DockPanel.Dock="Top">
             <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}">
                 <StackPanel Orientation="Horizontal">
-                    <ToggleButton x:Name="TodayButton" Content="24h" Click="TimePeriodButton_Click" ToolTip="Last 24 hours"
-                                  AutomationProperties.Name="24h, Last 24 hours" Style="{StaticResource SegmentedToggleStyle}" Width="40"/>
-                    <ToggleButton x:Name="WeekButton" Content="7d" Click="TimePeriodButton_Click" ToolTip="Last 7 days"
-                                  AutomationProperties.Name="7d, Last 7 days" Style="{StaticResource SegmentedToggleStyle}" Width="40"/>
-                    <ToggleButton x:Name="MonthButton" Content="30d" Click="TimePeriodButton_Click" ToolTip="Last 30 days"
-                                  AutomationProperties.Name="30d, Last 30 days" Style="{StaticResource SegmentedToggleStyle}" Width="40"/>
+                    <ToggleButton x:Name="TodayButton" Content="Today" Click="TimePeriodButton_Click" ToolTip="Today, local time"
+                                  AutomationProperties.Name="Today, local time" Style="{StaticResource SegmentedToggleStyle}" Width="61"/>
+                    <ToggleButton x:Name="WeekButton" Content="7 Days" Click="TimePeriodButton_Click" ToolTip="Last 7 days"
+                                  AutomationProperties.Name="7 Days, including today" Style="{StaticResource SegmentedToggleStyle}" Width="61"/>
+                    <ToggleButton x:Name="MonthButton" Content="30 Days" Click="TimePeriodButton_Click" ToolTip="Last 30 days"
+                                  AutomationProperties.Name="30 Days, including today" Style="{StaticResource SegmentedToggleStyle}" Width="61"/>
                 </StackPanel>
             </Border>
             <TextBlock Text="Statistics" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" Style="{StaticResource TitleText}"/>
@@ -37,39 +37,38 @@
                    AutomationProperties.HelpText="Statistics persistence status"/>
         <TextBlock DockPanel.Dock="Top" Text="{Binding TimelineError}" Style="{StaticResource Notice}"
                    AutomationProperties.HelpText="Activity chart status"/>
-        <Grid DockPanel.Dock="Top" Margin="0,7,0,10" AutomationProperties.Name="Key metrics" AutomationProperties.HeadingLevel="Level2">
+        <Grid DockPanel.Dock="Top" Margin="0,7,0,10" ToolTip="Totals since the last reset. The period controls change the chart." AutomationProperties.Name="Key metrics since the last reset" AutomationProperties.HeadingLevel="Level2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="1.15*"/><ColumnDefinition Width="0.8*"/><ColumnDefinition Width="1.25*"/>
+                <ColumnDefinition Width="1.04*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="0.94*"/>
+                <ColumnDefinition Width="1.12*"/><ColumnDefinition Width="1.1*"/>
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0">
-                <TextBlock Text="Centered" Style="{StaticResource CaptionText}"/>
+                <TextBlock Text="Total Centered" Style="{StaticResource CaptionText}"/>
                 <TextBlock Text="{Binding WindowsCentered}" Style="{StaticResource MetricValue}"/>
             </StackPanel>
             <StackPanel Grid.Column="1">
-                <TextBlock Text="Manual" Style="{StaticResource CaptionText}"/>
-                <TextBlock Text="{Binding ManualCenterings}" Style="{StaticResource MetricValue}"/>
+                <TextBlock Text="Success Rate" Style="{StaticResource CaptionText}"/>
+                <TextBlock Text="{Binding SuccessRate}" Style="{StaticResource MetricValue}" ToolTip="{Binding SuccessTooltip}" AutomationProperties.HelpText="{Binding SuccessTooltip}"/>
             </StackPanel>
             <StackPanel Grid.Column="2">
-                <TextBlock Text="Success" Style="{StaticResource CaptionText}"/>
-                <TextBlock Text="{Binding SuccessRate}" Style="{StaticResource MetricValue}"/>
-            </StackPanel>
-            <StackPanel Grid.Column="3">
                 <TextBlock Text="Avg Time" Style="{StaticResource CaptionText}"/>
                 <TextBlock Text="{Binding AverageTime}" Style="{StaticResource MetricValue}"/>
             </StackPanel>
-            <StackPanel Grid.Column="4">
-                <TextBlock Text="Failed" Style="{StaticResource CaptionText}"/>
-                <TextBlock Text="{Binding FailedCenterings}" Style="{StaticResource MetricValue}"/>
+            <StackPanel Grid.Column="3">
+                <TextBlock Text="Manual / Auto" Style="{StaticResource CaptionText}"/>
+                <TextBlock Text="{Binding ManualAutoSummary}" Style="{StaticResource MetricValue}"/>
             </StackPanel>
-            <StackPanel Grid.Column="5">
-                <TextBlock Text="Last" Style="{StaticResource CaptionText}"/>
+            <StackPanel Grid.Column="4">
+                <TextBlock Text="Last Centered" Style="{StaticResource CaptionText}"/>
                 <TextBlock Text="{Binding LastCentering}" Style="{StaticResource MetricValue}" ToolTip="{Binding LastCenteringTooltip}" FontSize="14" Margin="0,2,0,0"/>
             </StackPanel>
         </Grid>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-            <Button DockPanel.Dock="Left" Content="Export CSV" Click="ExportCsv_Click"/>
-            <Button DockPanel.Dock="Right" x:Name="ResetButton" Content="Reset Stats" Style="{StaticResource Button.DangerPrimary}" Click="ResetStats_Click"/>
+            <Button DockPanel.Dock="Left" Content="Export CSV" Tag="Download" ContentTemplate="{StaticResource IconButtonLabel}" Click="ExportCsv_Click"/>
+            <Border DockPanel.Dock="Right" x:Name="ResetHost">
+                <Button x:Name="ResetButton" IsEnabled="{Binding HasStatistics, FallbackValue=False}"
+                        Content="Reset Stats" Style="{StaticResource Button.DangerPrimary}" Click="ResetStats_Click"/>
+            </Border>
             <TextBlock x:Name="ResetStatus" Style="{StaticResource Notice}" VerticalAlignment="Center" TextAlignment="Center" Margin="8,0"/>
         </DockPanel>
         <Grid>
@@ -77,13 +76,10 @@
                 <ColumnDefinition Width="1.08*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <Border Style="{StaticResource QuietPanelStyle}" Padding="9,6">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Activity" AutomationProperties.HeadingLevel="Level2" FontWeight="SemiBold"/>
-                    <views:ActivityTimeline/>
-                </DockPanel>
+                <views:ActivityTimeline/>
             </Border>
             <DockPanel Grid.Column="2">
-                <TextBlock DockPanel.Dock="Top" Text="Top Applications" Style="{StaticResource SectionHeader}"
+                <TextBlock DockPanel.Dock="Top" Text="Top Applications" ToolTip="Since the last reset" Style="{StaticResource SectionHeader}"
                            AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,4"/>
                 <Grid>
                     <TextBlock Text="No centering activity recorded yet." VerticalAlignment="Center" TextAlignment="Center">
@@ -110,7 +106,7 @@
                                         <ContentPresenter Content="{Binding Executable}" ContentTemplate="{StaticResource AppIconTemplate}"
                                                           HorizontalAlignment="Left" VerticalAlignment="Center"/>
                                         <TextBlock Grid.Column="1" Text="{Binding AppName}" ToolTip="{Binding AppName}"
-                                                   VerticalAlignment="Center" FontSize="11.5" Margin="0,0,7,0"/>
+                                                   VerticalAlignment="Center" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,0,7,0"/>
                                         <ProgressBar Grid.Column="2" Height="5" Value="{Binding ProgressPercentage, Mode=OneWay}"
                                                      AutomationProperties.Name="{Binding AppName}">
                                             <ProgressBar.Template>

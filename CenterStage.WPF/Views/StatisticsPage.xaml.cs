@@ -117,7 +117,7 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
     {
         if (_resetPending) return;
         _resetPending = true;
-        ResetButton.IsEnabled = false;
+        ResetHost.IsEnabled = false;
         ResetStatus.Text = "Clearing statistics…";
         Task? accepted = null;
         try
@@ -131,7 +131,7 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
         {
             if (IsLoaded && accepted != null) _reset.Acknowledge(accepted);
             _resetPending = false;
-            ResetButton.IsEnabled = true;
+            ResetHost.IsEnabled = true;
         }
     }
 
