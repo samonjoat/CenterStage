@@ -13,6 +13,32 @@ public sealed class StatisticsViewModelTests
     private static FakeClock FixtureClock() => new() { Zone = TimeZoneInfo.CreateCustomTimeZone("fixture", TimeSpan.FromHours(1), "fixture", "fixture") };
 
     [Fact]
+    public Task AfternoonTimesStayDistinctWithoutAmPmMarkers() => RunAsync(async token =>
+    {
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        var culture = new System.Globalization.CultureInfo("en-US", false);
+        culture.DateTimeFormat.AMDesignator = culture.DateTimeFormat.PMDesignator = string.Empty;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+            var clock = FixtureClock();
+            clock.Now = new DateTimeOffset(2026, 1, 2, 12, 45, 0, TimeSpan.Zero);
+            using var model = new StatisticsViewModel(new CenteringStatistics
+            {
+                LastCenteringTime = clock.Now.UtcDateTime
+            }, clock);
+            Assert.Equal("13:45", model.LastCentering);
+            Assert.Equal("Jan 2, 2026, 13:45", model.LastCenteringTooltip);
+            await model.LoadTimelineDataAsync(TimePeriod.Today).WaitAsync(Timeout, token);
+            Assert.StartsWith("Jan 2, 01:00 (local)", model.TimelineData[1].TooltipText);
+            Assert.StartsWith("Jan 2, 13:00 (local)", model.TimelineData[13].TooltipText);
+            clock.Now = clock.Now.AddDays(1);
+            Assert.Equal("Jan 2, 13:45", model.LastCentering);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = previous; }
+    });
+
+    [Fact]
     public Task LastCenteringUsesLocalDatesAcrossMidnightAndReset() => RunAsync(() =>
     {
         var clock = FixtureClock(); clock.Now = new DateTimeOffset(2026, 1, 2, 22, 50, 0, TimeSpan.Zero);
