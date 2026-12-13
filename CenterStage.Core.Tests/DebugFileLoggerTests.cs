@@ -140,6 +140,23 @@ public sealed class DebugFileLoggerTests : IDisposable
         Assert.Null(service.LastError);
     }
 
+    [Theory]
+    [InlineData("debug_notes.log")]
+    [InlineData("debug_2026-01-02_03-04-05_0123456789abcdef0123456789abcdef.copy.log")]
+    public void RetentionPreservesUnrelatedFilesMatchingTheLogWildcard(string name)
+    {
+        Directory.CreateDirectory(_directory);
+        var unrelated = Path.Combine(_directory, name);
+        File.WriteAllText(unrelated, "preserve");
+        using var factory = LoggerFactory.Create(_ => { });
+        using var service = CreateService(factory, retained: 1);
+        Assert.NotNull(service.EnableDebugLogging());
+        service.DisableDebugLogging();
+
+        Assert.True(File.Exists(unrelated), name);
+        Assert.Equal("preserve", File.ReadAllText(unrelated));
+    }
+
     [Fact]
     public void Retention_AppliesAcrossSessions_AndLeavesUnrelatedFilesAlone()
     {
