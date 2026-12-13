@@ -69,11 +69,12 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         {
             if (_localLastCentering is not { } local) return "Never";
             var today = _clock.GetLocalNow().Date;
-            if (local.Date == today) return local.ToString("h:mm tt");
-            return local.ToString(local.Year == today.Year ? "MMM d, h:mm tt" : "MMM d, yyyy");
+            if (local.Date == today) return StatisticsTime.Format(local);
+            return local.Year == today.Year ? $"{local:MMM d}, {StatisticsTime.Format(local)}" : local.ToString("MMM d, yyyy");
         }
     }
-    public string LastCenteringTooltip => _localLastCentering?.ToString("MMM d, yyyy, h:mm tt") ?? "No windows centered yet.";
+    public string LastCenteringTooltip => _localLastCentering is { } local
+        ? $"{local:MMM d, yyyy}, {StatisticsTime.Format(local)}" : "No windows centered yet.";
 
     private DateTime? GetLocalLastCentering()
     {

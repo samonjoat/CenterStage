@@ -2,6 +2,18 @@ using CenterStage.Core;
 
 namespace CenterStage.WPF.Models;
 
+internal static class StatisticsTime
+{
+    internal static string Format(DateTime time, bool hourOnly = false)
+    {
+        var format = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat;
+        if (string.IsNullOrWhiteSpace(format.AMDesignator) || string.IsNullOrWhiteSpace(format.PMDesignator) ||
+            format.AMDesignator == format.PMDesignator)
+            return time.ToString("HH:mm");
+        return time.ToString(hourOnly ? "h tt" : "h:mm tt");
+    }
+}
+
 internal static class TimelineAggregation
 {
     /// <summary>Local calendar buckets; repeated DST hours combine, missing hours remain zero.</summary>
@@ -27,7 +39,7 @@ internal static class TimelineAggregation
         {
             var time = period == TimePeriod.Today ? start.AddHours(index) : start.AddDays(index);
             var label = time.ToString(period == TimePeriod.Today ? "HH:mm" : "MMM d");
-            var bucketLabel = period == TimePeriod.Today ? time.ToString("MMM d, h tt") : time.ToString("MMM d, yyyy");
+            var bucketLabel = period == TimePeriod.Today ? $"{time:MMM d}, {StatisticsTime.Format(time, hourOnly: true)}" : time.ToString("MMM d, yyyy");
             return new TimelineDataPoint
             {
                 Time = time, Count = count, Label = label,
