@@ -86,6 +86,7 @@ namespace CenterStage.WPF;
                 (settingsService as SettingsService)?.ObserveSharedSettings();
                 _systemTrayManager = new SystemTrayManager(settingsService, ServiceProvider, _themeService);
                 _systemTrayManager.Initialize();
+                _systemTrayManager.TrackForeground(_application);
 
                 Activation?.Listen(Dispatcher, () => _systemTrayManager.ShowSettingsWindow(navigateToGeneral: true));
                 if (!Program.IsBackgroundLaunch(e.Args))

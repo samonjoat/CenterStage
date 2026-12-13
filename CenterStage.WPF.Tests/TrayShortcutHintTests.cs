@@ -92,13 +92,59 @@ public sealed class TrayShortcutHintTests
             using var tray = new SystemTrayManager(settings, services, new ThemeDispatcherSubscriptionTests.ThemeStub());
             tray.Initialize();
             var menu = Assert.IsType<System.Windows.Forms.ContextMenuStrip>(tray.NotificationIcon?.ContextMenuStrip);
-            var enabled = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().Single(i => i.Text == "Enabled");
+            var commands = menu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().ToArray();
+            Assert.Equal(new[] { "CenterStage - Paused", "Resume", "Center Active Window", "Diagnostic Logging", "Open Settings", "Exit" },
+                commands.Select(item => item.Text));
+            Assert.False(commands[0].Enabled);
+            Assert.False(commands[2].Enabled);
+            Assert.Equal("Off", commands[3].ShortcutKeyDisplayString);
+            var enabled = commands[1];
             var other = new System.Windows.Forms.ToolStripMenuItem("Other command");
             menu.Items.Insert(0, other);
 
             settings.UpdateSettings(s => s.IsEnabled = true);
-            Assert.True(enabled.Checked);
+            var centered = 0;
+            tray.PrepareCenter = () => () => { centered++; return true; };
+            tray.RefreshMenu();
+            Assert.True(commands[2].Enabled);
             Assert.False(other.Checked);
+            menu.Items.Remove(other);
+            other.Dispose();
+            menu.CreateControl();
+            menu.PerformLayout();
+            foreach (var theme in new[] { "Light", "Dark", "HighContrast" })
+            {
+                SystemTrayManager.ApplyContextMenuTheme(menu, theme == "Dark", theme == "HighContrast");
+                using var bitmap = new System.Drawing.Bitmap(menu.Width, menu.Height);
+                menu.DrawToBitmap(bitmap, new System.Drawing.Rectangle(System.Drawing.Point.Empty, menu.Size));
+                if (Environment.GetEnvironmentVariable("CENTERSTAGE_TEST_RENDERS") is { } folder)
+                    bitmap.Save(Path.Combine(folder, theme + "-Tray.png"), System.Drawing.Imaging.ImageFormat.Png);
+                foreach (var command in commands.Skip(1))
+                {
+                    var bounds = command.Bounds;
+                    var left = bounds.Left + (int)(7 * menu.DeviceDpi / 96d);
+                    var width = (int)(18 * menu.DeviceDpi / 96d);
+                    var ink = Enumerable.Range(left, width).Sum(x => Enumerable.Range(bounds.Top + 3, bounds.Height - 6)
+                        .Count(y => bitmap.GetPixel(x, y).ToArgb() != menu.BackColor.ToArgb()));
+                    Assert.True(ink > 8, $"Missing {command.Text} icon in {theme}");
+                    if (command.Name == "Logging")
+                        Assert.Contains(Enumerable.Range(bounds.Right - 34, 24), x =>
+                            Enumerable.Range(bounds.Top + 4, bounds.Height - 8).Any(y =>
+                                bitmap.GetPixel(x, y).ToArgb() != menu.BackColor.ToArgb()));
+                }
+            }
+            commands[2].PerformClick();
+            Assert.Equal(1, centered);
+            tray.PrepareCenter = () => null;
+            tray.RefreshMenu();
+            Assert.False(commands[2].Enabled);
+            Assert.Equal("Pause", enabled.Text);
+            Assert.Equal("CenterStage - Active", commands[0].Text);
+            enabled.PerformClick();
+            Assert.False(settings.LoadSettings().IsEnabled);
+            Assert.Equal("Resume", enabled.Text);
+            Assert.False(commands[2].Enabled);
+            Assert.False(commands[2].Checked);
         }
         finally { root.Delete(true); }
         return Task.CompletedTask;

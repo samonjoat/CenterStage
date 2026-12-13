@@ -24,7 +24,20 @@ public class SystemTrayManager : IDisposable
     private Icon? _trayIcon;
     private NotificationService? _notifications;
     private ContextMenuStrip? _contextMenu;
-    private ToolStripMenuItem? _enabledItem;
+    private ToolStripMenuItem? _statusItem, _enabledItem, _centerItem;
+    private TrayForeground? _foreground;
+    private Func<bool>? _center;
+    private Font? _headerFont;
+
+    internal void TrackForeground(Core.CenterStageApplication application)
+    {
+        _foreground = new TrayForeground();
+        var detection = _serviceProvider.GetRequiredService<WindowDetectionService>();
+        PrepareCenter = () => _foreground.Current() is { } identity && detection.IsEligibleWindow(identity.Handle)
+            ? application.PrepareTrayCenter(identity) : null;
+    }
+
+    internal Func<Func<bool>?>? PrepareCenter { get; set; }
     private ToolStripMenuItem? _debugLoggingItem;
     private MainWindow? _settingsWindow;
     private bool _disposed;
@@ -45,31 +58,34 @@ public class SystemTrayManager : IDisposable
         if (_notifyIcon != null) return;
         try
         {
-            _contextMenu = new ContextMenuStrip();
-            _enabledItem = new ToolStripMenuItem("Enabled") { Checked = _settingsService.LoadSettings().IsEnabled, CheckOnClick = true };
+            _contextMenu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = false };
+            _headerFont = new Font(_contextMenu.Font, System.Drawing.FontStyle.Bold);
+            _statusItem = new ToolStripMenuItem { Name = "Status", Enabled = false, Font = _headerFont };
+            _enabledItem = new ToolStripMenuItem { Name = "Pause" };
             _enabledItem.Click += EnabledItem_Click;
-
-            var settingsItem = new ToolStripMenuItem("Open Settings");
-            settingsItem.Click += (_, _) => ShowSettingsWindow(navigateToGeneral: true);
-
-            _debugLoggingItem = new ToolStripMenuItem("Diagnostic logging")
+            _centerItem = new ToolStripMenuItem("Center Active Window") { Name = "Center", Enabled = false };
+            _centerItem.Click += (_, _) =>
             {
-                Checked = _debugFileLogger.IsEnabled,
-                CheckOnClick = true,
-                ToolTipText = "Save all diagnostic logs to a timestamped file in %APPDATA%\\CenterStage\\. Toggle works immediately without restart."
+                var command = _center;
+                _center = null;
+                command?.Invoke();
+            };
+            var settingsItem = new ToolStripMenuItem("Open Settings") { Name = "Settings" };
+            settingsItem.Click += (_, _) => ShowSettingsWindow(navigateToGeneral: true);
+            _debugLoggingItem = new ToolStripMenuItem("Diagnostic Logging")
+            {
+                Name = "Logging",
+                ToolTipText = "Save diagnostic logs to a timestamped file in %APPDATA%\\CenterStage\\."
             };
             _debugLoggingItem.Click += DebugLoggingItem_Click;
-
-            var exitItem = new ToolStripMenuItem("Exit");
+            var exitItem = new ToolStripMenuItem("Exit") { Name = "Exit" };
             exitItem.Click += (_, _) => WpfApplication.Current.Shutdown();
-
-            _contextMenu.Items.AddRange([_enabledItem, new ToolStripSeparator(), settingsItem, _debugLoggingItem, new ToolStripSeparator(), exitItem]);
-            _contextMenu.Opening += (_, _) =>
-            {
-                ApplyThemeToContextMenu(_themeService.IsDarkMode);
-                if (_debugLoggingItem != null) _debugLoggingItem.Checked = _debugFileLogger.IsEnabled;
-                _enabledItem.Checked = _settingsService.LoadSettings().IsEnabled;
-            };
+            _contextMenu.Items.AddRange([_statusItem, new ToolStripSeparator(), _enabledItem, _centerItem,
+                _debugLoggingItem, settingsItem, new ToolStripSeparator(), exitItem]);
+            foreach (var item in _contextMenu.Items.OfType<ToolStripMenuItem>())
+                item.Padding = new Padding(item == _statusItem ? 9 : 31, 4, 9, 4);
+            _contextMenu.Opening += (_, _) => RefreshMenu();
+            RefreshLogging();
             ApplyThemeToContextMenu(_themeService.IsDarkMode);
 
             try { _notifyIcon = new NotifyIcon { ContextMenuStrip = _contextMenu, Visible = true }; }
@@ -92,9 +108,35 @@ public class SystemTrayManager : IDisposable
         catch (Exception ex) { throw new InvalidOperationException("Failed to initialize system tray", ex); }
     }
 
+    internal void RefreshMenu()
+    {
+        ApplyThemeToContextMenu(_themeService.IsDarkMode);
+        if (_contextMenu is { } menu)
+        {
+            var scale = menu.DeviceDpi / 96d;
+            var textWidth = TextRenderer.MeasureText("Diagnostic Logging     Off", menu.Font).Width;
+            menu.MinimumSize = new System.Drawing.Size(Math.Max((int)(214 * scale), textWidth + (int)(54 * scale)), 0);
+        }
+        RefreshLogging();
+        var enabled = _settingsService.LoadSettings().IsEnabled;
+        _center = enabled ? PrepareCenter?.Invoke() : null;
+        UpdateEnabledState(enabled);
+    }
+
+    private void RefreshLogging()
+    {
+        if (_debugLoggingItem == null) return;
+        var state = _debugFileLogger.IsEnabled ? "On" : "Off";
+        _debugLoggingItem.ShortcutKeyDisplayString = state;
+        _debugLoggingItem.AccessibleName = "Diagnostic Logging, " + state;
+    }
+
     public void UpdateEnabledState(bool isEnabled)
     {
-        if (_enabledItem != null) _enabledItem.Checked = isEnabled;
+        if (!isEnabled) _center = null;
+        if (_statusItem != null) _statusItem.Text = isEnabled ? "CenterStage - Active" : "CenterStage - Paused";
+        if (_enabledItem != null) _enabledItem.Text = isEnabled ? "Pause" : "Resume";
+        if (_centerItem != null) _centerItem.Enabled = isEnabled && _center != null;
         if (_notifyIcon == null) return;
 
         var current = _settingsService.LoadSettings();
@@ -137,7 +179,7 @@ public class SystemTrayManager : IDisposable
     private void EnabledItem_Click(object? sender, EventArgs e)
     {
         if (sender is not ToolStripMenuItem item) return;
-        try { _settingsService.UpdateSettings(settings => settings.IsEnabled = item.Checked); }
+        try { _settingsService.UpdateSettings(settings => settings.IsEnabled = !settings.IsEnabled); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
             FormsMessageBox.Show($"Enabled state was not saved: {ex.Message}", "Settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -149,7 +191,7 @@ public class SystemTrayManager : IDisposable
     {
         if (sender is not ToolStripMenuItem item || !item.Enabled) return;
         item.Enabled = false;
-        try { await FileLoggingChange.ApplyAsync(_debugFileLogger, item.Checked, _serviceProvider); }
+        try { await FileLoggingChange.ApplyAsync(_debugFileLogger, !_debugFileLogger.IsEnabled, _serviceProvider); }
         catch (Exception ex)
         {
             if (!_disposed) FormsMessageBox.Show(ex.Message, "Diagnostic logging", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -158,7 +200,7 @@ public class SystemTrayManager : IDisposable
         {
             if (!_disposed)
             {
-                item.Checked = _debugFileLogger.IsEnabled;
+                RefreshLogging();
                 item.Enabled = true;
             }
         }
@@ -168,6 +210,9 @@ public class SystemTrayManager : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _foreground?.Dispose();
+        PrepareCenter = null;
+        _center = null;
         _themeService.ThemeChanged -= OnAppThemeChanged;
         SystemParameters.StaticPropertyChanged -= OnSystemAppearanceChanged;
         _settingsService.OnSettingsChanged -= SettingsChanged;
@@ -178,7 +223,7 @@ public class SystemTrayManager : IDisposable
         {
             _notifyIcon = null;
             try { _trayIcon?.Dispose(); }
-            finally { _trayIcon = null; _contextMenu?.Dispose(); _contextMenu = null; _enabledItem = null; }
+            finally { _trayIcon = null; _contextMenu?.Dispose(); _contextMenu = null; _headerFont?.Dispose(); _enabledItem = _centerItem = _statusItem = _debugLoggingItem = null; }
         }
         GC.SuppressFinalize(this);
     }

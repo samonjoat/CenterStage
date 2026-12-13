@@ -336,6 +336,32 @@ public sealed class ApplicationLifecycleTests : IDisposable
     }
 
     [Fact]
+    public async Task TrayCenter_UsesCapturedWindowAndRejectsMovedReplacedOrPausedTargets()
+    {
+        using var settings = CreateSettings();
+        var centering = new Centering();
+        var identity = new WindowIdentity(new IntPtr(42), 1, 2);
+        var target = new ManualWindowTarget(identity, new Rectangle(20, 30, 400, 300));
+        using var app = Create(settings, new Keyboard(), new Hotkeys(), centering, new MonitorFake(),
+            foreground: () => new IntPtr(10), capture: _ => target);
+        Assert.True(app.Start());
+        Assert.Null(app.PrepareTrayCenter(identity with { ProcessId = 5 }));
+        var stale = Assert.IsType<Func<bool>>(app.PrepareTrayCenter(identity));
+        target = target with { Bounds = new Rectangle(22, 30, 400, 300) };
+        Assert.False(stale());
+        Assert.True(app.PrepareTrayCenter(identity)!());
+        await app.ManualIdle.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(new IntPtr(42), Assert.Single(centering.Calls).Window);
+
+        var pending = Assert.IsType<Func<bool>>(app.PrepareTrayCenter(identity));
+        settings.UpdateSettings(s => s.IsEnabled = false);
+        Assert.Null(app.PrepareTrayCenter(identity));
+        settings.UpdateSettings(s => s.IsEnabled = true);
+        Assert.False(pending());
+        Assert.Single(centering.Calls);
+    }
+
+    [Fact]
     public async Task StopAndRestart_DrainsManualQueue_WithoutReplayingEarlierTargets()
     {
         using var settings = CreateSettings();
@@ -453,7 +479,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         Assert.Equal(caller, capturedOn);
         await app.ManualIdle.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.True(Assert.Single(centering.Calls).Manual);
-        Assert.Equal("Manual centering shortcut recognized", Assert.Single(logger.Messages));
+        Assert.Equal("Manual centering requested", Assert.Single(logger.Messages));
     }
 
     [Fact]

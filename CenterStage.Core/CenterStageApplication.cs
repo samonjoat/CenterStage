@@ -242,28 +242,45 @@ public sealed class CenterStageApplication : IDisposable
 
     private void HotkeyDetected()
     {
-        int generation, enabledEpoch;
+        if (!TryGetManualEpoch(out var generation, out var epoch)) return;
+        var window = _foreground();
+        if (window != IntPtr.Zero && _captureManual(window) is { } target)
+            QueueManual(target, generation, epoch);
+    }
+
+    // Freeze the target before the menu takes focus. Start the queue deadline at the click.
+    public Func<bool>? PrepareTrayCenter(WindowIdentity identity)
+    {
+        if (!TryGetManualEpoch(out var generation, out var epoch) || identity.Handle == IntPtr.Zero ||
+            _captureManual(identity.Handle) is not { } target || target.Identity != identity) return null;
+        return () => ManualTargetIsCurrent(target) && QueueManual(target, generation, epoch);
+    }
+
+    private bool TryGetManualEpoch(out int generation, out int epoch)
+    {
         lock (_workGate)
         {
-            if (!_running || _stopping || _disposed || !_enabled) return;
-            generation = _generation; enabledEpoch = _enabledEpoch;
+            generation = _generation;
+            epoch = _enabledEpoch;
+            return _running && !_stopping && !_disposed && _enabled;
         }
-        var window = _foreground(); // Capture before any asynchronous dispatch.
-        if (window == IntPtr.Zero) return;
-        var target = _captureManual(window);
-        if (target == null) return;
+    }
+
+    private bool QueueManual(ManualWindowTarget target, int generation, int enabledEpoch)
+    {
         lock (_workGate)
         {
-            if (!IsCurrentManual(generation, enabledEpoch)) return;
-            var request = new ManualCenteringRequest(target.Value, generation, enabledEpoch, _clock.GetTimestamp(),
+            if (!IsCurrentManual(generation, enabledEpoch)) return false;
+            var request = new ManualCenteringRequest(target, generation, enabledEpoch, _clock.GetTimestamp(),
                 new(TaskCreationOptions.RunContinuationsAsynchronously));
             if (!_manualQueue.TryWrite(request))
             {
                 Interlocked.Increment(ref _manualDropped); Interlocked.Increment(ref _unreportedManualDrops);
-                return;
+                return false;
             }
             _lastManualWork = request.Done.Task;
-            _monitor.SuppressAutomatic(target.Value.Identity); // Nonblocking metadata invalidation before work can start.
+            _monitor.SuppressAutomatic(target.Identity); // Nonblocking metadata invalidation before work can start.
+            return true;
         }
     }
 
@@ -282,7 +299,7 @@ public sealed class CenterStageApplication : IDisposable
             }
             var dropped = Interlocked.Exchange(ref _unreportedManualDrops, 0);
             if (dropped != 0) _logger.LogWarning("Manual centering queue was full; {Count} requests were rejected", dropped);
-            _logger.LogInformation("Manual centering shortcut recognized");
+            _logger.LogInformation("Manual centering requested");
             var result = _centering.CenterWindowGuarded(request.Target.Identity.Handle, true,
                 () => IsCurrentManual(request.Generation, request.EnabledEpoch) && ManualTargetIsCurrent(request.Target),
                 () => IsCurrentManual(request.Generation, request.EnabledEpoch));
