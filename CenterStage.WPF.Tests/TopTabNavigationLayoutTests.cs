@@ -74,7 +74,30 @@ public sealed class TopTabNavigationLayoutTests
                 Assert.Equal(4, rail.ActualHeight);
                 Assert.Equal(new Thickness(theme == "HighContrast" ? 1 : 0), rail.BorderThickness);
             }
-            if (page is AboutPage about) Assert.Equal(0, about.AboutScroll.ScrollableHeight);
+            if (page is StatisticsPage statistics)
+            {
+                // Dispatcher idle alone does not wait for the background chart calculation.
+                var model = Assert.IsType<ViewModels.StatisticsViewModel>(statistics.DataContext);
+                await model.PendingTimelineUpdate;
+                await Idle();
+                Assert.NotEmpty(model.TimelineData);
+            }
+            if (page is AboutPage about)
+            {
+                Assert.Equal(0, about.AboutScroll.ScrollableHeight);
+                var credit = about.AboutCredit;
+                bool HitsName(int x)
+                {
+                    var hit = credit.InputHitTest(new Point(x, credit.ActualHeight / 2));
+                    return hit == about.GitHubLink || hit is System.Windows.Documents.Run run && run.Parent == about.GitHubLink;
+                }
+                // Test the actual pointer target. WPF reports the same caret position at both inline boundaries.
+                var linked = Enumerable.Range(0, (int)credit.ActualWidth).Where(HitsName).ToArray();
+                Assert.NotEmpty(linked);
+                Assert.True(linked[0] > 0 && linked[^1] < credit.ActualWidth - 1);
+                Assert.Equal(linked[^1] - linked[0] + 1, linked.Length);
+                Assert.False(HitsName(linked[0] / 2));
+            }
             var viewport = new Rect(0, 69, 544, 303);
             Assert.Equal(viewport, Bounds(page));
             var controls = Descendants(page).OfType<FrameworkElement>().Where(e => e.IsVisible &&
