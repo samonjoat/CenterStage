@@ -119,7 +119,8 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
         Session? session;
         lock (_gate) session = _session;
         if (session == null) return;
-        var entry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] [{category}] {message}";
+        var entry = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] [{category}] {message}");
         if (exception != null) entry += Environment.NewLine + exception;
         if (!session.Queue.Writer.TryWrite(new LogEntry(LimitEntry(entry), null)))
             Interlocked.Increment(ref _droppedMessageCount);
