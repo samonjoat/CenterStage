@@ -13,6 +13,20 @@ public sealed class DebugLogReaderTests : IDisposable
     internal static string Entry(string level, string message) => $"[2026-10-23 12:34:56.123] [{level}] [Fixture] {message}";
 
     [Fact]
+    public void LegacyDotTimesRemainFilterableAndCopyableAlongsideCurrentEntries()
+    {
+        const string old = "[2026-12-13 14.32.08.123] [Error] [Example] earlier";
+        const string continuation = "[2026-12-13 14.32:08.123] [Information] [Example] malformed";
+        var expected = old + Environment.NewLine + continuation + Environment.NewLine;
+        var result = DebugLogReader.Filter(expected + Entry("Information", "later"), LogLevel.Error,
+            false, TestContext.Current.CancellationToken);
+        Assert.Equal(2, result.Entries);
+        Assert.Equal(1, result.VisibleEntries);
+        Assert.Equal(expected, result.Text);
+        Assert.Equal(expected, Assert.Single(result.Rows).Original);
+    }
+
+    [Fact]
     public async Task ErrorFilterFindsLoggedErrorsWithCustomWindowsTimeSeparator()
     {
         using var factory = LoggerFactory.Create(_ => { });

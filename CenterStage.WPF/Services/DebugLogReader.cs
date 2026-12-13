@@ -129,7 +129,9 @@ internal sealed class DebugLogReader
         offset = 0;
         level = default;
         if (line.Length < 33 || line[0] != '[' || line[24] != ']' || line[25] != ' ' || line[26] != '[') return false;
-        if (!DateTime.TryParseExact(line.AsSpan(1, 23), "yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture,
+        // Earlier versions used the Windows time separator, including dots in Finnish and Danish.
+        var format = line[14] == '.' ? "yyyy-MM-dd HH.mm.ss.fff" : "yyyy-MM-dd HH:mm:ss.fff";
+        if (!DateTime.TryParseExact(line.AsSpan(1, 23), format, CultureInfo.InvariantCulture,
             DateTimeStyles.None, out _)) return false;
         var end = line.IndexOf(']', 27);
         if (end < 0 || !Enum.TryParse(line.AsSpan(27, end - 27), true, out level) ||
