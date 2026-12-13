@@ -61,14 +61,14 @@ Desktop.ini
 *.log
 logs/
 
-# Temporary files
+# Temporary and local agent files
 *.tmp
 *.temp
+.temp/
 ~$*
-
-# Claude Code conversation logs
-*-caveat-*.txt
-ANYTHING-ISSUE.txt
+AGENTS.local.md
+CLAUDE.local.md
+GEMINI.local.md
 
 # Local credentials, app data and generated artifacts
 .env

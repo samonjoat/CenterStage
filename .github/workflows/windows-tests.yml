@@ -1,0 +1,33 @@
+name: CenterStage Windows tests
+on:
+  pull_request:
+    branches: [main, develop]
+permissions:
+  contents: read
+jobs:
+  windows-tests:
+    name: Windows solution tests
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet restore CenterStage.sln
+      - run: dotnet build CenterStage.sln --no-restore
+      - run: dotnet test CenterStage.sln --no-build --no-restore --verbosity minimal --logger trx --results-directory TestResults
+      - name: Confirm both suites ran
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem TestResults -Filter *.trx -Recurse)
+          $classes = @($files | ForEach-Object {
+            $r = ([xml](Get-Content $_ -Raw)).TestRun
+            if ([int]$r.ResultSummary.Counters.passed -lt 1) { throw "No passing tests in $_" }
+            $r.TestDefinitions.UnitTest.TestMethod | ForEach-Object { [IO.Path]::GetFileName($_.codeBase) }
+          })
+          foreach ($suite in 'CenterStage.Core.Tests.dll','CenterStage.WPF.Tests.dll') {
+            if ($suite -notin $classes) { throw "No results for $suite" }
+          }
