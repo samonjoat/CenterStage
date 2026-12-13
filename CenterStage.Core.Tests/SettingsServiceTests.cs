@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO;
+using System.Text.Json;
 using CenterStage.Core.Services;
 using CenterStage.Core.Settings;
 
@@ -287,9 +288,41 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal("Alt", loaded.Hotkey);
         Assert.Equal(3, loaded.HotkeyPressCount);
         service.UpdateSettings(s => s.ShowNotifications = true);
+        using var persisted = JsonDocument.Parse(File.ReadAllText(SettingsPath));
+        Assert.Equal(3, persisted.RootElement.GetProperty("hotkeyPressCount").GetInt32());
         using var reopened = Create();
         Assert.Equal(3, reopened.LoadSettings().HotkeyPressCount);
         Assert.Equal("Alt", reopened.LoadSettings().Hotkey);
+    }
+
+    [Theory]
+    [InlineData(true, 4)]
+    [InlineData(false, 5)]
+    public void EditPreservesLegacyPreferencesFromBackupOrPeer(bool backup, int taps)
+    {
+        Directory.CreateDirectory(_directory);
+        using var service = Create();
+        var legacy = JsonSerializer.Serialize(new { revision = Guid.NewGuid(), hotkey = "Control",
+            hotkeyPressCount = taps, autoCenterNewWindows = false, excludedApplications = new[] { "editor.exe" } });
+        if (backup)
+        {
+            File.WriteAllText(SettingsPath, "{broken");
+            File.WriteAllText(SettingsPath + ".bak", legacy);
+        }
+        else
+        {
+            service.UpdateSettings(s => s.Hotkey = "Alt");
+            File.WriteAllText(SettingsPath, legacy);
+        }
+        service.UpdateSettings(s => s.ShowNotifications = true);
+        using var json = JsonDocument.Parse(File.ReadAllText(SettingsPath));
+        var saved = json.RootElement;
+        Assert.Equal("Control", saved.GetProperty("hotkey").GetString());
+        Assert.Equal(3, saved.GetProperty("hotkeyPressCount").GetInt32());
+        Assert.True(saved.GetProperty("showNotifications").GetBoolean());
+        Assert.False(saved.GetProperty("autoCenterNewWindows").GetBoolean());
+        Assert.Equal("editor.exe", saved.GetProperty("excludedApplications")[0].GetString());
+        Assert.Equal(legacy, File.ReadAllText(SettingsPath + ".bak"));
     }
 
     private sealed class StartupStub : IStartupManager
