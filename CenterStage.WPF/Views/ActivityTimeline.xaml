@@ -71,9 +71,6 @@
                                             <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                                                 <Setter Property="Background" Value="{DynamicResource Accent}"/>
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource Accent}"/>
-                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>

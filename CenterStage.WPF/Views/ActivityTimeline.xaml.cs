@@ -17,7 +17,9 @@ public partial class ActivityTimeline : System.Windows.Controls.UserControl
 
     private void Bucket_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (!ActivityBars.IsKeyboardFocusWithin && sender is System.Windows.Controls.ListBoxItem item)
-            item.IsSelected = true;
+        if (sender is not System.Windows.Controls.ListBoxItem item) return;
+        // Keep arrow navigation on the displayed hour without pulling focus from other controls.
+        if (ActivityBars.IsKeyboardFocusWithin) item.Focus();
+        item.IsSelected = true;
     }
 }

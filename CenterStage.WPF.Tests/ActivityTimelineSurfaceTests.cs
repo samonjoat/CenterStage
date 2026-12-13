@@ -49,6 +49,35 @@ public sealed class ActivityTimelineSurfaceTests
         }, themeName: "HighContrast");
 
     [Fact]
+    public Task MovingAcrossFocusedBarsKeepsOneSelectionAndMatchingReadout() => RunAsync(async () =>
+    {
+        var clock = new FakeClock();
+        using var model = new StatisticsViewModel(StatsAt(clock.Now.UtcDateTime.Date, 60, 120, 121), clock);
+        var chart = new ActivityTimeline { DataContext = model };
+        var window = CreateWindow(chart, offscreen: false, showActivated: true);
+        try
+        {
+            window.Show();
+            await model.LoadTimelineDataAsync(TimePeriod.Today);
+            await Idle();
+            var bars = chart.ActivityBars;
+            var first = Assert.IsType<ListBoxItem>(bars.ItemContainerGenerator.ContainerFromIndex(1));
+            var second = Assert.IsType<ListBoxItem>(bars.ItemContainerGenerator.ContainerFromIndex(2));
+            Assert.True(first.Focus());
+            first.IsSelected = true;
+            Assert.Equal("01:00 · 1 window", chart.BucketReadout.Text);
+            second.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount)
+                { RoutedEvent = Mouse.MouseEnterEvent });
+            await Idle();
+            Assert.True(second.IsSelected);
+            Assert.False(first.IsSelected);
+            Assert.Equal("02:00 · 2 windows", chart.BucketReadout.Text);
+            Assert.True(second.IsKeyboardFocused);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task TabLeavesActivityBarsInOneStep() => RunAsync(async () =>
     {
         using var model = new StatisticsViewModel(new CenteringStatistics(), new FakeClock());
