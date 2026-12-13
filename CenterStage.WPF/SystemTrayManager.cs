@@ -31,10 +31,13 @@ public class SystemTrayManager : IDisposable
     internal void TrackForeground(Core.CenterStageApplication application)
     {
         _foreground = new TrayForeground();
-        var detection = _serviceProvider.GetRequiredService<WindowDetectionService>();
-        PrepareCenter = () => _foreground.Current() is { } identity && detection.IsEligibleWindow(identity.Handle)
-            ? application.PrepareTrayCenter(identity) : null;
+        PrepareCenter = () => PrepareTrayCommand(_foreground.Current(), application.PrepareTrayCenter);
     }
+
+    internal Func<bool>? PrepareTrayCommand(WindowIdentity? current, Func<WindowIdentity, Func<bool>?> prepare) =>
+        current is { } identity && _serviceProvider.GetRequiredService<IWindowStateService>()
+            .CanCenterWindow(identity.Handle, isManual: true)
+            ? prepare(identity) : null;
 
     internal Func<Func<bool>?>? PrepareCenter { get; set; }
     private ToolStripMenuItem? _debugLoggingItem;

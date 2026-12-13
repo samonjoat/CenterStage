@@ -10,6 +10,48 @@ namespace CenterStage.WPF.Tests;
 public sealed class TrayShortcutHintTests
 {
     [Fact]
+    public Task CenterCommandFollowsManualPolicyForTheCapturedWindow() => WpfTestHost.RunAsync(async () =>
+    {
+        var root = Directory.CreateTempSubdirectory("CenterStage.Tests.");
+        var window = new System.Windows.Window { Width = 320, Height = 240, ShowActivated = false,
+            ShowInTaskbar = true, Left = -8000, Top = -8000 };
+        try
+        {
+            using var settings = new SettingsService(Path.Combine(root.FullName, "settings.json"));
+            var exclusions = new ApplicationExclusionService();
+            var detection = new WindowDetectionService();
+            var state = new WindowStateService(detection, exclusions, settings);
+            using var logger = new DebugFileLogger(NullLoggerFactory.Instance, new DebugLogOptions { DirectoryPath = root.FullName });
+            using var services = new ServiceCollection().AddSingleton<IDebugFileLogger>(logger)
+                .AddSingleton<IWindowStateService>(state).BuildServiceProvider();
+            using var tray = new SystemTrayManager(settings, services, new ThemeDispatcherSubscriptionTests.ThemeStub());
+            window.Show();
+            await WpfTestHost.Idle();
+            var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            var thread = Core.Native.NativeMethods.GetWindowThreadProcessId(handle, out var pid);
+            var target = new Core.Monitoring.WindowIdentity(handle, pid, thread);
+            tray.PrepareCenter = () => tray.PrepareTrayCommand(target, identity => () => identity == target);
+            tray.Initialize();
+            var menu = Assert.IsType<System.Windows.Forms.ContextMenuStrip>(tray.NotificationIcon?.ContextMenuStrip);
+            var command = Assert.IsType<System.Windows.Forms.ToolStripMenuItem>(menu.Items["Center"]);
+            tray.RefreshMenu();
+            Assert.True(command.Enabled);
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            exclusions.AddExclusion(process.ProcessName + ".exe");
+            tray.RefreshMenu();
+            Assert.False(command.Enabled);
+            settings.UpdateSettings(s => s.AllowManualCenteringOfExcludedApps = true);
+            tray.RefreshMenu();
+            Assert.True(command.Enabled);
+            window.WindowState = System.Windows.WindowState.Maximized;
+            await WpfTestHost.Idle();
+            tray.RefreshMenu();
+            Assert.False(command.Enabled);
+        }
+        finally { window.Close(); root.Delete(true); }
+    });
+
+    [Fact]
     public Task TrayOpenSettingsRestoresExistingGeneralWindow() => WpfTestThread.Run(() =>
     {
         var root = Directory.CreateTempSubdirectory("CenterStage.Tests.");
