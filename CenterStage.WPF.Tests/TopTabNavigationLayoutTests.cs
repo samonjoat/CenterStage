@@ -88,8 +88,13 @@ public sealed class TopTabNavigationLayoutTests
                 var credit = about.AboutCredit;
                 bool HitsName(int x)
                 {
-                    var hit = credit.InputHitTest(new Point(x, credit.ActualHeight / 2));
-                    return hit == about.GitHubLink || hit is System.Windows.Documents.Run run && run.Parent == about.GitHubLink;
+                    var hit = credit.InputHitTest(new Point(x, credit.ActualHeight / 2)) as DependencyObject;
+                    while (hit != null && hit != credit)
+                    {
+                        if (hit == about.GitHubLink) return true;
+                        hit = LogicalTreeHelper.GetParent(hit);
+                    }
+                    return false;
                 }
                 // Test the actual pointer target. WPF reports the same caret position at both inline boundaries.
                 var linked = Enumerable.Range(0, (int)credit.ActualWidth).Where(HitsName).ToArray();
@@ -97,6 +102,12 @@ public sealed class TopTabNavigationLayoutTests
                 Assert.True(linked[0] > 0 && linked[^1] < credit.ActualWidth - 1);
                 Assert.Equal(linked[^1] - linked[0] + 1, linked.Length);
                 Assert.False(HitsName(linked[0] / 2));
+                foreach (var inline in about.GitHubLink.Inlines.OfType<System.Windows.Documents.InlineUIContainer>())
+                {
+                    var icon = Assert.IsType<MaterialDesignThemes.Wpf.PackIcon>(Assert.IsType<Border>(inline.Child).Child);
+                    var center = icon.TranslatePoint(new Point(icon.ActualWidth / 2, icon.ActualHeight / 2), credit);
+                    Assert.True(HitsName((int)center.X), $"{icon.Kind} at {center}, hit {credit.InputHitTest(center)?.GetType().Name}, link range {linked[0]}..{linked[^1]}.");
+                }
             }
             var viewport = new Rect(0, 69, 544, 303);
             Assert.Equal(viewport, Bounds(page));

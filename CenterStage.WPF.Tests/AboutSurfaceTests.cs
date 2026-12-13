@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using CenterStage.WPF.Views;
+using MaterialDesignThemes.Wpf;
 using static CenterStage.WPF.Tests.WpfTestHost;
 
 namespace CenterStage.WPF.Tests;
@@ -35,7 +36,18 @@ public sealed class AboutSurfaceTests
                 prefix => Assert.Equal("Created by ", Assert.IsType<Run>(prefix).Text),
                 name => Assert.Same(page.GitHubLink, name));
             var link = page.GitHubLink;
-            Assert.Equal("Samon Joat", Assert.IsType<Run>(Assert.Single(link.Inlines)).Text);
+            static void AssertIcon(Inline inline, PackIconKind expected)
+            {
+                var target = Assert.IsType<Border>(Assert.IsType<InlineUIContainer>(inline).Child);
+                var icon = Assert.IsType<PackIcon>(target.Child);
+                Assert.Equal(expected, icon.Kind);
+                Assert.False(icon.IsHitTestVisible);
+                Assert.False(icon.Focusable);
+            }
+            Assert.Collection(link.Inlines,
+                first => AssertIcon(first, PackIconKind.Github),
+                name => Assert.Equal("Samon Joat", Assert.IsType<Run>(name).Text),
+                last => AssertIcon(last, PackIconKind.OpenInNew));
             Assert.Equal("Samon Joat", System.Windows.Automation.AutomationProperties.GetName(link));
             Assert.Equal("https://github.com/samonjoat", link.NavigateUri.AbsoluteUri);
             Assert.DoesNotContain(Descendants(page).OfType<TextBlock>(), text => text.Text.Contains("@samonjoat"));

@@ -62,9 +62,19 @@
                            TextWrapping="Wrap" Padding="0,4">
                     <Run Text="Created by "/><Hyperlink x:Name="GitHubLink" NavigateUri="{x:Static services:AppBranding.GitHubUri}"
                                ToolTip="{x:Static services:AppBranding.GitHubProfile}" RequestNavigate="OpenGitHub"
-                               Foreground="{DynamicResource Text.Primary}" FontWeight="SemiBold" TextDecorations="Underline"
+                               Foreground="{DynamicResource Text.Primary}" FontWeight="SemiBold" TextDecorations="{x:Null}"
                                AutomationProperties.Name="Samon Joat" AutomationProperties.HelpText="Open GitHub profile">
-                        <Run Text="Samon Joat"/>
+                        <InlineUIContainer BaselineAlignment="Center">
+                            <Border Background="Transparent" Padding="2,0,5,0" Cursor="Hand">
+                                <md:PackIcon Kind="Github" Width="15" Height="15" Foreground="{DynamicResource Text.Primary}"
+                                             IsHitTestVisible="False" Focusable="False"/>
+                            </Border>
+                        </InlineUIContainer><Run Text="Samon Joat" TextDecorations="Underline"/><InlineUIContainer BaselineAlignment="Center">
+                            <Border Background="Transparent" Padding="4,0,0,0" Cursor="Hand">
+                                <md:PackIcon Kind="OpenInNew" Width="12" Height="12" Foreground="{DynamicResource Text.Muted}"
+                                             IsHitTestVisible="False" Focusable="False"/>
+                            </Border>
+                        </InlineUIContainer>
                     </Hyperlink>
                 </TextBlock>
             </DockPanel>
