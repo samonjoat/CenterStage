@@ -490,6 +490,27 @@ public sealed class AccessibilitySurfaceTests
         }, prepare: s => s.UpdateSettings(v => v.ExcludedApplications.AddRange(["editor.exe", "player.exe"])), showActivated: true);
 
     [Fact]
+    public Task ExclusionShortcutsStayWithTheFilteredListAndNeverDeleteFromAnEditor() =>
+        WithSettingsPageAsync<ExclusionsPage>(async (page, _, _) =>
+        {
+            var search = page.SearchTextBox;
+            var list = page.ExclusionListBox;
+            search.Text = "play";
+            list.SelectedIndex = 0;
+            Assert.Equal("player.exe", list.SelectedItem);
+            KeyDown(page.ExclusionTextBox, Key.Delete);
+            Assert.Equal("player.exe", Assert.Single(list.Items.Cast<string>()));
+            Assert.True(KeyDown(list, Key.Escape));
+            Assert.Empty(search.Text);
+            Assert.Equal(2, list.Items.Count);
+            Assert.False(KeyDown(list, Key.Escape));
+            list.SelectedItem = "editor.exe";
+            Assert.True(KeyDown(page.RemoveButton, Key.Delete));
+            await Idle();
+            Assert.Equal("player.exe", Assert.Single(list.Items.Cast<string>()));
+        }, prepare: s => s.UpdateSettings(v => v.ExcludedApplications.AddRange(["editor.exe", "player.exe"])));
+
+    [Fact]
     public Task FilteredDelete_RemovesOnlySelectedRule() =>
         WithSettingsPageAsync<ExclusionsPage>(async (page, _, _) =>
         {

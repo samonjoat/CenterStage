@@ -183,7 +183,7 @@ namespace CenterStage.WPF.Views;
                 Math.Max(0, frame.CornerRadius.TopLeft - frame.BorderThickness.Top));
         }
 
-        private void SearchTextBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        private void ExclusionSearch_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
             if (e.Key != Key.Escape || SearchTextBox.Text.Length == 0) return;
             SearchTextBox.Clear();

@@ -20,14 +20,14 @@
             <ColumnDefinition Width="16"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
-        <DockPanel>
+        <DockPanel KeyDown="ExclusionSearch_KeyDown">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <TextBlock DockPanel.Dock="Right" x:Name="RuleCountText" Style="{StaticResource CaptionText}" VerticalAlignment="Center"/>
                 <TextBlock Text="Excluded apps" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SectionHeader}" VerticalAlignment="Center"/>
             </DockPanel>
             <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                 <TextBox x:Name="SearchTextBox" AutomationProperties.Name="Search exclusions" Style="{StaticResource CompactTextBoxStyle}"
-                         TextChanged="SearchTextBox_TextChanged" KeyDown="SearchTextBox_KeyDown" Padding="28,0,26,0"
+                         TextChanged="SearchTextBox_TextChanged" Padding="28,0,26,0"
                          Tag="Filter excluded apps…" ToolTip="Type to search exclusions"/>
                 <materialDesign:PackIcon Kind="Magnify" Foreground="{DynamicResource Text.Muted}" VerticalAlignment="Center"
                                          Margin="8,0" IsHitTestVisible="False"/>
@@ -46,7 +46,7 @@
             </Grid>
             <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
                 <Button DockPanel.Dock="Right" x:Name="RemoveButton" Height="26" Padding="9,0" AutomationProperties.Name="Remove selected exclusion"
-                        Click="RemoveExclusion_Click" ToolTip="Remove selected application (Delete)">
+                        Click="RemoveExclusion_Click" KeyDown="ExclusionListBox_KeyDown" ToolTip="Remove selected application (Delete)">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}">
                             <Style.Triggers>
