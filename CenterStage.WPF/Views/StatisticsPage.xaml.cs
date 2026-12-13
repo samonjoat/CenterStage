@@ -7,7 +7,6 @@ using CenterStage.WPF.Models;
 using CenterStage.WPF.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using WpfApplication = System.Windows.Application;
-using WpfMessageBox = System.Windows.MessageBox;
 
 namespace CenterStage.WPF.Views;
 
@@ -107,10 +106,10 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
     private async void ResetStats_Click(object sender, RoutedEventArgs e)
     {
         if (_resetPending || _centeringService is not { } service) return;
-        var confirmed = WpfMessageBox.Show(
-            "Clear all centering history and application counts for this Windows account?",
-            "Reset Statistics", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (confirmed == MessageBoxResult.Yes) await ResetConfirmedAsync(service.ResetStats);
+        if (AppDialog.Confirm(Window.GetWindow(this), "Reset statistics?",
+            "This clears all centering history and application counts for this Windows account, across every period.",
+            "Reset statistics") && IsLoaded && service == _centeringService)
+            await ResetConfirmedAsync(service.ResetStats);
     }
 
     internal async Task ResetConfirmedAsync(Action reset)
@@ -139,21 +138,21 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
     {
         try
         {
+            ResetStatus.Text = "";
             var dialog = new Microsoft.Win32.SaveFileDialog
             {
                 Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*",
                 FileName = $"centerstage-stats-{DateTime.Now:yyyy-MM-dd}.csv",
                 DefaultExt = ".csv"
             };
-            if (dialog.ShowDialog() != true) return;
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
             File.WriteAllText(dialog.FileName, StatisticsExport.Format(_viewModel));
-            WpfMessageBox.Show($"Statistics exported successfully to:\n{dialog.FileName}",
-                "Export Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+            ResetStatus.Text = "CSV saved.";
         }
         catch (Exception ex)
         {
-            WpfMessageBox.Show($"Failed to export statistics:\n{ex.Message}",
-                "Export Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.Error(Window.GetWindow(this), "Could not save the CSV",
+                "Choose a writable folder and make sure the file is not open in another app.", ex.Message);
         }
     }
 }

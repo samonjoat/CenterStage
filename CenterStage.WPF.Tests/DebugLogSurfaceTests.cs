@@ -163,6 +163,7 @@ public sealed class DebugLogSurfaceTests : IDisposable
         {
             var button = LogicalChildren(surface).OfType<Button>().Single(b => Equals(b.Content, "Clear"));
             await model.PendingRead; await Idle();
+            Assert.Equal("Clear all entries in the current log file", button.ToolTip);
             Assert.Equal(enabled, new ButtonAutomationPeer(button).IsEnabled());
             await File.WriteAllTextAsync(path, "", TestContext.Current.CancellationToken);
             await model.RefreshAsync(); await Idle();

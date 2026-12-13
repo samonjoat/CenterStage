@@ -144,9 +144,10 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
     {
         var viewer = _viewer;
         if (viewer?.CanClear != true || viewer.ReviewedTarget is not { } target) return;
-        var result = System.Windows.MessageBox.Show("Clear all entries in the current log file?", "Clear Diagnostic Logs",
-            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (result == MessageBoxResult.Yes) await viewer.ClearAsync(target);
+        if (AppDialog.Confirm(Window.GetWindow(this), "Clear diagnostic log?",
+            "This removes all entries in the current log file, including entries hidden by your filter. Other log files stay unchanged.",
+            "Clear log") && viewer == _viewer && IsLoaded)
+            await viewer.ClearAsync(target);
     }
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)

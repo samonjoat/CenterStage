@@ -100,6 +100,8 @@ public sealed class DiagnosticsNavigationTests
     {
         var token = TestContext.Current.CancellationToken;
         var model = Assert.IsType<StatisticsViewModel>(page.DataContext);
+        Assert.Contains(Descendants(page).OfType<TextBlock>(), label => label.Text == "Chart period" && label.IsVisible);
+        Assert.Contains(Descendants(page).OfType<TextBlock>(), label => label.Text == "Since last reset" && label.IsVisible);
         var periods = new[] { ("TodayButton", TimePeriod.Today, 24), ("WeekButton", TimePeriod.Week, 7), ("MonthButton", TimePeriod.Month, 30) };
         var buttons = periods.Select(p => Assert.IsType<ToggleButton>(page.FindName(p.Item1))).ToArray();
         var click = typeof(ToggleButton).GetMethod("OnClick", BindingFlags.NonPublic | BindingFlags.Instance)!;

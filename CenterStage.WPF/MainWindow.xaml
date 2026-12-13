@@ -200,5 +200,6 @@
             </TextBlock>
             <ContentControl x:Name="PageContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
         </DockPanel>
+        <Border x:Name="DialogShade" Grid.RowSpan="3" Background="#66000000" Visibility="Collapsed"/>
     </Grid>
 </Window>

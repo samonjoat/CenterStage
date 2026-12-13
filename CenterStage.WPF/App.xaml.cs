@@ -5,6 +5,7 @@ using CenterStage.Core.DependencyInjection;
 using CenterStage.Core.Services;
 using CenterStage.Core.Settings;
 using CenterStage.WPF.Helpers;
+using CenterStage.WPF.Views;
 using CenterStage.WPF.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -75,8 +76,8 @@ namespace CenterStage.WPF;
                 
                 if (!_application.Start())
                 {
-                    System.Windows.MessageBox.Show("Failed to start CenterStage. The application will exit.",
-                        "CenterStage Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                    AppDialog.Error(null, "CenterStage could not start",
+                        "Window centering could not start. Close any other copy of CenterStage and try again.");
                     Shutdown(1);
                     return;
                 }
@@ -97,8 +98,8 @@ namespace CenterStage.WPF;
             }
             catch (Exception ex)
             {
-                System.Windows.MessageBox.Show($"Critical error starting CenterStage: {ex.Message}",
-                    "CenterStage Fatal Error", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+                AppDialog.Error(null, "CenterStage could not start",
+                    "Reopen CenterStage to try again. If this keeps happening, check the installation.", ex.GetBaseException().Message);
                 Shutdown(1);
             }
         }
@@ -106,7 +107,7 @@ namespace CenterStage.WPF;
         protected override void OnExit(ExitEventArgs e)
         {
             if (StatisticsReset.Drain() is string resetError)
-                System.Windows.MessageBox.Show(resetError, "Statistics reset", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Error(null, "Statistics could not be reset", "Reopen CenterStage and try again.", resetError);
             Activation?.Dispose();
             try { _application?.Stop(); }
             finally

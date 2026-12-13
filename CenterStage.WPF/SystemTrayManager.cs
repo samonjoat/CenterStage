@@ -8,7 +8,7 @@ using CenterStage.Core.Services;
 using CenterStage.Core.Settings;
 using CenterStage.WPF.Services;
 using Microsoft.Extensions.DependencyInjection;
-using FormsMessageBox = System.Windows.Forms.MessageBox;
+using CenterStage.WPF.Views;
 using WpfApplication = System.Windows.Application;
 
 namespace CenterStage.WPF;
@@ -88,13 +88,7 @@ public class SystemTrayManager : IDisposable
             RefreshLogging();
             ApplyThemeToContextMenu(_themeService.IsDarkMode);
 
-            try { _notifyIcon = new NotifyIcon { ContextMenuStrip = _contextMenu, Visible = true }; }
-            catch (Exception ex)
-            {
-                FormsMessageBox.Show($"CenterStage could not create its system tray icon.\n\n{ex.Message}",
-                    "CenterStage", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                throw;
-            }
+            _notifyIcon = new NotifyIcon { ContextMenuStrip = _contextMenu, Visible = true };
 
             _notifyIcon.DoubleClick += (_, _) => ShowSettingsWindow(navigateToGeneral: true);
             _notifications = _serviceProvider.GetService<INotificationService>() as NotificationService;
@@ -182,7 +176,7 @@ public class SystemTrayManager : IDisposable
         try { _settingsService.UpdateSettings(settings => settings.IsEnabled = !settings.IsEnabled); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
-            FormsMessageBox.Show($"Enabled state was not saved: {ex.Message}", "Settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            AppDialog.Error(_settingsWindow, "Could not save settings", "The change was not saved. Check that your settings folder is writable and try again.", ex.Message);
         }
         UpdateEnabledState(_settingsService.LoadSettings().IsEnabled);
     }
@@ -194,7 +188,7 @@ public class SystemTrayManager : IDisposable
         try { await FileLoggingChange.ApplyAsync(_debugFileLogger, !_debugFileLogger.IsEnabled, _serviceProvider); }
         catch (Exception ex)
         {
-            if (!_disposed) FormsMessageBox.Show(ex.Message, "Diagnostic logging", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!_disposed) AppDialog.Error(_settingsWindow, "Could not change logging", "Check the log folder and available disk space, then try again.", ex.Message);
         }
         finally
         {

@@ -10,7 +10,6 @@ using CenterStage.WPF.ViewModels;
 using CenterStage.WPF.Views;
 using WpfApplication = System.Windows.Application;
 using WpfButton = System.Windows.Controls.Button;
-using WpfMessageBox = System.Windows.MessageBox;
 using WpfUserControl = System.Windows.Controls.UserControl;
 using WpfWindowState = System.Windows.WindowState;
 
@@ -46,7 +45,7 @@ public partial class MainWindow : Window
         if (settingsService == null || themeService == null)
         {
             var missing = settingsService == null ? "Settings" : "Theme";
-            WpfMessageBox.Show($"Error: {missing} service not found.", "Fatal Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.Error(null, "CenterStage could not start", $"The {missing} service is unavailable. Restart CenterStage to try again.");
             WpfApplication.Current.Shutdown();
             return;
         }

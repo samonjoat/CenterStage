@@ -28,7 +28,7 @@
                 <Button x:Name="CopyLogButton" Content="Copy" Tag="ContentCopy" ContentTemplate="{StaticResource IconButtonLabel}" Click="Copy_Click" IsEnabled="{Binding CanCopy, FallbackValue=False}"
                         ToolTip="Copy visible log entries"/>
                 <Button Content="Refresh" Click="Refresh_Click" IsEnabled="{Binding CanRefresh}" ToolTip="Reload log file"/>
-                <Button Content="Clear" Click="Clear_Click" IsEnabled="{Binding CanClear}" ToolTip="Clear all logs"/>
+                <Button Content="Clear" Click="Clear_Click" IsEnabled="{Binding CanClear}" ToolTip="Clear all entries in the current log file"/>
                 <Button x:Name="OpenFolderButton" Content="Folder" Tag="FolderOutline" ContentTemplate="{StaticResource IconButtonLabel}" Click="OpenFolder_Click" IsEnabled="{Binding CanOpenFolder}"
                         ToolTip="{Binding DisplayPath}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Open log folder"/>
             </StackPanel>
