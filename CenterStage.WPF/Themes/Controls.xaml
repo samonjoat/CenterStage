@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:helpers="clr-namespace:CenterStage.WPF.Helpers"
+                    xmlns:controls="clr-namespace:CenterStage.WPF.Controls"
                     xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
@@ -589,7 +590,7 @@
                                VerticalOffset="4"
                                Focusable="False"
                                PopupAnimation="Fade">
-                            <Border x:Name="DropDownBorder"
+                            <controls:OnePassBorder x:Name="DropDownBorder"
                                     MinWidth="{TemplateBinding ActualWidth}"
                                     MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                     Background="{DynamicResource Surface.Card}"
@@ -600,7 +601,7 @@
                                 <ScrollViewer Margin="0" SnapsToDevicePixels="True">
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
                                 </ScrollViewer>
-                            </Border>
+                            </controls:OnePassBorder>
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -633,13 +634,13 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                    <Border Background="{TemplateBinding Background}"
+                    <controls:OnePassBorder Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="{DynamicResource CornerRadius.Small}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter/>
-                    </Border>
+                    </controls:OnePassBorder>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

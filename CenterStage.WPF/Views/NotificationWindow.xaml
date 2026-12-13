@@ -4,12 +4,13 @@
         xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
         xmlns:services="clr-namespace:CenterStage.WPF.Services"
         xmlns:helpers="clr-namespace:CenterStage.WPF.Helpers"
+        xmlns:controls="clr-namespace:CenterStage.WPF.Controls"
         Title="CenterStage notification" WindowStyle="None" ResizeMode="NoResize"
         ShowInTaskbar="False" ShowActivated="False" Focusable="False" Topmost="True"
         WindowStartupLocation="Manual" Left="-32000" Top="-32000"
         Width="304" SizeToContent="Height" AllowsTransparency="True" Background="Transparent"
         TextOptions.TextFormattingMode="Display" TextElement.FontFamily="{StaticResource Font.Primary}">
-    <Border x:Name="Card" CornerRadius="10" Background="{DynamicResource Surface.Card}"
+    <controls:OnePassBorder x:Name="Card" CornerRadius="10" Background="{DynamicResource Surface.Card}"
             BorderBrush="{DynamicResource Border.Default}" BorderThickness="1" Padding="14,9,10,14">
         <StackPanel>
             <DockPanel>
@@ -29,5 +30,5 @@
                        TextWrapping="Wrap" MaxHeight="50" LineHeight="16" TextTrimming="CharacterEllipsis"
                        helpers:StatusAnnouncement.Enabled="True"/>
         </StackPanel>
-    </Border>
+    </controls:OnePassBorder>
 </Window>

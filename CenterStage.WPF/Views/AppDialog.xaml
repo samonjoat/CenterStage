@@ -2,11 +2,12 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:controls="clr-namespace:CenterStage.WPF.Controls"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" AllowsTransparency="True"
         Background="Transparent" WindowStartupLocation="CenterScreen" Width="364" SizeToContent="Height"
         KeyboardNavigation.TabNavigation="Cycle" TextOptions.TextFormattingMode="Display"
         TextElement.FontFamily="{StaticResource Font.Primary}" TextElement.Foreground="{DynamicResource Text.Primary}">
-    <Border x:Name="Card" CornerRadius="10" Background="{DynamicResource Surface.Card}"
+    <controls:OnePassBorder x:Name="Card" CornerRadius="10" Background="{DynamicResource Surface.Card}"
             BorderBrush="{DynamicResource Border.Default}" BorderThickness="1">
         <StackPanel>
             <DockPanel Margin="18,14,12,0">
@@ -36,5 +37,5 @@
                 </StackPanel>
             </Border>
         </StackPanel>
-    </Border>
+    </controls:OnePassBorder>
 </Window>
