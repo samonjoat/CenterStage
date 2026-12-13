@@ -1,0 +1,33 @@
+<Window x:Class="CenterStage.WPF.Views.NotificationWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:md="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:services="clr-namespace:CenterStage.WPF.Services"
+        xmlns:helpers="clr-namespace:CenterStage.WPF.Helpers"
+        Title="CenterStage notification" WindowStyle="None" ResizeMode="NoResize"
+        ShowInTaskbar="False" ShowActivated="False" Focusable="False" Topmost="True"
+        WindowStartupLocation="Manual" Left="-32000" Top="-32000"
+        Width="304" SizeToContent="Height" AllowsTransparency="True" Background="Transparent"
+        TextOptions.TextFormattingMode="Display" TextElement.FontFamily="{StaticResource Font.Primary}">
+    <Border x:Name="Card" CornerRadius="10" Background="{DynamicResource Surface.Card}"
+            BorderBrush="{DynamicResource Border.Default}" BorderThickness="1" Padding="14,9,10,14">
+        <StackPanel>
+            <DockPanel>
+                <Button x:Name="DismissButton" DockPanel.Dock="Right" Style="{StaticResource Button.Plain}"
+                        Width="25" Height="25" Padding="0" Focusable="False" Click="Dismiss"
+                        ToolTip="Dismiss" AutomationProperties.Name="Dismiss notification">
+                    <md:PackIcon Kind="Close" Width="15" Height="15"
+                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </Button>
+                <Image Width="16" Height="16" Margin="0,0,7,0" Source="{x:Static services:AppBranding.Icon}"
+                       RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="CenterStage" VerticalAlignment="Center" Style="{StaticResource CaptionText}"/>
+            </DockPanel>
+            <TextBlock x:Name="Heading" Margin="0,6,4,0" Style="{StaticResource TitleText}" TextWrapping="Wrap"
+                       AutomationProperties.HeadingLevel="Level1" helpers:StatusAnnouncement.Enabled="True"/>
+            <TextBlock x:Name="Description" Margin="0,3,4,0" Style="{StaticResource CaptionText}"
+                       TextWrapping="Wrap" MaxHeight="50" LineHeight="16" TextTrimming="CharacterEllipsis"
+                       helpers:StatusAnnouncement.Enabled="True"/>
+        </StackPanel>
+    </Border>
+</Window>

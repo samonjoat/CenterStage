@@ -54,6 +54,8 @@ namespace CenterStage.WPF;
                     .AddFilter<ConsoleLoggerProvider>(null, logLevel)
                     .SetMinimumLevel(LogLevel.Trace));
                 services.AddCenterStageServices();
+                services.AddSingleton(sp => new DesktopNotifications(Dispatcher, sp.GetRequiredService<ISettingsService>()));
+                services.AddSingleton<Action<CenteringNotice>>(sp => sp.GetRequiredService<DesktopNotifications>().Post);
                 services.AddSingleton<ThemeResourceCoordinator>(sp =>
                 {
                     var dispatcher = Current?.Dispatcher

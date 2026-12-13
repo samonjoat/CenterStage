@@ -22,7 +22,6 @@ public class SystemTrayManager : IDisposable
     private readonly IThemeService _themeService;
     private NotifyIcon? _notifyIcon;
     private Icon? _trayIcon;
-    private NotificationService? _notifications;
     private ContextMenuStrip? _contextMenu;
     private ToolStripMenuItem? _statusItem, _enabledItem, _centerItem;
     private TrayForeground? _foreground;
@@ -91,8 +90,6 @@ public class SystemTrayManager : IDisposable
             _notifyIcon = new NotifyIcon { ContextMenuStrip = _contextMenu, Visible = true };
 
             _notifyIcon.DoubleClick += (_, _) => ShowSettingsWindow(navigateToGeneral: true);
-            _notifications = _serviceProvider.GetService<INotificationService>() as NotificationService;
-            _notifications?.SetNotifyIcon(_notifyIcon);
             UpdateEnabledState(_settingsService.LoadSettings().IsEnabled);
 
             _themeService.ThemeChanged += OnAppThemeChanged;
@@ -210,8 +207,6 @@ public class SystemTrayManager : IDisposable
         _themeService.ThemeChanged -= OnAppThemeChanged;
         SystemParameters.StaticPropertyChanged -= OnSystemAppearanceChanged;
         _settingsService.OnSettingsChanged -= SettingsChanged;
-        _notifications?.SetNotifyIcon(null);
-        _notifications = null;
         try { _notifyIcon?.Dispose(); }
         finally
         {

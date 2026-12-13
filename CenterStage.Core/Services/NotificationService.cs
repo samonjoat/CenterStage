@@ -1,46 +1,20 @@
-using System.Windows.Forms;
-using Microsoft.Extensions.Logging;
+using CenterStage.Core.Settings;
 
 namespace CenterStage.Core.Services;
 
-/// <summary>
-/// Simple balloon-tip notification service using system tray.
-/// </summary>
-public class NotificationService : INotificationService
+public sealed record CenteringNotice(string Application, string Detail, bool Failed);
+
+/// <summary>The desktop host owns presentation. No window or tray calls on the centering worker.</summary>
+public sealed class NotificationService(Action<CenteringNotice>? present = null) : INotificationService
 {
-    private readonly ILogger<NotificationService>? _logger;
-    private NotifyIcon? _notifyIcon;
+    public void ShowCenteringSucceededNotification(string processName, bool isManual) =>
+        present?.Invoke(new(ApplicationName.DisplayName(processName), isManual ? "Manual" : "Automatic", false));
 
-    public NotificationService(ILogger<NotificationService>? logger = null) => _logger = logger;
-
-    public void SetNotifyIcon(NotifyIcon? notifyIcon) => _notifyIcon = notifyIcon;
-
-    public void ShowCenteringSucceededNotification(string processName, bool isManual)
-    {
-        var appName = Settings.ApplicationName.DisplayName(processName);
-        ShowBalloon(2000, $"{appName} - Window Centered",
-            isManual ? "Window manually centered" : "Window auto-centered", ToolTipIcon.Info, "window centered");
-    }
-
-    public void ShowCenteringFailedNotification(string processName, string reason)
-    {
-        var appName = Settings.ApplicationName.DisplayName(processName);
-        ShowBalloon(3000, $"{appName} - Center Failed",
-            $"Unable to center window: {reason}", ToolTipIcon.Warning, "centering failed");
-    }
-
-    private void ShowBalloon(int timeoutMs, string title, string message, ToolTipIcon icon, string kind)
-    {
-        if (_notifyIcon == null)
+    public void ShowCenteringFailedNotification(string processName, string reason) =>
+        present?.Invoke(new(ApplicationName.DisplayName(processName), reason switch
         {
-            _logger?.LogDebug("NotifyIcon is null - cannot show {Kind} notification", kind);
-            return;
-        }
-        try
-        {
-            _notifyIcon.ShowBalloonTip(timeoutMs, title, message, icon);
-            _logger?.LogDebug("Showed {Kind} notification: {Title}", kind, title);
-        }
-        catch (Exception ex) { _logger?.LogError(ex, "Error showing {Kind} notification", kind); }
-    }
+            "TimedOut" => "The window took too long to respond",
+            "Failed" => "Windows could not move this window",
+            _ => reason
+        }, true));
 }

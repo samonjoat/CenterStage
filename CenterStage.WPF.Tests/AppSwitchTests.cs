@@ -110,6 +110,9 @@ public sealed class AppSwitchTests
             Assert.False(string.IsNullOrWhiteSpace(Peer(toggle).GetName()));
         }
         var notifications = Assert.IsType<ToggleButton>(page.FindName("ShowNotificationsSwitch"));
+        var preview = Assert.IsType<System.Windows.Controls.Button>(page.FindName("PreviewNotification"));
+        Assert.Equal("Test notification", Peer(preview).GetName());
+        Assert.True(preview.IsEnabled);
         var before = model.ShowNotifications;
         ((IToggleProvider)Peer(notifications).GetPattern(PatternInterface.Toggle)!).Toggle();
         Assert.Equal(!before, model.ShowNotifications);

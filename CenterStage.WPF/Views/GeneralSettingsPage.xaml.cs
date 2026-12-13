@@ -3,6 +3,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Controls.Primitives;
 using CenterStage.WPF.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CenterStage.WPF.Views;
 
@@ -22,6 +23,12 @@ public partial class GeneralSettingsPage : System.Windows.Controls.UserControl
 
     private void RepairStartup_Click(object sender, RoutedEventArgs e) =>
         (DataContext as SettingsViewModel)?.RepairStartup();
+
+    internal Services.DesktopNotifications? Notifications { get; set; } =
+        (System.Windows.Application.Current as App)?.ServiceProvider?.GetRequiredService<Services.DesktopNotifications>();
+
+    private void PreviewNotification_Click(object sender, RoutedEventArgs e) =>
+        Notifications?.Preview(Window.GetWindow(this));
 
     private void Try_Click(object sender, RoutedEventArgs e)
     {
