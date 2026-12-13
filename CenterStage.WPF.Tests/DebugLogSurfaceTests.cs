@@ -159,11 +159,14 @@ public sealed class DebugLogSurfaceTests : IDisposable
     public async Task ClearAvailabilityFollowsLoggingSession(bool enabled)
     {
         var path = await WriteLogAsync("clear.log", "fixture");
-        await WithLogPageAsync(new FakeDebugFileLogger(path, enabled), (surface, _) =>
+        await WithLogPageAsync(new FakeDebugFileLogger(path, enabled), async (surface, model) =>
         {
             var button = LogicalChildren(surface).OfType<Button>().Single(b => Equals(b.Content, "Clear"));
+            await model.PendingRead; await Idle();
             Assert.Equal(enabled, new ButtonAutomationPeer(button).IsEnabled());
-            return Task.CompletedTask;
+            await File.WriteAllTextAsync(path, "", TestContext.Current.CancellationToken);
+            await model.RefreshAsync(); await Idle();
+            Assert.False(button.IsEnabled);
         }, waitForRead: false);
     }
 

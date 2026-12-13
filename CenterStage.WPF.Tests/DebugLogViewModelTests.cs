@@ -234,6 +234,20 @@ public sealed class DebugLogViewModelTests
     });
 
     [Fact]
+    public Task StaleClearCannotEraseTheNextSession() => RunAsync(async () =>
+    {
+        var logger = Logger();
+        using var model = new DebugLogViewModel(logger, Dispatcher.CurrentDispatcher,
+            (path, _, _) => Task.FromResult(Snapshot(path)));
+        await model.RefreshAsync();
+        logger.CurrentPath = "new.log";
+        await model.ClearAsync();
+        Assert.Equal(0, logger.ClearCalls);
+        Assert.DoesNotContain("completed", model.Status);
+        Assert.Contains("changed", model.Status);
+    });
+
+    [Fact]
     public Task RepeatedClearRunsOnce() => RunAsync(async token =>
     {
         var logger = Logger();

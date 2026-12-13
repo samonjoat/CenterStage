@@ -25,9 +25,10 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     private int _disposed;
     private bool _clearing;
     private bool _hasVisibleEntries;
-    private string? CurrentPath => _logger?.IsEnabled == true ? _logger.GetCurrentLogFilePath() : null;
-    internal bool IsCurrentSession => string.Equals(_path, CurrentPath, StringComparison.OrdinalIgnoreCase);
-    public bool CanCopy => _hasVisibleEntries && CanClear && IsCurrentSession;
+    private bool _hasContent;
+    internal DebugLogTarget? ReviewedTarget { get; private set; }
+    internal bool IsCurrentSession => ReviewedTarget == _logger?.CurrentTarget;
+    public bool CanCopy => _hasVisibleEntries && CanClear;
     private string _content = "";
     private string _status = "No active log file";
     private string? _path;
@@ -49,7 +50,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     public bool CanOpenFolder { get; private set; }
     private static string? ResolveFolder(string? path) => path != null ? Path.GetDirectoryName(path) :
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CenterStage");
-    public bool CanClear => Volatile.Read(ref _disposed) == 0 && !_clearing && _logger?.IsEnabled == true;
+    public bool CanClear => Volatile.Read(ref _disposed) == 0 && !_clearing && _hasContent && ReviewedTarget != null && IsCurrentSession;
     public bool CanRefresh => Volatile.Read(ref _disposed) == 0 && !_clearing;
     public Task PendingRead { get; private set; } = Task.CompletedTask;
     internal Task Completion => _worker;
@@ -67,9 +68,10 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     {
         _dispatcher.VerifyAccess();
         if (Volatile.Read(ref _disposed) != 0 || _clearing) return Task.CompletedTask;
-        var request = new Request(Interlocked.Increment(ref _version), CurrentPath, _filter,
+        var request = new Request(Interlocked.Increment(ref _version), _logger?.CurrentTarget, _filter,
             note, new(TaskCreationOptions.RunContinuationsAsynchronously));
         _hasVisibleEntries = false;
+        _hasContent = false;
         _status = "Loading log snapshot...";
         OnPropertyChanged(null);
         if (!_requests.Writer.TryWrite(request)) request.Done.TrySetResult();
@@ -95,8 +97,10 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                     {
                         if (!Current(request)) return;
                         if (!SessionMatches(request)) return;
+                        ReviewedTarget = request.Target;
                         _path = request.Path;
                         CanOpenFolder = folderExists;
+                        _hasContent = result is { Entries: > 0 } or { Text.Length: > 0 };
                         _hasVisibleEntries = result?.VisibleEntries > 0 && !string.IsNullOrEmpty(result.Text);
                         var loggingOff = _logger?.IsEnabled != true;
                         _content = result?.Text ?? (loggingOff
@@ -128,6 +132,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                         {
                             if (!Current(request)) return;
                             if (!SessionMatches(request)) return;
+                            ReviewedTarget = request.Target;
                             _path = request.Path; _content = ""; Rows = []; EmptyMessage = "";
                             CanOpenFolder = folderExists;
                             _status = "Could not load log: " + ex.Message;
@@ -145,25 +150,35 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
 
     private bool SessionMatches(Request request)
     {
-        if (string.Equals(request.Path, CurrentPath, StringComparison.OrdinalIgnoreCase)) return true;
+        if (request.Target == _logger?.CurrentTarget) return true;
         _ = RefreshAsync(request.Note);
         return false;
     }
 
-    public async Task ClearAsync()
+    public async Task ClearAsync(DebugLogTarget? confirmed = null)
     {
         _dispatcher.VerifyAccess();
         if (Volatile.Read(ref _disposed) != 0 || _clearing) return;
+        var target = confirmed ?? ReviewedTarget ?? _logger?.CurrentTarget;
+        if (target == null || target != _logger?.CurrentTarget)
+        {
+            await RefreshAsync("Log changed. Review it before clearing.");
+            return;
+        }
         _clearing = true;
         Interlocked.Increment(ref _version);
         _status = "Clearing current log...";
         OnPropertyChanged(null);
         DebugLogClearResult result;
-        try { result = await Task.Run(() => _logger?.ClearLogFile() ?? new(DebugLogClearStatus.Inactive)); }
+        try { result = await Task.Run(() => _logger?.ClearLogFile(target) ?? new(DebugLogClearStatus.Inactive)); }
         catch (Exception ex) { result = new(DebugLogClearStatus.Failed, Error: ex.Message); }
         if (Volatile.Read(ref _disposed) != 0) return;
         _clearing = false;
-        if (result.Status == DebugLogClearStatus.Cleared)
+        if (result.Status == DebugLogClearStatus.Changed)
+        {
+            await RefreshAsync("Log changed. Review it before clearing.");
+        }
+        else if (result.Status == DebugLogClearStatus.Cleared)
         {
             _content = ""; Rows = []; EmptyMessage = "";
             await RefreshAsync("Log clear completed.");
@@ -193,5 +208,8 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
         _requests.Writer.TryComplete(); _stop.Cancel();
         _ = _worker.ContinueWith(_ => _stop.Dispose(), TaskScheduler.Default);
     }
-    private sealed record Request(long Version, string? Path, LogLevel? Level, string? Note, TaskCompletionSource Done);
+    private sealed record Request(long Version, DebugLogTarget? Target, LogLevel? Level, string? Note, TaskCompletionSource Done)
+    {
+        public string? Path => Target?.Path;
+    }
 }

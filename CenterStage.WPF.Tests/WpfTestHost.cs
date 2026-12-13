@@ -219,8 +219,10 @@ internal sealed class FakeDebugFileLogger(string? path = null, bool enabled = tr
     public string? GetCurrentLogFilePath() { PathReads++; return CurrentPath; }
     public string? EnableDebugLogging() { if (OnEnable != null) return OnEnable(); IsEnabled = true; return CurrentPath; }
     public void DisableDebugLogging() { if (OnDisable != null) { OnDisable(); return; } IsEnabled = false; }
-    public DebugLogClearResult ClearLogFile()
+    public DebugLogTarget? CurrentTarget => IsEnabled && GetCurrentLogFilePath() is { } current ? new(current, 0) : null;
+    public DebugLogClearResult ClearLogFile(DebugLogTarget? expected = null)
     {
+        if (expected != null && expected != CurrentTarget) return new(DebugLogClearStatus.Changed);
         Interlocked.Increment(ref _clearCalls);
         return OnClear != null ? OnClear() : throw new InvalidOperationException("Surface tests must not invoke destructive commands.");
     }

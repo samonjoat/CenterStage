@@ -143,10 +143,10 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
     private async void Clear_Click(object sender, RoutedEventArgs e)
     {
         var viewer = _viewer;
-        if (viewer?.CanClear != true) return;
+        if (viewer?.CanClear != true || viewer.ReviewedTarget is not { } target) return;
         var result = System.Windows.MessageBox.Show("Clear all entries in the current log file?", "Clear Diagnostic Logs",
             MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (result == MessageBoxResult.Yes) await viewer.ClearAsync();
+        if (result == MessageBoxResult.Yes) await viewer.ClearAsync(target);
     }
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e)

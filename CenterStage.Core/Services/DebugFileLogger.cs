@@ -85,22 +85,24 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
         }
     }
 
-    public DebugLogClearResult ClearLogFile()
+    public DebugLogTarget? CurrentTarget { get { lock (_gate) return _session?.Target; } }
+
+    public DebugLogClearResult ClearLogFile(DebugLogTarget? expected = null)
     {
-        lock (_lifecycleGate) return ClearCurrentSession();
+        lock (_lifecycleGate) return ClearCurrentSession(expected);
     }
 
-    private DebugLogClearResult ClearCurrentSession()
+    private DebugLogClearResult ClearCurrentSession(DebugLogTarget? expected)
     {
         Session? session;
         lock (_gate) session = _session;
         if (session == null) return new(DebugLogClearStatus.Inactive);
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
             // A control operation waits for queue space; hook-originated logs never wait.
-            session.Queue.Writer.WriteAsync(new LogEntry(null, completion)).AsTask().GetAwaiter().GetResult();
-            completion.Task.GetAwaiter().GetResult();
+            session.Queue.Writer.WriteAsync(new LogEntry(null, completion, expected)).AsTask().GetAwaiter().GetResult();
+            if (!completion.Task.GetAwaiter().GetResult()) return new(DebugLogClearStatus.Changed);
             return new(DebugLogClearStatus.Cleared, session.Path);
         }
         catch (Exception ex) when (ex is ChannelClosedException or IOException or UnauthorizedAccessException)
@@ -137,12 +139,19 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
                 {
                     if (entry.ClearCompletion != null)
                     {
+                        // Check in queue order, after any earlier write that rotated the same path.
+                        if (entry.Expected != null && entry.Expected != session.Target)
+                        {
+                            entry.ClearCompletion.TrySetResult(false);
+                            continue;
+                        }
                         try
                         {
                             writer.Dispose();
                             writer = OpenWriter(session.Path, FileMode.Create);
                             length = 0;
-                            entry.ClearCompletion.TrySetResult();
+                            lock (_gate) session.AdvanceTarget();
+                            entry.ClearCompletion.TrySetResult(true);
                         }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                         {
@@ -159,6 +168,7 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
                         writer.Dispose();
                         File.Move(session.Path, Path.ChangeExtension(session.Path, $"{++part}.log"));
                         writer = OpenWriter(session.Path, FileMode.CreateNew);
+                        lock (_gate) session.AdvanceTarget();
                         length = 0;
                         PruneFiles(session.Path);
                     }
@@ -250,6 +260,8 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
 
     private sealed class Session(string path, StreamWriter writer, Mutex lease, int capacity)
     {
+        public DebugLogTarget Target { get; private set; } = new(path, 0);
+        public void AdvanceTarget() => Target = Target with { Generation = Target.Generation + 1 };
         public string Path { get; } = path;
         public StreamWriter Writer { get; } = writer;
         public Mutex Lease { get; } = lease;
@@ -258,7 +270,7 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
         public Task Worker { get; set; } = Task.CompletedTask;
     }
 
-    private sealed record LogEntry(string? Text, TaskCompletionSource? ClearCompletion);
+    private sealed record LogEntry(string? Text, TaskCompletionSource<bool>? ClearCompletion, DebugLogTarget? Expected = null);
 
     private sealed class SessionLogger(DebugFileLogger owner, string category) : ILogger
     {

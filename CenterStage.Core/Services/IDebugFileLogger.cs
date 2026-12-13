@@ -1,6 +1,7 @@
 namespace CenterStage.Core.Services;
 
-public enum DebugLogClearStatus { Cleared, Inactive, Failed }
+public enum DebugLogClearStatus { Cleared, Inactive, Failed, Changed }
+public sealed record DebugLogTarget(string Path, int Generation);
 public sealed record DebugLogClearResult(DebugLogClearStatus Status, string? Path = null, string? Error = null);
 
 /// <summary>
@@ -39,5 +40,6 @@ public interface IDebugFileLogger
     /// <summary>
     /// Clears the current debug log file.
     /// </summary>
-    DebugLogClearResult ClearLogFile();
+    DebugLogClearResult ClearLogFile(DebugLogTarget? expected = null);
+    DebugLogTarget? CurrentTarget { get; }
 }

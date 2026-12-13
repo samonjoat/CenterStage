@@ -9,6 +9,27 @@ public sealed class DebugFileLoggerTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
 
     [Fact]
+    public void ConfirmedClearRejectsRotationAndReplacementSessions()
+    {
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var service = CreateService(factory, size: 256);
+        var path = Assert.IsType<string>(service.EnableDebugLogging());
+        var reviewed = Assert.IsType<DebugLogTarget>(service.CurrentTarget);
+        var logger = factory.CreateLogger("fixture");
+        logger.LogInformation("{First}", new string('a', 160));
+        logger.LogInformation("replacement {Second}", new string('b', 150));
+        Assert.Equal(DebugLogClearStatus.Changed, service.ClearLogFile(reviewed).Status);
+        var rotated = service.CurrentTarget;
+        service.DisableDebugLogging();
+        Assert.Contains("replacement", File.ReadAllText(path));
+        var next = Assert.IsType<string>(service.EnableDebugLogging());
+        logger.LogInformation("new session");
+        Assert.Equal(DebugLogClearStatus.Changed, service.ClearLogFile(rotated).Status);
+        service.DisableDebugLogging();
+        Assert.Contains("new session", File.ReadAllText(next));
+    }
+
+    [Fact]
     public void PeerRetentionPreservesAnIdleActiveSessionAcrossRotationAndClear()
     {
         using var firstFactory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
