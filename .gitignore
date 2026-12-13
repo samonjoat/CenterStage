@@ -69,6 +69,8 @@ logs/
 AGENTS.local.md
 CLAUDE.local.md
 GEMINI.local.md
+docs/
+implementation-plans/
 
 # Local credentials, app data and generated artifacts
 .env
