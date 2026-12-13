@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using CenterStage.WPF.Views;
 using static CenterStage.WPF.Tests.WpfTestHost;
 
@@ -29,16 +30,21 @@ public sealed class AboutSurfaceTests
             Assert.Contains("system tray", page.TrayNote.Text);
             Assert.Contains("Right-click", page.TrayNote.Text);
             Assert.Contains("double-click", page.TrayNote.Text);
-            var link = Assert.IsType<System.Windows.Controls.Button>(page.FindName("GitHubLink"));
-            Assert.Equal("Open @samonjoat on GitHub", Peer(link).GetName());
+            var credit = Assert.IsType<TextBlock>(page.FindName("AboutCredit"));
+            Assert.Collection(credit.Inlines,
+                prefix => Assert.Equal("Created by ", Assert.IsType<Run>(prefix).Text),
+                name => Assert.Same(page.GitHubLink, name));
+            var link = page.GitHubLink;
+            Assert.Equal("Samon Joat", Assert.IsType<Run>(Assert.Single(link.Inlines)).Text);
+            Assert.Equal("Samon Joat", System.Windows.Automation.AutomationProperties.GetName(link));
+            Assert.Equal("https://github.com/samonjoat", link.NavigateUri.AbsoluteUri);
+            Assert.DoesNotContain(Descendants(page).OfType<TextBlock>(), text => text.Text.Contains("@samonjoat"));
             Assert.Equal("https://github.com/samonjoat", link.ToolTip);
             Assert.True(link.Focusable);
             var scroll = Assert.IsType<ScrollViewer>(page.FindName("AboutScroll"));
             Assert.True(scroll.ScrollableHeight > 0);
             scroll.ScrollToBottom(); await Idle();
             Assert.True(scroll.VerticalOffset > 0);
-            var credit = Assert.IsType<TextBlock>(page.FindName("AboutCredit"));
-            Assert.Equal("Created by Samon Joat", credit.Text);
             var bounds = credit.TransformToAncestor(scroll).TransformBounds(new Rect(credit.RenderSize));
             Assert.InRange(bounds.Bottom, 0, scroll.ViewportHeight + 1);
         }, width: 400, height: 240);

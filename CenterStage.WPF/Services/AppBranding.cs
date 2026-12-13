@@ -8,6 +8,7 @@ namespace CenterStage.WPF.Services;
 public static class AppBranding
 {
     public const string GitHubProfile = "https://github.com/samonjoat";
+    public static Uri GitHubUri { get; } = new(GitHubProfile);
     private static readonly Lazy<ImageSource> MainIcon = new(Load);
     public static ImageSource Icon => MainIcon.Value;
 

@@ -58,22 +58,15 @@
                 <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}" CornerRadius="5" Padding="8,3">
                     <TextBlock Text="MIT License" FontWeight="SemiBold" Style="{StaticResource CaptionText}"/>
                 </Border>
-                <WrapPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="AboutCredit" Text="Created by Samon Joat" Style="{StaticResource CaptionText}"
-                               TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                    <Button x:Name="GitHubLink" Style="{StaticResource Button.Plain}" Height="25" Padding="5,0"
-                            ToolTip="{x:Static services:AppBranding.GitHubProfile}" Click="OpenGitHub"
-                            AutomationProperties.Name="Open @samonjoat on GitHub">
-                        <StackPanel Orientation="Horizontal">
-                            <md:PackIcon Kind="Github" Width="15" Height="15" VerticalAlignment="Center"
-                                         Foreground="{DynamicResource Text.Primary}"/>
-                            <TextBlock Text="@samonjoat" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center"
-                                       Margin="5,0,4,0" TextDecorations="Underline"/>
-                            <md:PackIcon Kind="OpenInNew" Width="12" Height="12" VerticalAlignment="Center"
-                                         Foreground="{DynamicResource Text.Muted}"/>
-                        </StackPanel>
-                    </Button>
-                </WrapPanel>
+                <TextBlock x:Name="AboutCredit" Style="{StaticResource CaptionText}" VerticalAlignment="Center"
+                           TextWrapping="Wrap" Padding="0,4">
+                    <Run Text="Created by "/><Hyperlink x:Name="GitHubLink" NavigateUri="{x:Static services:AppBranding.GitHubUri}"
+                               ToolTip="{x:Static services:AppBranding.GitHubProfile}" RequestNavigate="OpenGitHub"
+                               Foreground="{DynamicResource Text.Primary}" FontWeight="SemiBold" TextDecorations="Underline"
+                               AutomationProperties.Name="Samon Joat" AutomationProperties.HelpText="Open GitHub profile">
+                        <Run Text="Samon Joat"/>
+                    </Hyperlink>
+                </TextBlock>
             </DockPanel>
         </StackPanel>
     </ScrollViewer>

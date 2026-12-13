@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Navigation;
 using CenterStage.WPF.Services;
 
 namespace CenterStage.WPF.Views
@@ -12,8 +13,10 @@ namespace CenterStage.WPF.Views
     {
         public string DisplayVersion => "Version " + typeof(AboutPage).Assembly.GetName().Version!.ToString(3);
 
-        private void OpenGitHub(object sender, RoutedEventArgs e)
+        private void OpenGitHub(object sender, RequestNavigateEventArgs e)
         {
+            e.Handled = true;
+            if (e.Uri != AppBranding.GitHubUri) return;
             try
             {
                 Process.Start(new ProcessStartInfo(AppBranding.GitHubProfile) { UseShellExecute = true })?.Dispose();
