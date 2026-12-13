@@ -39,10 +39,4 @@ public interface IMonitorService
             .Where(bounds => bounds.Width > 0 && bounds.Height > 0).ToArray();
         return displays.Length == 0 ? Rectangle.Empty : displays.Aggregate(Rectangle.Union);
     }
-
-    /// <summary>
-    /// Gets the primary monitor information.
-    /// </summary>
-    /// <returns>Primary monitor information</returns>
-    MonitorInfo GetPrimaryMonitor();
 }

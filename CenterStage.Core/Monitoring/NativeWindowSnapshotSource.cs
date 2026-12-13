@@ -9,15 +9,15 @@ public sealed class NativeWindowSnapshotSource : IWindowSnapshotSource
 {
     private readonly IWindowStateService _state;
     private readonly IWindowBoundsService _bounds;
-    private readonly IApplicationExclusionService _exclusions;
+    private readonly ApplicationExclusionService _exclusions;
     private readonly uint _ignoredProcess;
     private readonly uint _onlyProcess;
 
     public NativeWindowSnapshotSource(IWindowStateService state, IWindowBoundsService bounds,
-        IApplicationExclusionService exclusions) : this(state, bounds, exclusions, (uint)Environment.ProcessId, 0) { }
+        ApplicationExclusionService exclusions) : this(state, bounds, exclusions, (uint)Environment.ProcessId, 0) { }
 
     internal NativeWindowSnapshotSource(IWindowStateService state, IWindowBoundsService bounds,
-        IApplicationExclusionService exclusions, uint ignoredProcess, uint onlyProcess)
+        ApplicationExclusionService exclusions, uint ignoredProcess, uint onlyProcess)
     { _state = state; _bounds = bounds; _exclusions = exclusions; _ignoredProcess = ignoredProcess; _onlyProcess = onlyProcess; }
 
     public WindowScan Capture()

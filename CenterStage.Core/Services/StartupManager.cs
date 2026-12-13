@@ -26,21 +26,13 @@ public sealed class StartupManager : IStartupManager
         _logger = logger;
     }
 
-    public string RegistryPath => $@"HKEY_CURRENT_USER\{RunKey}";
-
     public bool IsStartupEnabled()
     {
         lock (_gate)
         {
-            try
-            {
-                return IsCurrentBackgroundCommand(_backend.ReadRunCommand());
-            }
+            try { return IsCurrentBackgroundCommand(_backend.ReadRunCommand()); }
             catch (Exception ex) when (IsStartupError(ex))
-            {
-                _logger?.LogWarning(ex, "Could not inspect startup registration");
-                return false;
-            }
+            { _logger?.LogWarning(ex, "Could not inspect startup registration"); return false; }
         }
     }
 

@@ -6,19 +6,9 @@
              xmlns:views="clr-namespace:CenterStage.WPF.Views"
              Background="{DynamicResource Surface.Window}">
     <UserControl.Resources>
-        <Style x:Key="CollapsibleNoticeText" TargetType="TextBlock">
-            <Setter Property="TextWrapping" Value="Wrap"/>
+        <Style x:Key="CollapsibleNoticeText" TargetType="TextBlock" BasedOn="{StaticResource CollapsibleText}">
             <Setter Property="FontSize" Value="12.5"/>
-            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
-            <Style.Triggers>
-                <Trigger Property="Text" Value="">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                </Trigger>
-                <Trigger Property="Text" Value="{x:Null}">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                </Trigger>
-            </Style.Triggers>
         </Style>
 
         <Style x:Key="MetricTile" TargetType="Border">
@@ -164,6 +154,9 @@
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <StackPanel.Resources>
                                 <Style TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+                                    <Setter Property="Height" Value="28"/>
+                                    <Setter Property="MinWidth" Value="54"/>
+                                    <Setter Property="Padding" Value="10,4"/>
                                     <Setter Property="AutomationProperties.Name">
                                         <Setter.Value>
                                             <MultiBinding StringFormat="{}{0}, {1}">
@@ -174,30 +167,9 @@
                                     </Setter>
                                 </Style>
                             </StackPanel.Resources>
-                            <ToggleButton x:Name="TodayButton"
-                                          Content="24h"
-                                          Height="28"
-                                          MinWidth="54"
-                                          Padding="10,4"
-                                          IsChecked="True"
-                                          Click="TimePeriodButton_Click"
-                                          ToolTip="Last 24 hours"
-                                          Margin="0,0,6,0"/>
-                            <ToggleButton x:Name="WeekButton"
-                                          Content="7d"
-                                          Height="28"
-                                          MinWidth="54"
-                                          Padding="10,4"
-                                          Click="TimePeriodButton_Click"
-                                          ToolTip="Last 7 days"
-                                          Margin="0,0,6,0"/>
-                            <ToggleButton x:Name="MonthButton"
-                                          Content="30d"
-                                          Height="28"
-                                          MinWidth="54"
-                                          Padding="10,4"
-                                          Click="TimePeriodButton_Click"
-                                          ToolTip="Last 30 days"/>
+                            <ToggleButton x:Name="TodayButton" Content="24h" IsChecked="True" Click="TimePeriodButton_Click" ToolTip="Last 24 hours" Margin="0,0,6,0"/>
+                            <ToggleButton x:Name="WeekButton" Content="7d" Click="TimePeriodButton_Click" ToolTip="Last 7 days" Margin="0,0,6,0"/>
+                            <ToggleButton x:Name="MonthButton" Content="30d" Click="TimePeriodButton_Click" ToolTip="Last 30 days"/>
                         </StackPanel>
                     </Grid>
 

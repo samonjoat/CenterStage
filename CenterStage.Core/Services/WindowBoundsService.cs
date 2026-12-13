@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Runtime.InteropServices;
+using CenterStage.Core.Native;
 using Microsoft.Extensions.Logging;
 
 namespace CenterStage.Core.Services;
@@ -10,12 +11,8 @@ public sealed class WindowBoundsService : IWindowBoundsService
     private readonly ILogger<WindowBoundsService>? _logger;
     private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool GetWindowRect(IntPtr window, out RECT rectangle);
     [DllImport("dwmapi.dll")]
-    private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out RECT rectangle, int size);
-    [DllImport("user32.dll")]
-    private static extern bool IsWindow(IntPtr window);
+    private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out NativeMethods.Rect rectangle, int size);
 
     public WindowBoundsService(ILogger<WindowBoundsService>? logger = null) => _logger = logger;
 
@@ -24,8 +21,8 @@ public sealed class WindowBoundsService : IWindowBoundsService
 
     public WindowFrameBounds? GetWindowFrameBounds(IntPtr windowHandle)
     {
-        if (windowHandle == IntPtr.Zero || !IsWindow(windowHandle)) return null;
-        if (!GetWindowRect(windowHandle, out var outerRect))
+        if (windowHandle == IntPtr.Zero || !NativeMethods.IsWindow(windowHandle)) return null;
+        if (!NativeMethods.GetWindowRect(windowHandle, out var outerRect))
         {
             var error = Marshal.GetLastWin32Error();
             _logger?.LogWarning("Could not get outer window bounds; Win32 error {Error}", error);
@@ -36,18 +33,11 @@ public sealed class WindowBoundsService : IWindowBoundsService
 
         var visible = outer;
         if (DwmGetWindowAttribute(windowHandle, DWMWA_EXTENDED_FRAME_BOUNDS,
-            out var frameRect, Marshal.SizeOf<RECT>()) == 0)
+            out var frameRect, Marshal.SizeOf<NativeMethods.Rect>()) == 0)
         {
             var frame = frameRect.ToRectangle();
             if (frame.Width > 0 && frame.Height > 0) visible = frame;
         }
         return new WindowFrameBounds(outer, visible);
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct RECT
-    {
-        public int Left, Top, Right, Bottom;
-        public readonly Rectangle ToRectangle() => Rectangle.FromLTRB(Left, Top, Right, Bottom);
     }
 }

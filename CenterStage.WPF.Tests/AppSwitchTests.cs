@@ -6,11 +6,8 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
-using CenterStage.Core.Services;
-using CenterStage.Core.Settings;
-using CenterStage.WPF.ViewModels;
 using CenterStage.WPF.Views;
+using static CenterStage.WPF.Tests.WpfTestHost;
 using Ellipse = System.Windows.Shapes.Ellipse;
 using Color = System.Windows.Media.Color;
 
@@ -20,11 +17,8 @@ namespace CenterStage.WPF.Tests;
 public sealed class AppSwitchTests
 {
     [Fact]
-    public Task SharedSwitch_RendersCoherentStatesInEveryPalette_AndTogglesThroughAutomation()
+    public Task SharedSwitch_RendersCoherentStatesInEveryPalette_AndTogglesThroughAutomation() => RunAsync(async () =>
     {
-        var cancellation = TestContext.Current.CancellationToken;
-        return WpfTestThread.Run(async () =>
-        {
             var gallery = new StackPanel { Width = 640 };
             var switches = new List<(ToggleButton Toggle, Border Card, string Theme, bool Checked, bool Enabled)>();
             foreach (var theme in new[] { "Light", "Dark", "HighContrast" })
@@ -48,12 +42,11 @@ public sealed class AppSwitchTests
                     switches.Add((toggle, card, theme, state.Item1, state.Item2));
                 }
             }
-            var window = new System.Windows.Window { Content = gallery, Width = 660, Height = 340,
-                ShowActivated = false, ShowInTaskbar = false, Left = -10000, Top = -10000,
-                WindowStyle = WindowStyle.None, SizeToContent = SizeToContent.Height };
+            var window = CreateWindow(gallery, 660, 340, style: WindowStyle.None);
+            window.SizeToContent = SizeToContent.Height;
             try
             {
-                window.Show(); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                window.Show(); await Idle();
                 foreach (var state in switches)
                 {
                     var toggle = state.Toggle;
@@ -90,8 +83,7 @@ public sealed class AppSwitchTests
                     using var file = File.Create(preview); encoder.Save(file);
                 }
                 var live = switches.First(item => item.Theme == "Dark" && item.Enabled && !item.Checked);
-                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(live.Toggle)!;
-                var provider = Assert.IsAssignableFrom<IToggleProvider>(peer.GetPattern(PatternInterface.Toggle));
+                var provider = Assert.IsAssignableFrom<IToggleProvider>(Peer(live.Toggle).GetPattern(PatternInterface.Toggle));
                 provider.Toggle();
                 Assert.True(live.Toggle.IsChecked);
                 Assert.Equal(HorizontalAlignment.Right, ((Ellipse)live.Toggle.Template.FindName("Thumb", live.Toggle)).HorizontalAlignment);
@@ -99,54 +91,33 @@ public sealed class AppSwitchTests
                 live.Card.Resources.MergedDictionaries.Clear();
                 live.Card.Resources.MergedDictionaries.Add(new ResourceDictionary
                 { Source = new Uri("/CenterStage;component/Themes/Light.xaml", UriKind.Relative) });
-                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                await Idle();
                 Assert.True(live.Toggle.IsChecked);
                 Assert.Equal(Brush(live.Card, "Switch.Track.On"), Assert.IsType<SolidColorBrush>(live.Toggle.Background).Color);
                 provider.Toggle(); Assert.False(live.Toggle.IsChecked);
             }
             finally { window.Close(); }
-        }, cancellation);
-    }
+    });
 
     [Fact]
-    public Task AllSixSettings_UseSharedSwitch_AndKeepTwoWayBindingsAndPurposeNames()
+    public Task AllSixSettings_UseSharedSwitch_AndKeepTwoWayBindingsAndPurposeNames() => WithSettingsPageAsync<GeneralSettingsPage>((page, model, settings) =>
     {
-        var cancellation = TestContext.Current.CancellationToken;
-        return WpfTestThread.Run(async () =>
+        foreach (var name in new[] { "MinimizeToTray", "StartWithWindows", "AutoCenterNewWindows", "ShowNotifications",
+            "AllowManualCenteringOfExcludedApps" })
         {
-            var directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
-            try
-            {
-                using var settings = new SettingsService(Path.Combine(directory, "settings.json"));
-                using var theme = new ThemeService(settings, () => false, false);
-                using var model = new SettingsViewModel(settings.LoadSettings(), settings, theme);
-                var page = new GeneralSettingsPage { DataContext = model };
-                var window = new System.Windows.Window { Content = page, Width = 640, Height = 700, Left = -10000, Top = -10000,
-                    ShowActivated = false, ShowInTaskbar = false };
-                try
-                {
-                    window.Show(); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-                    foreach (var name in new[] { "MinimizeToTray", "StartWithWindows", "AutoCenterNewWindows", "ShowNotifications",
-                        "AllowManualCenteringOfExcludedApps" })
-                    {
-                        var toggle = Assert.IsType<ToggleButton>(page.FindName(name + "Switch"));
-                        Assert.Same(System.Windows.Application.Current.FindResource("AppSwitch"), toggle.Style);
-                        Assert.False(string.IsNullOrWhiteSpace(FrameworkElementAutomationPeer.CreatePeerForElement(toggle)!.GetName()));
-                    }
-                    var notifications = Assert.IsType<ToggleButton>(page.FindName("ShowNotificationsSwitch"));
-                    var peer = FrameworkElementAutomationPeer.CreatePeerForElement(notifications)!;
-                    var before = model.ShowNotifications;
-                    ((IToggleProvider)peer.GetPattern(PatternInterface.Toggle)!).Toggle();
-                    Assert.Equal(!before, model.ShowNotifications);
-                    Assert.Equal(!before, settings.LoadSettings().ShowNotifications);
-                    model.ShowNotifications = before;
-                    Assert.Equal(before, notifications.IsChecked);
-                }
-                finally { window.Close(); }
-            }
-            finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
-        }, cancellation);
-    }
+            var toggle = Assert.IsType<ToggleButton>(page.FindName(name + "Switch"));
+            Assert.Same(System.Windows.Application.Current.FindResource("AppSwitch"), toggle.Style);
+            Assert.False(string.IsNullOrWhiteSpace(Peer(toggle).GetName()));
+        }
+        var notifications = Assert.IsType<ToggleButton>(page.FindName("ShowNotificationsSwitch"));
+        var before = model.ShowNotifications;
+        ((IToggleProvider)Peer(notifications).GetPattern(PatternInterface.Toggle)!).Toggle();
+        Assert.Equal(!before, model.ShowNotifications);
+        Assert.Equal(!before, settings.LoadSettings().ShowNotifications);
+        model.ShowNotifications = before;
+        Assert.Equal(before, notifications.IsChecked);
+        return Task.CompletedTask;
+    });
 
     private static Color Brush(FrameworkElement owner, string key) => Assert.IsType<SolidColorBrush>(owner.FindResource(key)).Color;
 }

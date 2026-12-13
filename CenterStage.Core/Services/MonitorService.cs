@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Runtime.InteropServices;
+using CenterStage.Core.Native;
 using Microsoft.Extensions.Logging;
 
 namespace CenterStage.Core.Services;
@@ -20,9 +21,6 @@ public class MonitorService : IMonitorService
     [DllImport("shcore.dll")]
     private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
 
-    [DllImport("user32.dll")]
-    private static extern bool IsWindow(IntPtr hWnd);
-
     private const uint MONITOR_DEFAULTTONEAREST = 2;
     private const int MDT_EFFECTIVE_DPI = 0;
 
@@ -30,38 +28,16 @@ public class MonitorService : IMonitorService
     private struct MONITORINFO
     {
         public uint cbSize;
-        public RECT rcMonitor;
-        public RECT rcWork;
+        public NativeMethods.Rect rcMonitor;
+        public NativeMethods.Rect rcWork;
         public uint dwFlags;
-
-        public static MONITORINFO Create()
-        {
-            return new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
-        }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct RECT
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-
-        public Rectangle ToRectangle()
-        {
-            return new Rectangle(Left, Top, Right - Left, Bottom - Top);
-        }
-    }
-
-    public MonitorService(ILogger<MonitorService>? logger = null)
-    {
-        _logger = logger;
-    }
+    public MonitorService(ILogger<MonitorService>? logger = null) => _logger = logger;
 
     public MonitorInfo? GetMonitorFromWindow(IntPtr windowHandle)
     {
-        if (windowHandle == IntPtr.Zero || !IsWindow(windowHandle))
+        if (windowHandle == IntPtr.Zero || !NativeMethods.IsWindow(windowHandle))
         {
             _logger?.LogDebug("Invalid window handle: {Handle}", windowHandle);
             return null;
@@ -111,15 +87,9 @@ public class MonitorService : IMonitorService
     // on every window observation. Program establishes PerMonitorV2 before native window work.
     public Rectangle GetVirtualScreenBounds() => System.Windows.Forms.SystemInformation.VirtualScreen;
 
-    public MonitorInfo GetPrimaryMonitor()
-    {
-        return GetAllMonitors().FirstOrDefault(m => m.IsPrimary) 
-            ?? throw new InvalidOperationException("No primary monitor found");
-    }
-
     private MonitorInfo? GetMonitorInfo(IntPtr hMonitor)
     {
-        var info = MONITORINFO.Create();
+        var info = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
         if (!GetMonitorInfo(hMonitor, ref info))
         {
             _logger?.LogWarning("Failed to get monitor info for handle {Handle}", hMonitor);

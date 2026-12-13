@@ -4,7 +4,6 @@
              xmlns:helpers="clr-namespace:CenterStage.WPF.Helpers"
              Background="{DynamicResource Surface.Window}">
     <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
         <Style x:Key="LogLevelOptionBorder" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource App.SurfaceAlt}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}"/>

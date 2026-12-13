@@ -1,21 +1,23 @@
 using System.Collections.Specialized;
-using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Threading;
-using CenterStage.Core.Services;
-using CenterStage.Core.Settings;
 using CenterStage.WPF.ViewModels;
 using CenterStage.WPF.Views;
+using static CenterStage.WPF.Tests.WpfTestHost;
+using Button = System.Windows.Controls.Button;
+using ComboBox = System.Windows.Controls.ComboBox;
 
 namespace CenterStage.WPF.Tests;
 
 [Collection("Application resources")]
 public sealed class HciExclusionsTests
 {
+    private static Task WithPage(Func<ExclusionsPage, SettingsViewModel, Task> check, Func<IReadOnlyList<string>>? provider = null) =>
+        WithSettingsPageAsync<ExclusionsPage>((page, model, _) => check(page, model),
+            configurePage: page => page.RunningAppsProvider = provider ?? (() => []), width: 720, height: 560);
+
     [Fact]
     public Task PageDescribesPolicyAndOnlyShowsSaveStatusWhenNeeded() => WithPage(async (page, model) =>
     {
@@ -136,29 +138,6 @@ public sealed class HciExclusionsTests
         await Idle();
     });
 
-    private static Task WithPage(Func<ExclusionsPage, SettingsViewModel, Task> check,
-        Func<IReadOnlyList<string>>? provider = null) => WpfTestThread.Run(async () =>
-    {
-        var directory = Directory.CreateTempSubdirectory("CenterStage.Tests.");
-        try
-        {
-            using var settings = new SettingsService(Path.Combine(directory.FullName, "settings.json"));
-            using var theme = new ThemeService(settings, () => false, false);
-            using var model = new SettingsViewModel(settings, theme);
-            var page = new ExclusionsPage { RunningAppsProvider = provider ?? (() => []), DataContext = model };
-            var window = new Window { Content = page, Width = 720, Height = 560, Left = -10000,
-                Top = -10000, ShowActivated = false, ShowInTaskbar = false };
-            try
-            {
-                window.Show();
-                await Idle();
-                await check(page, model);
-            }
-            finally { window.Close(); }
-        }
-        finally { directory.Delete(true); }
-    }, TestContext.Current.CancellationToken);
-
     private static async Task WaitForItems(ComboBox picker, params string[] expected)
     {
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -175,17 +154,5 @@ public sealed class HciExclusionsTests
             await Idle();
         }
         finally { items.CollectionChanged -= Changed; }
-    }
-
-    private static async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            yield return child;
-            foreach (var nested in Descendants(child)) yield return nested;
-        }
     }
 }

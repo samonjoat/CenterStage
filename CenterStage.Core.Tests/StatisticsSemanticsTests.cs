@@ -1,5 +1,3 @@
-using System.Drawing;
-using System.IO;
 using CenterStage.Core.Models;
 using CenterStage.Core.Services;
 using CenterStage.Core.Settings;
@@ -8,7 +6,7 @@ namespace CenterStage.Core.Tests;
 
 public sealed class StatisticsSemanticsTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
+    private readonly TempDir _dir = new();
 
     [Theory]
     [InlineData(1)]
@@ -49,8 +47,8 @@ public sealed class StatisticsSemanticsTests : IDisposable
     [Fact]
     public void LastCenteringTime_ChangesOnlyForSuccessfulPlacement()
     {
-        using var settings = new SettingsService(Path.Combine(_directory, "settings.json"));
-        var unused = new RejectingServices(CenteringEligibility.Ineligible);
+        using var settings = new SettingsService(_dir.File("settings.json"));
+        var unused = new ThrowingNativeServices("Rejected targets must not reach native mechanics.", CenteringEligibility.Ineligible);
         using var service = new CenteringService(unused, unused, unused, unused, settings);
         service.RecordAttempt(false, TimeSpan.FromMilliseconds(2));
         Assert.Equal(default, service.GetStats().LastCenteringTime);
@@ -67,9 +65,9 @@ public sealed class StatisticsSemanticsTests : IDisposable
     [InlineData(CenteringEligibility.Ineligible, 0)]
     public void DeliberateSkips_DoNotBecomeFailedPlacementsOrActivity(CenteringEligibility reason, int expectedSkips)
     {
-        var path = Path.Combine(_directory, "statistics.json");
-        using var settings = new SettingsService(Path.Combine(_directory, "settings.json"));
-        var unused = new RejectingServices(reason);
+        var path = _dir.File("statistics.json");
+        using var settings = new SettingsService(_dir.File("settings.json"));
+        var unused = new ThrowingNativeServices("Rejected targets must not reach native mechanics.", reason);
         using var service = new CenteringService(unused, unused, unused, unused, settings,
             statsStore: new StatisticsStore(statsPath: path));
         Assert.False(service.CenterWindow(new IntPtr(123), isManual: true));
@@ -83,23 +81,5 @@ public sealed class StatisticsSemanticsTests : IDisposable
         Assert.Equal(expectedSkips, new StatisticsStore(statsPath: path).LoadStats().SkippedDueToExclusions);
     }
 
-    private sealed class RejectingServices(CenteringEligibility reason) : IWindowStateService, IWindowBoundsService,
-        IMonitorService, INotificationService
-    {
-        private static Exception Unexpected() => new InvalidOperationException("Rejected targets must not reach native mechanics.");
-        public bool CanCenterWindow(IntPtr window, bool isManual = false) => false;
-        public CenteringEligibility EvaluateWindow(IntPtr window, bool isManual = false) => reason;
-        public WindowState GetWindowState(IntPtr window) => throw Unexpected();
-        public bool IsFullscreen(IntPtr window) => throw Unexpected();
-        public Rectangle GetWindowBounds(IntPtr window) => throw Unexpected();
-        public WindowFrameBounds? GetWindowFrameBounds(IntPtr window) => throw Unexpected();
-        public MonitorInfo? GetMonitorFromWindow(IntPtr window) => throw Unexpected();
-        public IEnumerable<MonitorInfo> GetAllMonitors() => throw Unexpected();
-        public MonitorInfo GetPrimaryMonitor() => throw Unexpected();
-        public bool NotificationsEnabled { get; set; }
-        public void ShowCenteringSucceededNotification(string process, bool manual) => throw Unexpected();
-        public void ShowCenteringFailedNotification(string process, string error) => throw Unexpected();
-        public void ShowApplicationStateNotification(bool starting) => throw Unexpected();
-    }
-    public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }
+    public void Dispose() => _dir.Dispose();
 }

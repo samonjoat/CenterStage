@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 
 namespace CenterStage.Core.Tests;
 
@@ -14,9 +13,7 @@ internal sealed class NativeProcessFixture : IDisposable
     public int ProcessId => _processId;
     private NativeProcessFixture(string mode)
     {
-        var file = typeof(NativeProcessFixture).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(attribute => attribute.Key == "CenterStageNativeHostPath").Value!;
-        _process = Process.Start(new ProcessStartInfo(file)
+        _process = Process.Start(new ProcessStartInfo(CoreTestHost.NativeHostPath)
         {
             UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,

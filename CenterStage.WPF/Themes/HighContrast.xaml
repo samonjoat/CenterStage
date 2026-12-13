@@ -1,11 +1,11 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- System colors remain dynamic when the user customizes a contrast theme. -->
-    <SolidColorBrush x:Key="App.Background" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
-    <SolidColorBrush x:Key="App.Surface" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
+    <SolidColorBrush x:Key="Surface.Window" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
+    <SolidColorBrush x:Key="Surface.Card" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
     <SolidColorBrush x:Key="App.SurfaceAlt" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
+    <SolidColorBrush x:Key="Accent" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
     <SolidColorBrush x:Key="Text.Primary" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
     <SolidColorBrush x:Key="Text.Muted" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Text.Inverse" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}"/>
     <SolidColorBrush x:Key="BtnBg" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
     <SolidColorBrush x:Key="BtnFg" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
     <SolidColorBrush x:Key="BtnBorder" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
@@ -15,20 +15,14 @@
     <SolidColorBrush x:Key="BtnDisabledFg" Color="{DynamicResource {x:Static SystemColors.GrayTextColorKey}}"/>
     <SolidColorBrush x:Key="BtnDisabledBg" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
     <SolidColorBrush x:Key="BtnDangerBg" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="BtnDangerHover" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="BtnDangerPressed" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="BtnDangerBorder" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="BtnDangerFocus" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="BtnDangerFg" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}"/>
     <SolidColorBrush x:Key="Border.Default" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Border.DefaultBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
     <SolidColorBrush x:Key="Border.Strong" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Border.StrongBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
     <SolidColorBrush x:Key="Separator.DefaultBrush" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
+    <SolidColorBrush x:Key="Brush.Focus.Inner" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
+    <SolidColorBrush x:Key="Brush.Focus.Outer" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
     <SolidColorBrush x:Key="Control.Outline" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
     <SolidColorBrush x:Key="Surface.Control.Idle" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
     <SolidColorBrush x:Key="Surface.Control.Hover" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
-    <SolidColorBrush x:Key="Surface.Control.Pressed" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
     <SolidColorBrush x:Key="Surface.Control.Selected" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}"/>
     <SolidColorBrush x:Key="Surface.Control.Disabled" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
     <SolidColorBrush x:Key="Text.Control.Selected" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}"/>
@@ -53,25 +47,6 @@
     <SolidColorBrush x:Key="TitleBar.ButtonPressed" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
     <SolidColorBrush x:Key="TitleBar.CloseButtonHover" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}"/>
     <SolidColorBrush x:Key="TitleBar.CloseButtonPressed" Color="{DynamicResource {x:Static SystemColors.HighlightColorKey}}"/>
-    <SolidColorBrush x:Key="Elevation.Card" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Elevation.Hover" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Shadow.Card" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Shadow.Hover" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Glow.Card" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Glow.Hover" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Brush.Background" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
-    <SolidColorBrush x:Key="Brush.Surface" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
-    <SolidColorBrush x:Key="Brush.Surface.Secondary" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
-    <SolidColorBrush x:Key="Brush.Text" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Brush.Text.Subtle" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Brush.Text.Inverse" Color="{DynamicResource {x:Static SystemColors.HighlightTextColorKey}}"/>
-    <SolidColorBrush x:Key="Brush.Icon" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Brush.Border" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Brush.Focus.Inner" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
-    <SolidColorBrush x:Key="Brush.Focus.Outer" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
-    <SolidColorBrush x:Key="Surface.Window" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
-    <SolidColorBrush x:Key="Surface.Card" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>
-    <SolidColorBrush x:Key="Accent" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}"/>
 
     <!-- Complete app-switch states; no opacity or inherited generic control colors. -->
     <SolidColorBrush x:Key="Switch.Track.Off" Color="{DynamicResource {x:Static SystemColors.WindowColorKey}}"/>

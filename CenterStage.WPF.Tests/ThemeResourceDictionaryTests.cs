@@ -11,8 +11,6 @@ public sealed class ThemeResourceDictionaryTests
 {
     private static readonly IReadOnlyList<string> RequiredKeys = new[]
     {
-        "Tone.900",
-        "Tone.050",
         "BtnBg",
         "BtnFg",
         "BtnBorder",
@@ -22,10 +20,8 @@ public sealed class ThemeResourceDictionaryTests
         "BtnDisabledFg",
         "BtnDisabledBg",
         "BtnDangerBg",
-        "BtnDangerFocus",
         "Surface.Control.Idle",
         "Surface.Control.Hover",
-        "Surface.Control.Pressed",
         "Surface.Control.Selected",
         "Surface.Control.Disabled",
         "Text.Control.Selected",

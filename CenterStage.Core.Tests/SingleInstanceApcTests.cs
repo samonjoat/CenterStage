@@ -1,7 +1,7 @@
-using System.Runtime.InteropServices;
 using System.Runtime.ExceptionServices;
 using Microsoft.Win32.SafeHandles;
 using CenterStage.Core.Services;
+using static CenterStage.Core.Tests.CoreNativeTestMethods;
 
 namespace CenterStage.Core.Tests;
 
@@ -86,11 +86,4 @@ public sealed class SingleInstanceApcTests
         }
         Assert.Equal(1, apc.Calls); // The callback was genuinely queued, then drained by this fixture.
     }
-
-    [DllImport("kernel32.dll")]
-    private static extern uint GetCurrentThreadId();
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern SafeWaitHandle OpenThread(uint access, bool inherit, uint threadId);
-    [DllImport("kernel32.dll")]
-    private static extern uint WaitForSingleObject(Microsoft.Win32.SafeHandles.SafeWaitHandle handle, uint milliseconds);
 }

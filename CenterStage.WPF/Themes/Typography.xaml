@@ -8,42 +8,36 @@
     <!-- Metrics -->
     <CornerRadius x:Key="CornerRadius.Small">4</CornerRadius>
     <CornerRadius x:Key="CornerRadius.Medium">6</CornerRadius>
-    <CornerRadius x:Key="CornerRadius.Large">8</CornerRadius>
     <CornerRadius x:Key="CornerRadius.XLarge">12</CornerRadius>
     <sys:Double x:Key="Stroke.1">1</sys:Double>
     <Thickness x:Key="Border.1">1</Thickness>
-    <sys:Double x:Key="Gap">8</sys:Double>
 
     <!-- Default TextBlock -->
     <Style TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource Font.Primary}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
     </Style>
 
     <!-- Text Styles -->
-    <Style x:Key="TitleText" TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+    <Style x:Key="TitleText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
         <Setter Property="FontSize" Value="20"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
-    <Style x:Key="SectionHeader" TargetType="TextBlock">
+    <Style x:Key="SectionHeader" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
     </Style>
 
-    <Style x:Key="BodyText" TargetType="TextBlock">
+    <Style x:Key="BodyText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
         <Setter Property="FontSize" Value="13"/>
-        <Setter Property="FontWeight" Value="Regular"/>
-        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
     </Style>
 
-    <Style x:Key="CaptionText" TargetType="TextBlock">
+    <Style x:Key="CaptionText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="FontWeight" Value="Medium"/>
-        <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Subtle}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text.Muted}"/>
     </Style>
 
 </ResourceDictionary>

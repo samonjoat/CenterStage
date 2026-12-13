@@ -1,9 +1,8 @@
 using CenterStage.Core.Services;
-using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using System.Diagnostics;
-using System.Reflection;
 using System.Collections.Concurrent;
+using static CenterStage.Core.Tests.CoreNativeTestMethods;
 
 namespace CenterStage.Core.Tests;
 
@@ -90,9 +89,7 @@ public sealed class SingleInstanceGuardTests
         {
             var name = @"Local\CenterStage.Tests." + Guid.NewGuid().ToString("N");
             using var lifetime = new Mutex(false, name);
-            var file = typeof(SingleInstanceGuardTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-                .Single(item => item.Key == "CenterStageNativeHostPath").Value!;
-            using var process = Process.Start(new ProcessStartInfo(file)
+            using var process = Process.Start(new ProcessStartInfo(CoreTestHost.NativeHostPath)
             {
                 UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
                 RedirectStandardInput = true, RedirectStandardOutput = true,
@@ -206,13 +203,4 @@ public sealed class SingleInstanceGuardTests
         if (failure != null) { nativeThread?.Dispose(); throw failure; }
         return nativeThread!;
     }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern SafeWaitHandle OpenThread(uint access, bool inherit, uint threadId);
-    [DllImport("kernel32.dll")]
-    private static extern uint GetCurrentThreadId();
-    [DllImport("kernel32.dll")]
-    private static extern uint WaitForSingleObject(SafeWaitHandle handle, uint milliseconds);
-    [DllImport("kernel32.dll", EntryPoint = "WaitForSingleObject")]
-    private static extern uint WaitForProcess(SafeProcessHandle handle, uint milliseconds);
 }

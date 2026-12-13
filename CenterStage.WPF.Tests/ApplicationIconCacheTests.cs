@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
-using System.Reflection;
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CenterStage.WPF.Services;
+using static CenterStage.WPF.Tests.WpfTestHost;
 
 namespace CenterStage.WPF.Tests;
 
@@ -60,12 +60,12 @@ public sealed class ApplicationIconCacheTests
     [Fact]
     public async Task MissingResult_IsCachedBriefly_ThenCanRecover()
     {
-        var clock = new Clock();
+        var clock = new FakeClock();
         var calls = 0;
         using var cache = new ApplicationIconCache(_ => ++calls == 1 ? null : Image(), clock: clock);
         Assert.Null(await cache.LoadAsync("missing", TestContext.Current.CancellationToken));
         Assert.Null(await cache.LoadAsync("missing", TestContext.Current.CancellationToken));
-        clock.Milliseconds = 60001;
+        clock.AdvanceMs(60001);
         Assert.NotNull(await cache.LoadAsync("missing", TestContext.Current.CancellationToken));
         Assert.Equal(2, calls);
     }
@@ -134,9 +134,7 @@ public sealed class ApplicationIconCacheTests
         var link = Path.Combine(root.FullName, "link");
         try
         {
-            var executable = typeof(ApplicationIconCacheTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-                .Single(attribute => attribute.Key == "CenterStageHostPath").Value!;
-            File.Copy(executable, Path.Combine(target.FullName, "fixture.exe"));
+            File.Copy(HostExecutable, Path.Combine(target.FullName, "fixture.exe"));
             using var junction = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
                 Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /c mklink /j link owned")
                 { WorkingDirectory = root.FullName, UseShellExecute = false, CreateNoWindow = true })!;
@@ -154,9 +152,7 @@ public sealed class ApplicationIconCacheTests
     [Fact]
     public async Task NativeExtraction_FromTheBuiltApplication_ProducesAFrozenUsableBitmap()
     {
-        var executable = typeof(ApplicationIconCacheTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(attribute => attribute.Key == "CenterStageHostPath").Value!;
-        var icon = await Task.Run(() => NativeApplicationIcon.ExtractLocal(executable), TestContext.Current.CancellationToken);
+        var icon = await Task.Run(() => NativeApplicationIcon.ExtractLocal(HostExecutable), TestContext.Current.CancellationToken);
         var bitmap = Assert.IsAssignableFrom<BitmapSource>(icon);
         Assert.True(bitmap.IsFrozen);
         Assert.True(bitmap.PixelWidth > 0);
@@ -176,12 +172,5 @@ public sealed class ApplicationIconCacheTests
     {
         Assert.False(NativeApplicationIcon.IsLocalPath(@"Z:\app.exe", _ => DriveType.Network));
         Assert.True(NativeApplicationIcon.IsLocalPath(@"C:\app.exe", _ => DriveType.Fixed));
-    }
-
-    private sealed class Clock : TimeProvider
-    {
-        public long Milliseconds;
-        public override long TimestampFrequency => 1000;
-        public override long GetTimestamp() => Milliseconds;
     }
 }

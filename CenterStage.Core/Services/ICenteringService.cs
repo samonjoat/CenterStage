@@ -1,5 +1,3 @@
-using System.Drawing;
-
 namespace CenterStage.Core.Services;
 
 public enum CenteringStatus { Centered, Skipped, Canceled, Failed, Unresponsive, TimedOut }
@@ -25,12 +23,6 @@ public readonly record struct CenteringOutcome(CenteringStatus Status, bool Atte
 public interface ICenteringService : IDisposable
 {
     /// <summary>
-    /// Centers the currently active/foreground window.
-    /// </summary>
-    /// <returns>True if the window was successfully centered, false otherwise</returns>
-    bool CenterForegroundWindow();
-
-    /// <summary>
     /// Centers the specified window.
     /// </summary>
     /// <param name="windowHandle">Handle to the window to center</param>
@@ -43,14 +35,6 @@ public interface ICenteringService : IDisposable
 
     /// <summary>Separates authorization before issue from lifetime checks while confirming placement.</summary>
     CenteringOutcome CenterWindowGuarded(IntPtr windowHandle, bool isManual, Func<bool> canMove, Func<bool> isActive);
-
-    /// <summary>
-    /// Gets the center position for a window of the specified size on the given monitor.
-    /// </summary>
-    /// <param name="windowSize">Size of the window</param>
-    /// <param name="monitorBounds">Bounds of the target monitor</param>
-    /// <returns>The calculated center position</returns>
-    Point GetCenterPosition(Size windowSize, Rectangle monitorBounds);
 
     /// <summary>
     /// Gets statistics about centering operations.

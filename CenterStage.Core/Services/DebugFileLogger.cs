@@ -57,7 +57,7 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
                 var path = Path.Combine(_options.DirectoryPath,
                     $"debug_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Guid.NewGuid():N}.log");
                 // Existence of this kernel object protects the session across close/reopen during rotation.
-                var lease = new Mutex(false, LeaseName(path), LeaseScope);
+                var lease = new Mutex(false, LeaseName(path), Settings.ProfileTransaction.UserAcrossSessions);
                 StreamWriter writer;
                 try { writer = OpenWriter(path, FileMode.CreateNew); }
                 catch { lease.Dispose(); throw; }
@@ -199,13 +199,11 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
         return Encoding.UTF8.GetString(buffer, 0, usedBytes);
     }
 
-    private static NamedWaitHandleOptions LeaseScope => new() { CurrentUserOnly = true, CurrentSessionOnly = false };
-    private static string LeaseName(string path) => "CenterStage.Log." + Convert.ToHexString(
-        System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant())));
+    private static string LeaseName(string path) => Settings.ProfileTransaction.PathMutexName("CenterStage.Log.", path);
 
     private static bool HasLiveWriter(string path)
     {
-        if (!Mutex.TryOpenExisting(LeaseName(path), LeaseScope, out var lease)) return false;
+        if (!Mutex.TryOpenExisting(LeaseName(path), Settings.ProfileTransaction.UserAcrossSessions, out var lease)) return false;
         lease.Dispose();
         return true;
     }

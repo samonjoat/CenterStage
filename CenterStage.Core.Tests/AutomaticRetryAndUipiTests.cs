@@ -113,7 +113,7 @@ public sealed class AutomaticRetryAndUipiTests
 
     private sealed class Harness : IDisposable
     {
-        private readonly string _directory;
+        private readonly TempDir _dir = new(create: true);
         private readonly SettingsService _settings;
         private readonly WindowTestSource _source = new();
         private readonly ManualWindowClock _clock = new();
@@ -126,19 +126,17 @@ public sealed class AutomaticRetryAndUipiTests
 
         public Harness(Func<int, IntPtr, CenteringOutcome> place, bool showNotifications = false, WindowObservation? window = null)
         {
-            _directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(_directory);
             _window = window ?? WindowTestSource.Window(handle: 42);
-            _settings = new SettingsService(Path.Combine(_directory, "settings.json"));
+            _settings = new SettingsService(_dir.File("settings.json"));
             _settings.UpdateSettings(s =>
             {
                 s.IsEnabled = true;
                 s.AutoCenterNewWindows = true;
                 s.ShowNotifications = showNotifications;
             });
-            Notifications = new FakeNotifications();
-            Service = new CenteringService(new FakeBounds(), new FakeMonitor(), new AllowedState(), Notifications, _settings,
-                placement: new DelegatePlacement(handle =>
+            Notifications = new RecordingNotifications();
+            Service = new CenteringService(new StubBoundsService(), new FixedMonitorService(), new AllowedWindowState(), Notifications, _settings,
+                placement: new DelegatePlacementService(handle =>
                 {
                     var call = Interlocked.Increment(ref _placementCalls);
                     var result = place(call, handle);
@@ -147,12 +145,12 @@ public sealed class AutomaticRetryAndUipiTests
                 }));
             Signals = new WindowTestSignals();
             _monitor = new WindowMonitor(_source, Signals, _settings.LoadSettings, TimeSpan.FromMinutes(1), _clock);
-            _app = new CenterStageApplication(new FakeKeyboard(), new FakeHotkeys(), Service, _settings,
+            _app = new CenterStageApplication(new StubKeyboardHook(), new StubHotkeyDetector(), Service, _settings,
                 new ApplicationExclusionService(), _monitor, NullLogger<CenterStageApplication>.Instance);
         }
 
         public CenteringService Service { get; }
-        public FakeNotifications Notifications { get; }
+        public RecordingNotifications Notifications { get; }
         public WindowTestSignals Signals { get; }
         public int PlacementCalls => Volatile.Read(ref _placementCalls);
 
@@ -189,64 +187,7 @@ public sealed class AutomaticRetryAndUipiTests
             Signals.Dispose();
             Service.Dispose();
             _settings.Dispose();
-            if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
+            _dir.Dispose();
         }
-    }
-
-    private sealed class DelegatePlacement(Func<IntPtr, CenteringOutcome> place) : IWindowPlacementService
-    {
-        public CenteringOutcome Place(IntPtr window, WindowFrameBounds original, Point outerOrigin, Func<bool> canMove, Func<bool> isActive) =>
-            place(window);
-    }
-
-    private sealed class FakeBounds : IWindowBoundsService
-    {
-        public Rectangle GetWindowBounds(IntPtr window) => new(100, 100, 600, 400);
-        public Rectangle GetVisibleWindowBounds(IntPtr window) => new(100, 100, 600, 400);
-        public WindowFrameBounds? GetWindowFrameBounds(IntPtr window) => new(new(100, 100, 600, 400), new(100, 100, 600, 400));
-    }
-
-    private sealed class FakeMonitor : IMonitorService
-    {
-        public MonitorInfo? GetMonitorFromWindow(IntPtr window) => GetPrimaryMonitor();
-        public MonitorInfo GetPrimaryMonitor() => new() { Bounds = new(0, 0, 1920, 1080), WorkArea = new(0, 0, 1920, 1080) };
-        public IEnumerable<MonitorInfo> GetAllMonitors() => new[] { GetPrimaryMonitor() };
-    }
-
-    private sealed class AllowedState : IWindowStateService
-    {
-        public WindowState GetWindowState(IntPtr window) => WindowState.Normal;
-        public bool CanCenterWindow(IntPtr window, bool isManual = false) => true;
-        public bool IsFullscreen(IntPtr window) => false;
-    }
-
-    private sealed class FakeNotifications : INotificationService
-    {
-        public bool NotificationsEnabled { get; set; } = true;
-        public List<string> SucceededApps { get; } = new();
-        public List<string> FailedReasons { get; } = new();
-        public void ShowCenteringSucceededNotification(string processName, bool isManual) => SucceededApps.Add(processName);
-        public void ShowCenteringFailedNotification(string processName, string reason) => FailedReasons.Add(reason);
-        public void ShowApplicationStateNotification(bool isStarting) { }
-    }
-
-    private sealed class FakeKeyboard : IKeyboardHook
-    {
-        public bool IsHookInstalled { get; private set; }
-        public bool InstallHook() => IsHookInstalled = true;
-        public bool UninstallHook() { IsHookInstalled = false; return true; }
-        public event Action<int, IntPtr, IntPtr> KeyboardEvent { add { } remove { } }
-        public void Dispose() { }
-    }
-
-    private sealed class FakeHotkeys : IHotkeyDetector
-    {
-        public TimeSpan Timeout => TimeSpan.FromSeconds(1);
-        public void SetTimeout(TimeSpan timeout) { }
-        public void SetHotkey(string key) { }
-        public void SetPressCount(int count) { }
-        public void ProcessKeyEvent(int key, IntPtr message, IntPtr data) { }
-        public event Action HotkeyDetected { add { } remove { } }
-        public void Dispose() { }
     }
 }

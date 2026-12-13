@@ -1,42 +1,27 @@
-using System.Windows.Controls;
+using System.Windows;
+using System.Windows.Controls.Primitives;
+using CenterStage.WPF.ViewModels;
 
-namespace CenterStage.WPF.Views
+namespace CenterStage.WPF.Views;
+
+public partial class GeneralSettingsPage : System.Windows.Controls.UserControl
 {
-    /// <summary>
-    /// General settings page with behavior, diagnostics, and hotkey configuration
-    /// </summary>
-    public partial class GeneralSettingsPage : System.Windows.Controls.UserControl
+    public GeneralSettingsPage()
     {
-        public GeneralSettingsPage()
-        {
-            InitializeComponent();
-            PopulateHotkeys();
-            Unloaded += (_, _) => (DataContext as ViewModels.SettingsViewModel)?.FinishShortcutDrag(true);
-        }
-
-        private void ShortcutDragStarted(object sender, System.Windows.Controls.Primitives.DragStartedEventArgs e)
-        {
-            if (DataContext is ViewModels.SettingsViewModel settings) settings.BeginShortcutDrag(sender == timeoutSlider);
-        }
-
-        private void ShortcutDragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
-        {
-            if (DataContext is ViewModels.SettingsViewModel settings) settings.FinishShortcutDrag(!e.Canceled);
-        }
-
-        private void RepairStartup_Click(object sender, System.Windows.RoutedEventArgs e)
-        {
-            if (DataContext is ViewModels.SettingsViewModel settings) settings.RepairStartup();
-        }
-
-        private void Resume_Click(object sender, System.Windows.RoutedEventArgs e)
-        {
-            if (DataContext is ViewModels.SettingsViewModel settings) settings.Resume();
-        }
-
-        private void PopulateHotkeys()
-        {
-            HotkeyComboBox.ItemsSource = new[] { "Shift", "Control" };
-        }
+        InitializeComponent();
+        HotkeyComboBox.ItemsSource = new[] { "Shift", "Control" };
+        Unloaded += (_, _) => (DataContext as SettingsViewModel)?.FinishShortcutDrag(true);
     }
+
+    private void ShortcutDragStarted(object sender, DragStartedEventArgs e) =>
+        (DataContext as SettingsViewModel)?.BeginShortcutDrag(sender == timeoutSlider);
+
+    private void ShortcutDragCompleted(object sender, DragCompletedEventArgs e) =>
+        (DataContext as SettingsViewModel)?.FinishShortcutDrag(!e.Canceled);
+
+    private void RepairStartup_Click(object sender, RoutedEventArgs e) =>
+        (DataContext as SettingsViewModel)?.RepairStartup();
+
+    private void Resume_Click(object sender, RoutedEventArgs e) =>
+        (DataContext as SettingsViewModel)?.Resume();
 }

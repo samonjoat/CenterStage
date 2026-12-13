@@ -7,14 +7,16 @@ namespace CenterStage.Core.Settings;
 /// <summary>Serializes a read/change/replace transaction for one user across Windows sessions.</summary>
 internal sealed class ProfileTransaction : IDisposable
 {
+    internal static NamedWaitHandleOptions UserAcrossSessions => new() { CurrentUserOnly = true, CurrentSessionOnly = false };
+    internal static string PathMutexName(string prefix, string path) => prefix + Convert.ToHexString(
+        SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant())));
+
     private readonly Mutex _mutex;
     private ProfileTransaction(Mutex mutex) => _mutex = mutex;
 
     public static ProfileTransaction Acquire(string path, uint waitMilliseconds = 3000)
     {
-        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant())));
-        var mutex = new Mutex(false, "CenterStage.Storage." + key,
-            new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false });
+        var mutex = new Mutex(false, PathMutexName("CenterStage.Storage.", path), UserAcrossSessions);
         try
         {
             if (!Native.NativeMethods.TryAcquireMutex(mutex, waitMilliseconds))

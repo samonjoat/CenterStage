@@ -14,8 +14,8 @@ public class WindowStateService : IWindowStateService
 {
     private readonly ILogger<WindowStateService>? _logger;
     private readonly IMonitorService _monitorService;
-    private readonly IWindowDetectionService _windowDetectionService;
-    private readonly IApplicationExclusionService _applicationExclusionService;
+    private readonly WindowDetectionService _windowDetectionService;
+    private readonly ApplicationExclusionService _applicationExclusionService;
     private readonly ISettingsService _settingsService;
     private readonly IWindowBoundsService _boundsService;
 
@@ -25,29 +25,9 @@ public class WindowStateService : IWindowStateService
     [DllImport("user32.dll")]
     private static extern bool IsZoomed(IntPtr hWnd);
 
-    [DllImport("user32.dll")]
-    private static extern bool IsWindow(IntPtr hWnd);
-
-    [DllImport("user32.dll")]
-    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct RECT
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
-
-        public Rectangle ToRectangle()
-        {
-            return new Rectangle(Left, Top, Right - Left, Bottom - Top);
-        }
-    }
-
     public WindowStateService(
-        IWindowDetectionService windowDetectionService,
-        IApplicationExclusionService applicationExclusionService,
+        WindowDetectionService windowDetectionService,
+        ApplicationExclusionService applicationExclusionService,
         ISettingsService settingsService,
         IMonitorService? monitorService = null,
         ILogger<WindowStateService>? logger = null,
@@ -63,7 +43,7 @@ public class WindowStateService : IWindowStateService
 
     public WindowState GetWindowState(IntPtr windowHandle)
     {
-        if (windowHandle == IntPtr.Zero || !IsWindow(windowHandle))
+        if (windowHandle == IntPtr.Zero || !NativeMethods.IsWindow(windowHandle))
         {
             _logger?.LogDebug("Invalid window handle: {Handle}", windowHandle);
             return WindowState.Invalid;
@@ -71,16 +51,9 @@ public class WindowStateService : IWindowStateService
 
         try
         {
-            if (IsIconic(windowHandle))
-                return WindowState.Minimized;
-
-            if (IsZoomed(windowHandle))
-                return WindowState.Maximized;
-
-            if (IsFullscreen(windowHandle))
-                return WindowState.Fullscreen;
-
-            return WindowState.Normal;
+            if (IsIconic(windowHandle)) return WindowState.Minimized;
+            if (IsZoomed(windowHandle)) return WindowState.Maximized;
+            return IsFullscreen(windowHandle) ? WindowState.Fullscreen : WindowState.Normal;
         }
         catch (Exception ex)
         {
@@ -105,10 +78,7 @@ public class WindowStateService : IWindowStateService
         var settings = _settingsService.LoadSettings();
         var rule = settings.FindRule(processName);
         var allowDialogs = isManual || rule?.AllowDialogs != false;
-        var eligible = _windowDetectionService is WindowDetectionService native
-            ? native.IsEligibleWindow(windowHandle, allowDialogs, processName)
-            : _windowDetectionService.IsEligibleWindow(windowHandle, allowDialogs);
-        if (!eligible)
+        if (!_windowDetectionService.IsEligibleWindow(windowHandle, allowDialogs, processName))
             return CenteringEligibility.Ineligible;
 
         var options = WindowWatchOptions.FromSettings(settings, processName);
@@ -127,9 +97,7 @@ public class WindowStateService : IWindowStateService
         var settings = _settingsService.LoadSettings();
         var rule = settings.FindRule(processName);
         var allowDialogs = isManual || rule?.AllowDialogs != false;
-        var facts = _windowDetectionService is WindowDetectionService native
-            ? native.ReadDiagnosticFacts(windowHandle, processName)
-            : null;
+        var facts = _windowDetectionService.ReadDiagnosticFacts(windowHandle, processName);
         var detectionReason = facts != null
             ? WindowDetectionService.ClassifyEligibility(facts, allowDialogs)
             : "Unknown";
@@ -153,29 +121,20 @@ public class WindowStateService : IWindowStateService
 
     public bool IsFullscreen(IntPtr windowHandle)
     {
-        if (windowHandle == IntPtr.Zero || !IsWindow(windowHandle))
-            return false;
+        if (windowHandle == IntPtr.Zero || !NativeMethods.IsWindow(windowHandle)) return false;
 
         try
         {
-            // Get window bounds
-            if (!GetWindowRect(windowHandle, out RECT windowRect))
-                return false;
-
-            var windowBounds = windowRect.ToRectangle();
-
-            // Get monitor containing the window
-            var monitor = _monitorService.GetMonitorFromWindow(windowHandle);
-            if (monitor == null)
-                return false;
-
-            if (MatchesFullscreenBounds(windowBounds, monitor.Bounds)) return true;
+            var windowBounds = NativeMethods.GetOuterBounds(windowHandle);
+            var monitor = windowBounds.HasValue ? _monitorService.GetMonitorFromWindow(windowHandle) : null;
+            if (monitor == null) return false;
+            if (MatchesFullscreenBounds(windowBounds!.Value, monitor.Bounds)) return true;
 
             // Capture overlays can span the combined desktop rather than any single monitor.
             // Require matching edges, not mere intersection/coverage: ordinary oversized
             // windows must keep their existing centering behavior.
             var desktop = _monitorService.GetVirtualScreenBounds();
-            return desktop.Width > 0 && desktop.Height > 0 && MatchesFullscreenBounds(windowBounds, desktop);
+            return desktop.Width > 0 && desktop.Height > 0 && MatchesFullscreenBounds(windowBounds.Value, desktop);
         }
         catch (Exception ex)
         {

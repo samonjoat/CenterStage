@@ -1,13 +1,13 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using CenterStage.Core;
 using CenterStage.Core.Native;
 using CenterStage.Core.Monitoring;
 using CenterStage.Core.Services;
 using CenterStage.Core.Settings;
+using static CenterStage.WPF.Tests.WpfTestHost;
 
 namespace CenterStage.WPF.Tests;
 
@@ -16,44 +16,39 @@ public sealed class NativeCenteringTests
     [Fact]
     public void NotificationFailure_DoesNotReclassifyOrDuplicateASuccessfulNativeMove()
     {
-        var directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
-        try
-        {
-            using var window = new NativeWindowFixture();
-            using var settings = new SettingsService(Path.Combine(directory, "settings.json"));
-            settings.UpdateSettings(value => value.ShowNotifications = true);
-            var notifications = new ThrowingNotifications();
-            using var service = new CenteringService(new WindowBoundsService(), new MonitorService(),
-                new AllowedFixtureState(), notifications, settings);
-            Assert.True(service.CenterWindow(window.Handle, isManual: true));
-            Assert.Equal(1, notifications.Calls);
-            var stats = service.GetStats();
-            Assert.Equal(1, stats.TotalCenteringAttempts);
-            Assert.Equal(1, stats.SuccessfulCenterings);
-            Assert.Equal(1, stats.ManualCenteredWindows);
-            Assert.Equal(0, stats.FailedCenterings);
-            Assert.True(Assert.Single(stats.CenteringEvents).WasSuccessful);
-        }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        using var dir = new TempDir();
+        using var window = new NativeWindowFixture();
+        using var settings = new SettingsService(dir.File("settings.json"));
+        settings.UpdateSettings(value => value.ShowNotifications = true);
+        var notifications = new ThrowingNotifications();
+        using var service = new CenteringService(new WindowBoundsService(), new MonitorService(),
+            new AllowedFixtureState(), notifications, settings);
+        Assert.True(service.CenterWindow(window.Handle, isManual: true));
+        Assert.Equal(1, notifications.Calls);
+        var stats = service.GetStats();
+        Assert.Equal(1, stats.TotalCenteringAttempts);
+        Assert.Equal(1, stats.SuccessfulCenterings);
+        Assert.Equal(1, stats.ManualCenteredWindows);
+        Assert.Equal(0, stats.FailedCenterings);
+        Assert.True(Assert.Single(stats.CenteringEvents).WasSuccessful);
     }
 
     private sealed class ThrowingNotifications : INotificationService
     {
         public int Calls { get; private set; }
-        public bool NotificationsEnabled { get; set; }
         public void ShowCenteringSucceededNotification(string process, bool manual)
         { Calls++; throw new InvalidOperationException("simulated notification failure"); }
         public void ShowCenteringFailedNotification(string process, string reason) => throw new InvalidOperationException();
-        public void ShowApplicationStateNotification(bool starting) => throw new InvalidOperationException();
     }
 
     [Fact]
     public void FinalGateCancellation_DoesNotMoveTheFixtureOrRecordAFailedNativeAttempt()
     {
+        using var dir = new TempDir();
         using var window = new NativeWindowFixture();
         var bounds = new WindowBoundsService();
         var before = Assert.IsType<WindowFrameBounds>(bounds.GetWindowFrameBounds(window.Handle));
-        using var settings = new SettingsService(Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"), "settings.json"));
+        using var settings = new SettingsService(dir.File("settings.json"));
         using var service = new CenteringService(bounds, new MonitorService(), new AllowedFixtureState(), new NotificationService(), settings);
         var checks = 0;
         Assert.False(service.CenterWindowWhenValid(window.Handle, () => { checks++; return false; }));
@@ -75,12 +70,10 @@ public sealed class NativeCenteringTests
     [Fact]
     public void BuiltApplication_RejectsDuplicateInstance_WithoutStartingServices()
     {
-        var executable = typeof(NativeCenteringTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(attribute => attribute.Key == "CenterStageHostPath").Value!;
         var name = @"Local\CenterStage.Tests." + Guid.NewGuid().ToString("N");
         using var owner = new SingleInstanceGuard(name);
         Assert.True(owner.IsOwner);
-        using var process = Process.Start(new ProcessStartInfo(executable)
+        using var process = Process.Start(new ProcessStartInfo(HostExecutable)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -97,11 +90,9 @@ public sealed class NativeCenteringTests
     [Fact]
     public async Task BuiltApplication_SetsPerMonitorV2_BeforeStartingServices()
     {
-        var executable = typeof(NativeCenteringTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(attribute => attribute.Key == "CenterStageHostPath").Value!;
-        Assert.True(File.Exists(executable));
+        Assert.True(File.Exists(HostExecutable));
         Assert.NotNull(typeof(CenterStage.WPF.ViewModels.SettingsViewModel).Assembly.GetType("CenterStage.WPF.Program"));
-        using var process = Process.Start(new ProcessStartInfo(executable, "--check-dpi")
+        using var process = Process.Start(new ProcessStartInfo(HostExecutable, "--check-dpi")
         {
             UseShellExecute = false,
             CreateNoWindow = true
@@ -128,7 +119,8 @@ public sealed class NativeCenteringTests
         var before = Assert.IsType<WindowFrameBounds>(bounds.GetWindowFrameBounds(window.Handle));
         var monitor = Assert.IsType<MonitorInfo>(monitors.GetMonitorFromWindow(window.Handle));
         var expected = WindowGeometry.CalculateCenter(before.VisibleBounds.Size, monitor.WorkArea);
-        var settingsPath = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"), "settings.json");
+        using var dir = new TempDir();
+        var settingsPath = dir.File("settings.json");
         using var settings = new SettingsService(settingsPath);
         using var service = new CenteringService(bounds, monitors, new AllowedFixtureState(), new NotificationService(), settings);
 

@@ -6,42 +6,51 @@
              Background="{DynamicResource Surface.Window}">
 
     <UserControl.Resources>
-        <Style x:Key="OptionalCaption" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
-            <Style.Triggers>
-                <Trigger Property="Text" Value="">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                </Trigger>
-                <Trigger Property="Text" Value="{x:Null}">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                </Trigger>
-            </Style.Triggers>
+        <Style x:Key="OptionalCaption" TargetType="TextBlock" BasedOn="{StaticResource CollapsibleText}">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text.Muted}"/>
         </Style>
-        <ControlTemplate x:Key="ExclusionEditor" TargetType="TextBox">
-            <Grid>
-                <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="{DynamicResource CornerRadius.Medium}"/>
-                <!-- Reserve the resting border inset independently of the focus outline. -->
-                <Grid Margin="1">
-                    <TextBlock x:Name="Placeholder" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                               Foreground="{DynamicResource Text.Muted}" FontSize="13" Margin="10,0,0,0"
-                               VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed"/>
-                    <ScrollViewer x:Name="PART_ContentHost" Margin="8,0"/>
-                </Grid>
-            </Grid>
-            <ControlTemplate.Triggers>
-                <Trigger Property="Text" Value="">
-                    <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
-                </Trigger>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Border.Strong}"/>
-                </Trigger>
-                <Trigger Property="IsKeyboardFocused" Value="True">
-                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Text.Primary}"/>
-                    <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
-                </Trigger>
-            </ControlTemplate.Triggers>
-        </ControlTemplate>
+        <Style x:Key="ExclusionEditorStyle" TargetType="TextBox">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Control.Outline}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource Surface.Card}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Grid>
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{DynamicResource CornerRadius.Medium}"/>
+                            <!-- Reserve the resting border inset independently of the focus outline. -->
+                            <Grid Margin="1">
+                                <TextBlock x:Name="Placeholder" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                           Foreground="{DynamicResource Text.Muted}" FontSize="13" Margin="10,0,0,0"
+                                           VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed"/>
+                                <ScrollViewer x:Name="PART_ContentHost" Margin="8,0"/>
+                            </Grid>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Border.Strong}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Text.Primary}"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -67,20 +76,9 @@
 
                     <!-- Search Box -->
                     <TextBox Name="SearchTextBox" AutomationProperties.Name="Search exclusions"
-                             Text=""
-                             FontSize="13"
-                             Height="36"
-                             Padding="10,8"
-                             VerticalContentAlignment="Center"
-                             Margin="0,0,0,12"
-                             BorderBrush="{DynamicResource Control.Outline}"
-                             BorderThickness="1"
-                             Background="{DynamicResource Surface.Card}"
-                             Foreground="{DynamicResource Text.Primary}"
-                             TextChanged="SearchTextBox_TextChanged"
-                             KeyDown="SearchTextBox_KeyDown"
-                             ToolTip="Type to search exclusions"
-                             Template="{StaticResource ExclusionEditor}" Tag="Search exclusions..." Style="{x:Null}"/>
+                             Style="{StaticResource ExclusionEditorStyle}" Text="" Margin="0,0,0,12"
+                             TextChanged="SearchTextBox_TextChanged" KeyDown="SearchTextBox_KeyDown"
+                             ToolTip="Type to search exclusions" Tag="Search exclusions..."/>
 
                     <!-- Exclusion List -->
                     <Border x:Name="ExclusionListFrame" BorderBrush="{DynamicResource Control.Outline}"
@@ -230,19 +228,9 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <TextBox Grid.Column="0"
-                                 Name="ExclusionTextBox" AutomationProperties.Name="Application executable name" KeyDown="ExclusionTextBox_KeyDown"
-                                 FontSize="13"
-                                 Height="36"
-                                 Padding="10,8"
-                                 VerticalContentAlignment="Center"
-                                 Margin="0,0,8,0"
-                                 BorderBrush="{DynamicResource Control.Outline}"
-                                 BorderThickness="1"
-                                 Background="{DynamicResource Surface.Card}"
-                                 Foreground="{DynamicResource Text.Primary}"
-                                 ToolTip="Enter application executable name (e.g., notepad.exe)"
-                                 Template="{StaticResource ExclusionEditor}" Tag="Enter app name (e.g., notepad.exe)" Style="{x:Null}"/>
+                        <TextBox Grid.Column="0" Name="ExclusionTextBox" AutomationProperties.Name="Application executable name"
+                                 Style="{StaticResource ExclusionEditorStyle}" KeyDown="ExclusionTextBox_KeyDown" Margin="0,0,8,0"
+                                 ToolTip="Enter application executable name (e.g., notepad.exe)" Tag="Enter app name (e.g., notepad.exe)"/>
 
                         <Button Grid.Column="1"
                                 Name="AddButton" IsEnabled="False"

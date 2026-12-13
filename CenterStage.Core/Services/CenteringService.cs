@@ -18,7 +18,7 @@ public class CenteringService : ICenteringService
     private readonly INotificationService _notificationService;
     private readonly ISettingsService _settingsService;
     private readonly ILogger<CenteringService>? _logger;
-    private readonly Settings.StatisticsStore? _statsStore;
+    private readonly StatisticsStore? _statsStore;
     private readonly CoalescingStatsWriter? _statsWriter;
     private readonly object _statsGate = new();
     private readonly CenteringStatistics _stats = new();
@@ -35,7 +35,7 @@ public class CenteringService : ICenteringService
     private bool _activityChanged;
     private DateTime _lastPrune = DateTime.UtcNow;
     private readonly long _startTimestamp = Stopwatch.GetTimestamp();
-    private bool _disposed = false;
+    private bool _disposed;
 
     public CenteringService(
         IWindowBoundsService boundsService,
@@ -44,7 +44,7 @@ public class CenteringService : ICenteringService
         INotificationService notificationService,
         ISettingsService settingsService,
         ILogger<CenteringService>? logger = null,
-        Settings.StatisticsStore? statsStore = null,
+        StatisticsStore? statsStore = null,
         IWindowPlacementService? placement = null)
     {
         _boundsService = boundsService ?? throw new ArgumentNullException(nameof(boundsService));
@@ -68,26 +68,6 @@ public class CenteringService : ICenteringService
 
             _logger?.LogInformation("Loaded persisted statistics: {Total} total attempts, {Success} successful, {Events} events",
                 _history?.TotalCenteringAttempts ?? 0, _history?.SuccessfulCenterings ?? 0, _history?.CenteringEvents.Count ?? 0);
-        }
-    }
-
-    public bool CenterForegroundWindow()
-    {
-        try
-        {
-            var foregroundWindow = NativeMethods.GetForegroundWindow();
-            if (foregroundWindow == IntPtr.Zero)
-            {
-                _logger?.LogDebug("No foreground window found");
-                return false;
-            }
-
-            return CenterWindow(foregroundWindow, isManual: true);
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Exception centering foreground window");
-            return false;
         }
     }
 
@@ -144,76 +124,64 @@ public class CenteringService : ICenteringService
             return result;
         }
 
-        CenteringOutcome outcome;
-        try
+        CenteringOutcome EvaluateAndPlace()
         {
             if (!isActive() || !canMove())
             {
                 _logger?.LogDebug("Centering canceled before evaluation for 0x{Handle:X} (manual={Manual})",
                     windowHandle.ToInt64(), isManual);
-                outcome = new(CenteringStatus.Canceled, false);
+                return new(CenteringStatus.Canceled, false);
             }
-            else
+            var eligibility = _stateService.EvaluateWindow(windowHandle, isManual);
+            if (eligibility != CenteringEligibility.Allowed)
             {
-                var eligibility = _stateService.EvaluateWindow(windowHandle, isManual);
-                if (eligibility != CenteringEligibility.Allowed)
+                if (eligibility == CenteringEligibility.Excluded) RecordExclusionSkip();
+                if (_logger?.IsEnabled(LogLevel.Debug) == true)
                 {
-                    if (eligibility == CenteringEligibility.Excluded) RecordExclusionSkip();
-                    if (_logger?.IsEnabled(LogLevel.Debug) == true)
-                    {
-                        var skippedProcess = GetProcessName(windowHandle);
-                        var detail = _stateService is WindowStateService stateService
-                            ? stateService.DescribeDiagnosticMetadata(windowHandle, isManual, skippedProcess)
-                            : $"eligibility={eligibility}";
-                        _logger.LogDebug("Centering skipped for {ProcessName} (0x{Handle:X}, manual={Manual}): {Eligibility}; {Detail}",
-                            skippedProcess, windowHandle.ToInt64(), isManual, eligibility, detail);
-                    }
-                    outcome = new(CenteringStatus.Skipped, false);
+                    var skippedProcess = GetProcessName(windowHandle);
+                    _logger.LogDebug("Centering skipped for {ProcessName} (0x{Handle:X}, manual={Manual}): {Eligibility}; {Detail}",
+                        skippedProcess, windowHandle.ToInt64(), isManual, eligibility,
+                        DescribeMetadata(windowHandle, isManual, skippedProcess, $"eligibility={eligibility}"));
                 }
-                else
-                {
-                    process = GetProcessName(windowHandle);
-                    var frame = _boundsService.GetWindowFrameBounds(windowHandle);
-                    var monitor = _monitorService.GetMonitorFromWindow(windowHandle);
-                    if (frame == null || monitor == null || frame.Value.VisibleBounds.Width <= 0 || frame.Value.VisibleBounds.Height <= 0)
-                    {
-                        _logger?.LogWarning("Centering geometry unavailable for {ProcessName} (0x{Handle:X}, manual={Manual}): framePresent={FramePresent}, monitorPresent={MonitorPresent}, visibleSize={Width}x{Height}",
-                            process, windowHandle.ToInt64(), isManual, frame.HasValue, monitor != null,
-                            frame?.VisibleBounds.Width ?? 0, frame?.VisibleBounds.Height ?? 0);
-                        outcome = Finish(new(CenteringStatus.Failed, true));
-                    }
-                    else
-                    {
-                        var target = frame.Value.GetOuterOrigin(GetCenterPosition(frame.Value.VisibleBounds.Size, monitor.WorkArea));
-                        if (_logger?.IsEnabled(LogLevel.Debug) == true)
-                        {
-                            var detail = _stateService is WindowStateService stateService
-                                ? stateService.DescribeDiagnosticMetadata(windowHandle, isManual, process)
-                                : "state=Normal";
-                            var outer = frame.Value.OuterBounds;
-                            var visible = frame.Value.VisibleBounds;
-                            var work = monitor.WorkArea;
-                            _logger.LogDebug(
-                                "Centering target {ProcessName} (0x{Handle:X}, manual={Manual}): {Detail}, outer=({OX},{OY} {OW}x{OH}), visible=({VX},{VY} {VW}x{VH}), monitor=(primary={Primary}, dpi={Dpi:0.##}, workArea={WX},{WY} {WW}x{WH}), targetOuter=({TX},{TY})",
-                                process, windowHandle.ToInt64(), isManual, detail,
-                                outer.X, outer.Y, outer.Width, outer.Height,
-                                visible.X, visible.Y, visible.Width, visible.Height,
-                                monitor.IsPrimary, monitor.DpiScaling, work.X, work.Y, work.Width, work.Height,
-                                target.X, target.Y);
-                        }
-                        // Ownership and maximized state can change while Windows answers the responsiveness probe.
-                        bool CanStillMove() => canMove() && _stateService.CanCenterWindow(windowHandle, isManual);
-                        outcome = Finish(_placement.Place(windowHandle, frame.Value, target, CanStillMove, isActive));
-                    }
-                }
+                return new(CenteringStatus.Skipped, false);
             }
+            process = GetProcessName(windowHandle);
+            var frame = _boundsService.GetWindowFrameBounds(windowHandle);
+            var monitor = _monitorService.GetMonitorFromWindow(windowHandle);
+            if (frame == null || monitor == null || frame.Value.VisibleBounds.Width <= 0 || frame.Value.VisibleBounds.Height <= 0)
+            {
+                _logger?.LogWarning("Centering geometry unavailable for {ProcessName} (0x{Handle:X}, manual={Manual}): framePresent={FramePresent}, monitorPresent={MonitorPresent}, visibleSize={Width}x{Height}",
+                    process, windowHandle.ToInt64(), isManual, frame.HasValue, monitor != null,
+                    frame?.VisibleBounds.Width ?? 0, frame?.VisibleBounds.Height ?? 0);
+                return Finish(new(CenteringStatus.Failed, true));
+            }
+            var target = frame.Value.GetOuterOrigin(WindowGeometry.CalculateCenter(frame.Value.VisibleBounds.Size, monitor.WorkArea));
+            if (_logger?.IsEnabled(LogLevel.Debug) == true)
+            {
+                var outer = frame.Value.OuterBounds;
+                var visible = frame.Value.VisibleBounds;
+                var work = monitor.WorkArea;
+                _logger.LogDebug(
+                    "Centering target {ProcessName} (0x{Handle:X}, manual={Manual}): {Detail}, outer=({OX},{OY} {OW}x{OH}), visible=({VX},{VY} {VW}x{VH}), monitor=(primary={Primary}, dpi={Dpi:0.##}, workArea={WX},{WY} {WW}x{WH}), targetOuter=({TX},{TY})",
+                    process, windowHandle.ToInt64(), isManual, DescribeMetadata(windowHandle, isManual, process, "state=Normal"),
+                    outer.X, outer.Y, outer.Width, outer.Height,
+                    visible.X, visible.Y, visible.Width, visible.Height,
+                    monitor.IsPrimary, monitor.DpiScaling, work.X, work.Y, work.Width, work.Height,
+                    target.X, target.Y);
+            }
+            // Ownership and maximized state can change while Windows answers the responsiveness probe.
+            bool CanStillMove() => canMove() && _stateService.CanCenterWindow(windowHandle, isManual);
+            return Finish(_placement.Place(windowHandle, frame.Value, target, CanStillMove, isActive));
         }
+
+        CenteringOutcome outcome;
+        try { outcome = EvaluateAndPlace(); }
         catch (Exception ex)
         {
             _logger?.LogError(ex, "Exception centering window {ProcessName} (0x{Handle:X}, manual={Manual})",
                 process, windowHandle.ToInt64(), isManual);
             // Ancillary notification failure cannot reclassify native work.
-            outcome = recorded.HasValue ? recorded.Value : Finish(new(CenteringStatus.Failed, true));
+            outcome = recorded ?? Finish(new(CenteringStatus.Failed, true));
         }
 
         failureDeferred = deferred;
@@ -237,10 +205,10 @@ public class CenteringService : ICenteringService
         catch (Exception ex) { _logger?.LogError(ex, "Failure notification threw for 0x{Handle:X}", windowHandle.ToInt64()); }
     }
 
-    public Point GetCenterPosition(Size windowSize, Rectangle monitorBounds)
-    {
-        return WindowGeometry.CalculateCenter(windowSize, monitorBounds);
-    }
+    private string DescribeMetadata(IntPtr windowHandle, bool isManual, string processName, string fallback) =>
+        _stateService is WindowStateService stateService
+            ? stateService.DescribeDiagnosticMetadata(windowHandle, isManual, processName)
+            : fallback;
 
     public CenteringStatistics GetStats()
     {
@@ -436,29 +404,13 @@ public class CenteringService : ICenteringService
             {
                 _stats.SuccessfulCenterings++;
                 _stats.LastCenteringTime = timestamp;
+                if (isManual) _stats.ManualCenteredWindows++;
+                else _stats.AutoCenteredWindows++;
 
-                if (isManual)
-                {
-                    _stats.ManualCenteredWindows++;
-                }
-                else
-                {
-                    _stats.AutoCenteredWindows++;
-                }
-
-                // Track per-application statistics
                 if (!string.IsNullOrEmpty(processName) && processName != "Unknown")
-                {
-                    if (_stats.ApplicationCounts.ContainsKey(processName))
-                        _stats.ApplicationCounts[processName]++;
-                    else
-                        _stats.ApplicationCounts[processName] = 1;
-                }
+                    _stats.ApplicationCounts[processName] = _stats.ApplicationCounts.GetValueOrDefault(processName) + 1;
             }
-            else
-            {
-                _stats.FailedCenterings++;
-            }
+            else _stats.FailedCenterings++;
 
             // Update running average response time
             var totalTime = _stats.AverageResponseTime.TotalMilliseconds * (_stats.TotalCenteringAttempts - 1);

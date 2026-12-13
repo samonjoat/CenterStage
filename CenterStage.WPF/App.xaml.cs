@@ -1,17 +1,16 @@
+using System.Runtime.InteropServices;
 using System.Windows;
-using Microsoft.Extensions.DependencyInjection;
 using CenterStage.Core;
 using CenterStage.Core.DependencyInjection;
-using CenterStage.Core.Settings;
 using CenterStage.Core.Services;
-using CenterStage.WPF.Services;
+using CenterStage.Core.Settings;
 using CenterStage.WPF.Helpers;
+using CenterStage.WPF.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using System;
-using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging.Console;
 
-namespace CenterStage.WPF
-{
+namespace CenterStage.WPF;
     public partial class App : System.Windows.Application
     {
         [DllImport("kernel32.dll")]
@@ -36,29 +35,23 @@ namespace CenterStage.WPF
                 var settings = tempSettingsService.LoadSettings();
 
                 // Allocate console window only if logging is enabled
-                if (settings.LogLevel != CenterStage.Core.Settings.ConsoleLogLevel.Off)
-                {
-                    AllocConsole();
-                }
+                if (settings.LogLevel != ConsoleLogLevel.Off) AllocConsole();
 
-                // Map ConsoleLogLevel to Microsoft.Extensions.Logging.LogLevel
                 var logLevel = settings.LogLevel switch
                 {
-                    CenterStage.Core.Settings.ConsoleLogLevel.Off => Microsoft.Extensions.Logging.LogLevel.None,
-                    CenterStage.Core.Settings.ConsoleLogLevel.Standard => Microsoft.Extensions.Logging.LogLevel.Information,
-                    CenterStage.Core.Settings.ConsoleLogLevel.Detailed => Microsoft.Extensions.Logging.LogLevel.Debug,
-                    CenterStage.Core.Settings.ConsoleLogLevel.Verbose => Microsoft.Extensions.Logging.LogLevel.Trace,
-                    _ => Microsoft.Extensions.Logging.LogLevel.Information
+                    ConsoleLogLevel.Off => LogLevel.None,
+                    ConsoleLogLevel.Standard => LogLevel.Information,
+                    ConsoleLogLevel.Detailed => LogLevel.Debug,
+                    ConsoleLogLevel.Verbose => LogLevel.Trace,
+                    _ => LogLevel.Information
                 };
 
                 var services = new ServiceCollection();
-                services.AddLogging(builder =>
-                {
-                    builder.AddConsole()
-                           .AddFilter("Microsoft", Microsoft.Extensions.Logging.LogLevel.Warning)  // Suppress noisy Microsoft logs
-                           .AddFilter<Microsoft.Extensions.Logging.Console.ConsoleLoggerProvider>(null, logLevel)  // Console respects user setting
-                           .SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Trace);  // Global minimum allows Trace for file logger
-                });
+                services.AddLogging(builder => builder
+                    .AddConsole()
+                    .AddFilter("Microsoft", LogLevel.Warning)
+                    .AddFilter<ConsoleLoggerProvider>(null, logLevel)
+                    .SetMinimumLevel(LogLevel.Trace));
                 services.AddCenterStageServices();
                 services.AddSingleton<ThemeResourceCoordinator>(sp =>
                 {
@@ -137,4 +130,3 @@ namespace CenterStage.WPF
             }
         }
     }
-}

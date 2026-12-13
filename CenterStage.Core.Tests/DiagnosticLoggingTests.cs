@@ -12,6 +12,12 @@ namespace CenterStage.Core.Tests;
 [Collection("Native window fixtures")]
 public sealed class DiagnosticLoggingTests
 {
+    private static FixedMonitorService PrimaryMonitor(params MonitorInfo[] additional) => new(new MonitorInfo
+    {
+        Bounds = new(0, 0, 1920, 1080), WorkArea = new(0, 0, 1920, 1040),
+        IsPrimary = true, DpiScaling = 1.25f, DeviceName = "DISPLAY1"
+    }, additional);
+
     [Fact]
     public void CenteringService_LogsTargetFingerprintGeometryMonitorAndOutcome_WithoutWindowTitles()
     {
@@ -21,41 +27,33 @@ public sealed class DiagnosticLoggingTests
             Owner: IntPtr.Zero, ClassName: "Chrome_WidgetWin_1", ProcessName: "chrome.exe",
             Style: 0x16CF0000, ClassStyle: 0x00000008);
         var detection = new WindowDetectionService(_ => facts);
-        var path = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"), "settings.json");
-        try
-        {
-            using var settings = new SettingsService(path);
-            var monitor = new FakeMonitor();
-            var bounds = new FakeBounds(new Rectangle(100, 120, 420, 620), new Rectangle(107, 120, 406, 613));
-            var state = new WindowStateService(detection, new ApplicationExclusionService(), settings, monitor, boundsService: bounds);
-            var placement = new FixedPlacement(new CenteringOutcome(CenteringStatus.Centered, true));
-            using var service = new CenteringService(bounds, monitor, new NormalStateProxy(state),
-                new FakeNotifications(), settings, sink, placement: placement);
+        using var dir = new TempDir();
+        using var settings = new SettingsService(dir.File("settings.json"));
+        var monitor = PrimaryMonitor();
+        var bounds = new StubBoundsService(new Rectangle(100, 120, 420, 620), new Rectangle(107, 120, 406, 613));
+        var state = new WindowStateService(detection, new ApplicationExclusionService(), settings, monitor, boundsService: bounds);
+        var placement = DelegatePlacementService.Fixed(new CenteringOutcome(CenteringStatus.Centered, true));
+        using var service = new CenteringService(bounds, monitor, new AllowedWindowState(),
+            new RecordingNotifications(), settings, sink, placement: placement);
 
-            var outcome = service.CenterWindowGuarded(new IntPtr(0x1234), isManual: false, () => true, () => true);
+        var outcome = service.CenterWindowGuarded(new IntPtr(0x1234), isManual: false, () => true, () => true);
 
-            Assert.True(outcome.Success);
-            Assert.Contains(sink.Entries, e => e.Level == LogLevel.Debug &&
-                e.Message.Contains("Centering target", StringComparison.Ordinal) &&
-                e.Message.Contains("0x1234", StringComparison.Ordinal) &&
-                e.Message.Contains("outer=(100,120 420x620)", StringComparison.Ordinal) &&
-                e.Message.Contains("visible=(107,120 406x613)", StringComparison.Ordinal) &&
-                e.Message.Contains("workArea=0,0 1920x1040", StringComparison.Ordinal));
-            Assert.Contains(sink.Entries, e => e.Level == LogLevel.Information &&
-                e.Message.Contains("centering confirmed", StringComparison.Ordinal) &&
-                e.Message.Contains("elapsedMs=", StringComparison.Ordinal));
-            var detail = state.DescribeDiagnosticMetadata(new IntPtr(0x1234), isManual: false, "chrome.exe");
-            Assert.Contains("class=Chrome_WidgetWin_1", detail, StringComparison.Ordinal);
-            Assert.Contains("style=0x16CF0000", detail, StringComparison.Ordinal);
-            Assert.Contains("exStyle=0x00000100", detail, StringComparison.Ordinal);
-            Assert.Contains("clsStyle=0x00000008", detail, StringComparison.Ordinal);
-            Assert.Contains("owner=0x0", detail, StringComparison.Ordinal);
-        }
-        finally
-        {
-            var dir = Path.GetDirectoryName(path);
-            if (dir != null && Directory.Exists(dir)) Directory.Delete(dir, true);
-        }
+        Assert.True(outcome.Success);
+        Assert.Contains(sink.Entries, e => e.Level == LogLevel.Debug &&
+            e.Message.Contains("Centering target", StringComparison.Ordinal) &&
+            e.Message.Contains("0x1234", StringComparison.Ordinal) &&
+            e.Message.Contains("outer=(100,120 420x620)", StringComparison.Ordinal) &&
+            e.Message.Contains("visible=(107,120 406x613)", StringComparison.Ordinal) &&
+            e.Message.Contains("workArea=0,0 1920x1040", StringComparison.Ordinal));
+        Assert.Contains(sink.Entries, e => e.Level == LogLevel.Information &&
+            e.Message.Contains("centering confirmed", StringComparison.Ordinal) &&
+            e.Message.Contains("elapsedMs=", StringComparison.Ordinal));
+        var detail = state.DescribeDiagnosticMetadata(new IntPtr(0x1234), isManual: false, "chrome.exe");
+        Assert.Contains("class=Chrome_WidgetWin_1", detail, StringComparison.Ordinal);
+        Assert.Contains("style=0x16CF0000", detail, StringComparison.Ordinal);
+        Assert.Contains("exStyle=0x00000100", detail, StringComparison.Ordinal);
+        Assert.Contains("clsStyle=0x00000008", detail, StringComparison.Ordinal);
+        Assert.Contains("owner=0x0", detail, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -84,7 +82,7 @@ public sealed class DiagnosticLoggingTests
 
         var result = await Task.Run(() =>
         {
-            using var pixels = new PumpedPlacementWindow.PhysicalPixels();
+            using var pixels = new CoreNativeTestMethods.PhysicalPixels();
             var frame = Assert.IsType<WindowFrameBounds>(new WindowBoundsService().GetWindowFrameBounds(fixture.Handle));
             return new NativeWindowPlacement(80, 120, sink).Place(fixture.Handle, frame, new Point(333, 222), () => true, () => true);
         }, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
@@ -121,6 +119,22 @@ public sealed class DiagnosticLoggingTests
     }
 
     [Fact]
+    public void SnapshotReportsCombinedDesktopBounds()
+    {
+        var entries = new ConcurrentQueue<(LogLevel Level, string Message)>();
+        var second = new MonitorInfo { Bounds = new(-1280, -1024, 1280, 1024) };
+        var services = new ServiceCollection();
+        services.AddLogging(b => b.AddProvider(new QueueLoggerProvider(entries)));
+        services.AddSingleton<IMonitorService>(PrimaryMonitor(second));
+        using var provider = services.BuildServiceProvider();
+
+        DiagnosticSnapshotLogger.LogSessionSnapshot(provider);
+
+        var header = Assert.Single(entries, e => e.Message.StartsWith("Diagnostic session snapshot:", StringComparison.Ordinal));
+        Assert.Contains("virtualDesktop=(-1280,-1024 3200x2104)", header.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void SnapshotDescribesBothDisplays()
     {
         var entries = new ConcurrentQueue<(LogLevel Level, string Message)>();
@@ -131,7 +145,7 @@ public sealed class DiagnosticLoggingTests
         };
         var services = new ServiceCollection();
         services.AddLogging(b => b.AddProvider(new QueueLoggerProvider(entries)));
-        services.AddSingleton<IMonitorService>(new FakeMonitor(left));
+        services.AddSingleton<IMonitorService>(PrimaryMonitor(left));
         using var provider = services.BuildServiceProvider();
 
         DiagnosticSnapshotLogger.LogSessionSnapshot(provider);
@@ -146,77 +160,52 @@ public sealed class DiagnosticLoggingTests
     public void DiagnosticSnapshotLogger_LogsEnvironmentDisplaysSettingsAndRuntimeStatus()
     {
         var entries = new ConcurrentQueue<(LogLevel Level, string Message)>();
-        var path = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"), "settings.json");
-        try
-        {
-            using var settings = new SettingsService(path);
-            settings.UpdateSettings(s => s.ExcludedApplications.Add("example.exe"));
-            var services = new ServiceCollection();
-            services.AddLogging(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(new QueueLoggerProvider(entries)));
-            services.AddSingleton<ISettingsService>(settings);
-            services.AddSingleton<IMonitorService>(new FakeMonitor());
-            services.AddSingleton<IWindowMonitor>(new FakeWindowMonitor());
-            using var provider = services.BuildServiceProvider();
+        using var dir = new TempDir();
+        using var settings = new SettingsService(dir.File("settings.json"));
+        settings.UpdateSettings(s => s.ExcludedApplications.Add("example.exe"));
+        var services = new ServiceCollection();
+        services.AddLogging(b => b.SetMinimumLevel(LogLevel.Trace).AddProvider(new QueueLoggerProvider(entries)));
+        services.AddSingleton<ISettingsService>(settings);
+        services.AddSingleton<IMonitorService>(PrimaryMonitor());
+        services.AddSingleton<IWindowMonitor>(new StubWindowMonitor(startActive: true));
+        using var provider = services.BuildServiceProvider();
 
-            DiagnosticSnapshotLogger.LogSessionSnapshot(provider);
+        DiagnosticSnapshotLogger.LogSessionSnapshot(provider);
 
-            var all = entries.ToArray();
-            Assert.Contains(all, e => e.Message.Contains("Diagnostic session snapshot:", StringComparison.Ordinal));
-            Assert.Contains(all, e => e.Message.Contains("Display 1:", StringComparison.Ordinal) && e.Message.Contains("workArea=", StringComparison.Ordinal));
-            Assert.Contains(all, e => e.Message.Contains("Active settings:", StringComparison.Ordinal) && e.Message.Contains("example.exe", StringComparison.Ordinal));
-            Assert.Contains(all, e => e.Message.Contains("Per-app rule: process=chrome.exe", StringComparison.Ordinal));
-            Assert.Contains(all, e => e.Message.Contains("Window monitor status: isMonitoring=True", StringComparison.Ordinal));
-        }
-        finally
-        {
-            var dir = Path.GetDirectoryName(path);
-            if (dir != null && Directory.Exists(dir)) Directory.Delete(dir, true);
-        }
+        var all = entries.ToArray();
+        Assert.Contains(all, e => e.Message.Contains("Diagnostic session snapshot:", StringComparison.Ordinal));
+        Assert.Contains(all, e => e.Message.Contains("Display 1:", StringComparison.Ordinal) && e.Message.Contains("workArea=", StringComparison.Ordinal));
+        Assert.Contains(all, e => e.Message.Contains("Active settings:", StringComparison.Ordinal) && e.Message.Contains("example.exe", StringComparison.Ordinal));
+        Assert.Contains(all, e => e.Message.Contains("Per-app rule: process=chrome.exe", StringComparison.Ordinal));
+        Assert.Contains(all, e => e.Message.Contains("Window monitor status: isMonitoring=True", StringComparison.Ordinal));
     }
 
     [Fact]
     public void DiagnosticSnapshotLogger_WritesToDebugFileLogger_WhenConsoleFilterIsOff()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
-        {
-            using var settings = new SettingsService(Path.Combine(dir, "settings.json"));
-            var services = new ServiceCollection();
-            services.AddLogging(builder => builder
-                .AddFilter("Microsoft", LogLevel.Warning)
-                .AddFilter<Microsoft.Extensions.Logging.Console.ConsoleLoggerProvider>(null, LogLevel.None)
-                .SetMinimumLevel(LogLevel.Trace));
-            services.AddSingleton<ISettingsService>(settings);
-            services.AddSingleton<IMonitorService>(new FakeMonitor());
-            services.AddSingleton<IWindowMonitor>(new FakeWindowMonitor());
-            services.AddSingleton<IDebugFileLogger>(sp => new DebugFileLogger(
-                sp.GetRequiredService<ILoggerFactory>(), new DebugLogOptions { DirectoryPath = dir }));
-            using var provider = services.BuildServiceProvider();
+        using var dir = new TempDir(create: true);
+        using var settings = new SettingsService(dir.File("settings.json"));
+        var services = new ServiceCollection();
+        services.AddLogging(builder => builder
+            .AddFilter("Microsoft", LogLevel.Warning)
+            .AddFilter<Microsoft.Extensions.Logging.Console.ConsoleLoggerProvider>(null, LogLevel.None)
+            .SetMinimumLevel(LogLevel.Trace));
+        services.AddSingleton<ISettingsService>(settings);
+        services.AddSingleton<IMonitorService>(PrimaryMonitor());
+        services.AddSingleton<IWindowMonitor>(new StubWindowMonitor(startActive: true));
+        services.AddSingleton<IDebugFileLogger>(sp => new DebugFileLogger(
+            sp.GetRequiredService<ILoggerFactory>(), new DebugLogOptions { DirectoryPath = dir.FullPath }));
+        using var provider = services.BuildServiceProvider();
 
-            var fileLogger = provider.GetRequiredService<IDebugFileLogger>();
-            var logPath = Assert.IsType<string>(fileLogger.EnableDebugLogging());
-            DiagnosticSnapshotLogger.LogSessionSnapshot(provider);
-            fileLogger.DisableDebugLogging();
+        var fileLogger = provider.GetRequiredService<IDebugFileLogger>();
+        var logPath = Assert.IsType<string>(fileLogger.EnableDebugLogging());
+        DiagnosticSnapshotLogger.LogSessionSnapshot(provider);
+        fileLogger.DisableDebugLogging();
 
-            var content = File.ReadAllText(logPath);
-            Assert.Contains("Diagnostic session snapshot:", content, StringComparison.Ordinal);
-            Assert.Contains("Active settings:", content, StringComparison.Ordinal);
-            Assert.Contains("Per-app rule: process=chrome.exe", content, StringComparison.Ordinal);
-        }
-        finally
-        {
-            if (Directory.Exists(dir)) Directory.Delete(dir, true);
-        }
-    }
-
-    private sealed class CapturingLogger<T> : ILogger<T>
-    {
-        public ConcurrentQueue<(LogLevel Level, string Message)> Entries { get; } = new();
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public bool IsEnabled(LogLevel logLevel) => true;
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            Entries.Enqueue((logLevel, formatter(state, exception)));
+        var content = File.ReadAllText(logPath);
+        Assert.Contains("Diagnostic session snapshot:", content, StringComparison.Ordinal);
+        Assert.Contains("Active settings:", content, StringComparison.Ordinal);
+        Assert.Contains("Per-app rule: process=chrome.exe", content, StringComparison.Ordinal);
     }
 
     private sealed class QueueLoggerProvider(ConcurrentQueue<(LogLevel Level, string Message)> entries) : ILoggerProvider
@@ -230,62 +219,5 @@ public sealed class DiagnosticLoggingTests
             public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
                 entries.Enqueue((logLevel, formatter(state, exception)));
         }
-    }
-
-    private sealed class FixedPlacement(CenteringOutcome outcome) : IWindowPlacementService
-    {
-        public CenteringOutcome Place(IntPtr window, WindowFrameBounds original, Point outerOrigin, Func<bool> canMove, Func<bool> isActive) => outcome;
-    }
-
-    private sealed class FakeBounds(Rectangle outer, Rectangle visible) : IWindowBoundsService
-    {
-        public Rectangle GetWindowBounds(IntPtr window) => visible;
-        public Rectangle GetVisibleWindowBounds(IntPtr window) => visible;
-        public WindowFrameBounds? GetWindowFrameBounds(IntPtr window) => new(outer, visible);
-    }
-
-    private sealed class FakeMonitor(params MonitorInfo[] additional) : IMonitorService
-    {
-        public MonitorInfo? GetMonitorFromWindow(IntPtr window) => GetPrimaryMonitor();
-        public MonitorInfo GetPrimaryMonitor() => new()
-        {
-            Bounds = new(0, 0, 1920, 1080), WorkArea = new(0, 0, 1920, 1040),
-            IsPrimary = true, DpiScaling = 1.25f, DeviceName = "DISPLAY1"
-        };
-        public IEnumerable<MonitorInfo> GetAllMonitors() => additional.Prepend(GetPrimaryMonitor());
-    }
-
-    private sealed class NormalStateProxy(WindowStateService inner) : IWindowStateService
-    {
-        public WindowState GetWindowState(IntPtr window) => WindowState.Normal;
-        public bool CanCenterWindow(IntPtr window, bool isManual = false) => true;
-        public bool IsFullscreen(IntPtr window) => false;
-        public CenteringEligibility EvaluateWindow(IntPtr window, bool isManual = false) => CenteringEligibility.Allowed;
-        internal WindowStateService Inner => inner;
-    }
-
-    private sealed class FakeNotifications : INotificationService
-    {
-        public bool NotificationsEnabled { get; set; }
-        public void ShowCenteringSucceededNotification(string processName, bool isManual) { }
-        public void ShowCenteringFailedNotification(string processName, string reason) { }
-        public void ShowApplicationStateNotification(bool isStarting) { }
-    }
-
-    private sealed class FakeWindowMonitor : IWindowMonitor
-    {
-        public bool IsMonitoring => true;
-        public string? DetectionError => null;
-        public event Action? DetectionStateChanged { add { } remove { } }
-        public event EventHandler<List<IntPtr>>? NewWindowsDetected { add { } remove { } }
-        public void StartMonitoring() { }
-        public void StopMonitoring() { }
-        public void WaitForIdle() { }
-        public CenteringReservation? TryReserve(IntPtr window) => null;
-        public bool IsReservationCurrent(CenteringReservation reservation) => false;
-        public bool IsReservationActive(CenteringReservation reservation) => false;
-        public void SuppressAutomatic(WindowIdentity identity) { }
-        public void Complete(CenteringReservation reservation, bool success, bool attempted) { }
-        public void Dispose() { }
     }
 }

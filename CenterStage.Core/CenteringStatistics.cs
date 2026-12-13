@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using CenterStage.Core.Models;
 
 namespace CenterStage.Core;
@@ -168,7 +165,7 @@ public class CenteringStatistics
             if (added > 0) change.ApplicationCounts[name] = added;
         }
         change.CenteringEvents = CenteringEvents.Where(e => e.SessionSequence > acknowledged.TotalCenteringAttempts)
-            .Select(CloneEvent).ToList();
+            .Select(e => e.Clone()).ToList();
         return change;
     }
 
@@ -190,16 +187,10 @@ public class CenteringStatistics
         if (history.LastCenteringTime > result.LastCenteringTime) result.LastCenteringTime = history.LastCenteringTime;
         foreach (var (name, count) in history.ApplicationCounts)
             result.ApplicationCounts[name] = checked(result.ApplicationCounts.GetValueOrDefault(name) + count);
-        result.CenteringEvents.InsertRange(0, history.CenteringEvents.Select(CloneEvent));
+        result.CenteringEvents.InsertRange(0, history.CenteringEvents.Select(e => e.Clone()));
         result.PruneOldEvents();
         return result;
     }
-
-    private static CenteringEvent CloneEvent(CenteringEvent item) => new()
-    {
-        Timestamp = item.Timestamp, ProcessName = item.ProcessName, SessionSequence = item.SessionSequence,
-        WasSuccessful = item.WasSuccessful, IsManual = item.IsManual
-    };
 
     /// <summary>
     /// Creates a copy of the current statistics.
@@ -207,26 +198,15 @@ public class CenteringStatistics
     public CenteringStatistics Clone()
     {
         var result = CopyCounters();
-        result.CenteringEvents = CenteringEvents.Select(CloneEvent).ToList();
+        result.CenteringEvents = CenteringEvents.Select(e => e.Clone()).ToList();
         return result;
     }
 
     internal CenteringStatistics CopyCounters()
     {
-        return new CenteringStatistics
-        {
-            ResetId = ResetId, Revision = Revision,
-            TotalCenteringAttempts = TotalCenteringAttempts,
-            SuccessfulCenterings = SuccessfulCenterings,
-            FailedCenterings = FailedCenterings,
-            AverageResponseTime = AverageResponseTime,
-            LastCenteringTime = LastCenteringTime,
-            AutoCenteredWindows = AutoCenteredWindows,
-            ManualCenteredWindows = ManualCenteredWindows,
-            SkippedDueToExclusions = SkippedDueToExclusions,
-            Uptime = Uptime,
-            PersistenceError = PersistenceError,
-            ApplicationCounts = new Dictionary<string, int>(ApplicationCounts)
-        };
+        var copy = (CenteringStatistics)MemberwiseClone();
+        copy.ApplicationCounts = new Dictionary<string, int>(ApplicationCounts);
+        copy.CenteringEvents = [];
+        return copy;
     }
 }

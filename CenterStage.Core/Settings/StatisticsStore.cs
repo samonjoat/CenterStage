@@ -9,13 +9,7 @@ public sealed class StatisticsStore
 {
     private readonly ILogger<StatisticsStore>? _logger;
     private readonly string _statsPath;
-    private readonly JsonSerializerOptions _jsonOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        MaxDepth = 32
-    };
+    private readonly JsonSerializerOptions _jsonOptions = SettingsService.CreateJsonOptions();
     internal int MaximumBytes { get; init; } = 32 * 1024 * 1024;
     private bool _preserveBackup;
     private string? _lastError;
@@ -60,8 +54,7 @@ public sealed class StatisticsStore
                 throw new IOException("Invalid statistics reset record.");
             return (id, pending);
         }
-        catch (FileNotFoundException) { return (Guid.Empty, false); }
-        catch (DirectoryNotFoundException) { return (Guid.Empty, false); }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return (Guid.Empty, false); }
     }
 
     // Null means existing history could not be read. An absent profile is a valid empty history.
@@ -117,8 +110,7 @@ public sealed class StatisticsStore
                 _preserveBackup = path != _statsPath;
                 return stats;
             }
-            catch (FileNotFoundException) { }
-            catch (DirectoryNotFoundException) { }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
             {
                 _lastError = ex.Message;
@@ -166,8 +158,7 @@ public sealed class StatisticsStore
             file.Position = 0;
             return JsonSerializer.Deserialize<SnapshotGeneration>(file, _jsonOptions)?.ResetId;
         }
-        catch (FileNotFoundException) { return null; }
-        catch (DirectoryNotFoundException) { return null; }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 
     private sealed record SnapshotGeneration(Guid ResetId);

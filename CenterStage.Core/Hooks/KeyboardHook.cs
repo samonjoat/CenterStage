@@ -11,12 +11,10 @@ public class KeyboardHook : IKeyboardHook
     private readonly ILogger<KeyboardHook>? _logger;
     private IntPtr _hookId = IntPtr.Zero;
     private LowLevelKeyboardProc? _proc;
-    private bool _disposed = false;
+    private bool _disposed;
 
     // Windows API constants
     private const int WH_KEYBOARD_LL = 13;
-    private const int WM_KEYDOWN = 0x0100;
-    private const int WM_SYSKEYDOWN = 0x0104;
 
     // Delegate for the hook procedure
     private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
@@ -34,23 +32,10 @@ public class KeyboardHook : IKeyboardHook
     [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern IntPtr GetModuleHandle(string? lpModuleName);
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct KBDLLHOOKSTRUCT
-    {
-        public int vkCode;
-        public int scanCode;
-        public int flags;
-        public int time;
-        public IntPtr dwExtraInfo;
-    }
-
     public bool IsHookInstalled => _hookId != IntPtr.Zero;
     public event Action<int, IntPtr, IntPtr>? KeyboardEvent;
 
-    public KeyboardHook(ILogger<KeyboardHook>? logger = null)
-    {
-        _logger = logger;
-    }
+    public KeyboardHook(ILogger<KeyboardHook>? logger = null) => _logger = logger;
 
     public bool InstallHook()
     {
@@ -141,17 +126,11 @@ public class KeyboardHook : IKeyboardHook
     {
         if (!_disposed)
         {
-            if (IsHookInstalled)
-            {
-                UninstallHook();
-            }
+            if (IsHookInstalled) UninstallHook();
             _disposed = true;
         }
         GC.SuppressFinalize(this);
     }
 
-    ~KeyboardHook()
-    {
-        Dispose();
-    }
+    ~KeyboardHook() => Dispose();
 }

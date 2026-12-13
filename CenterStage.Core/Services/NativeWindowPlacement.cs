@@ -86,8 +86,7 @@ public sealed class NativeWindowPlacement : IWindowPlacementService
             return new(CenteringStatus.Failed, true, error);
         }
         var started = Stopwatch.GetTimestamp();
-        Rect lastRect = default;
-        var hasRect = false;
+        NativeMethods.Rect lastRect = default;
         while (true)
         {
             if (!isActive())
@@ -102,7 +101,7 @@ public sealed class NativeWindowPlacement : IWindowPlacementService
                     window.ToInt64(), (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
                 return new(CenteringStatus.Failed, true, 1400);
             }
-            if (!GetWindowRect(window, out var rect))
+            if (!NativeMethods.GetWindowRect(window, out var rect))
             {
                 var rectError = Marshal.GetLastPInvokeError();
                 _logger?.LogDebug("Placement confirmation GetWindowRect failed for 0x{Handle:X}: nativeError={Error}",
@@ -110,7 +109,6 @@ public sealed class NativeWindowPlacement : IWindowPlacementService
                 return new(CenteringStatus.Failed, true, rectError);
             }
             lastRect = rect;
-            hasRect = true;
             if ((rect.Left != original.OuterBounds.Left || rect.Top != original.OuterBounds.Top) &&
                 rect.Right - rect.Left == original.OuterBounds.Width &&
                 rect.Bottom - rect.Top == original.OuterBounds.Height &&
@@ -125,11 +123,11 @@ public sealed class NativeWindowPlacement : IWindowPlacementService
             if (Stopwatch.GetElapsedTime(started) >= _confirmation)
             {
                 _logger?.LogDebug(
-                    "Placement confirmation timed out for 0x{Handle:X} after {ElapsedMs}ms: original=({OrigX},{OrigY} {OrigW}x{OrigH}), target=({TgtX},{TgtY}), observed={Observed}",
+                    "Placement confirmation timed out for 0x{Handle:X} after {ElapsedMs}ms: original=({OrigX},{OrigY} {OrigW}x{OrigH}), target=({TgtX},{TgtY}), observed=({ObsX},{ObsY} {ObsW}x{ObsH})",
                     window.ToInt64(), (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
                     original.OuterBounds.Left, original.OuterBounds.Top, original.OuterBounds.Width, original.OuterBounds.Height,
                     outerOrigin.X, outerOrigin.Y,
-                    hasRect ? $"({lastRect.Left},{lastRect.Top} {lastRect.Right - lastRect.Left}x{lastRect.Bottom - lastRect.Top})" : "none");
+                    lastRect.Left, lastRect.Top, lastRect.Right - lastRect.Left, lastRect.Bottom - lastRect.Top);
                 return new(CenteringStatus.TimedOut, true, 1460);
             }
             Thread.Sleep(10); // Only placement workers wait; no per-poll logging or new background native tasks.
@@ -139,13 +137,9 @@ public sealed class NativeWindowPlacement : IWindowPlacementService
     private static bool SameIdentity(IntPtr window, uint process, uint thread) =>
         NativeMethods.GetWindowThreadProcessId(window, out var current) == thread && current == process;
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Rect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr SendMessageTimeoutW(IntPtr window, uint message, IntPtr wParam, IntPtr lParam,
         uint flags, uint timeout, out UIntPtr result);
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool GetWindowRect(IntPtr window, out Rect rectangle);
 }

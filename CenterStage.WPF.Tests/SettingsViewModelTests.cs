@@ -16,7 +16,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         using var service = new SettingsService(SettingsPath);
         using var theme = new ThemeService(service, () => false, false);
-        using var model = new SettingsViewModel(service.LoadSettings(), service, theme);
+        using var model = new SettingsViewModel(service, theme);
         model.AddExclusion(@"\\untrusted.invalid\share\app.exe");
         Assert.Empty(model.ExcludedApplications);
         Assert.Contains("executable names", model.SaveError);
@@ -38,7 +38,7 @@ public sealed class SettingsViewModelTests : IDisposable
             value.ExcludedApplications.Add("CHROME");
         });
         using var theme = new ThemeService(service, () => false, false);
-        using var model = new SettingsViewModel(service.LoadSettings(), service, theme);
+        using var model = new SettingsViewModel(service, theme);
         Assert.Equal("chrome.exe", Assert.Single(model.ExcludedApplications));
         model.RemoveExclusion(" Chrome ");
         Assert.Empty(model.ExcludedApplications);
@@ -52,7 +52,7 @@ public sealed class SettingsViewModelTests : IDisposable
         using var service = new SettingsService(SettingsPath);
         using var theme = new ThemeService(service, () => false, false);
         using var monitor = new DetectionMonitor();
-        using var model = new SettingsViewModel(service.LoadSettings(), service, theme, monitor);
+        using var model = new SettingsViewModel(service, theme, monitor);
         Assert.Null(model.AutomaticCenteringStatus);
         monitor.Fail();
         Assert.Contains("manual shortcut", model.AutomaticCenteringStatus);
@@ -83,7 +83,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         using var service = new SettingsService(SettingsPath);
         using var theme = new ThemeService(service, () => false, false);
-        using var model = new SettingsViewModel(service.LoadSettings(), service, theme);
+        using var model = new SettingsViewModel(service, theme);
         service.UpdateSettings(settings => settings.IsEnabled = false);
         service.UpdateSettings(settings => settings.IsSidebarCollapsed = true);
         model.ShowNotifications = true;
@@ -105,8 +105,8 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         using var service = new SettingsService(SettingsPath);
         using var theme = new ThemeService(service, () => false, false);
-        using var first = new SettingsViewModel(service.LoadSettings(), service, theme);
-        using var second = new SettingsViewModel(service.LoadSettings(), service, theme);
+        using var first = new SettingsViewModel(service, theme);
+        using var second = new SettingsViewModel(service, theme);
         first.AddExclusion(" chrome ");
         second.AddExclusion("CHROME.exe");
         second.ShowNotifications = true;
@@ -124,7 +124,7 @@ public sealed class SettingsViewModelTests : IDisposable
         using var service = new SettingsService(SettingsPath);
         service.UpdateSettings(settings => settings.IsEnabled = false);
         using var theme = new ThemeService(service, () => false, false);
-        using var model = new SettingsViewModel(service.LoadSettings(), service, theme);
+        using var model = new SettingsViewModel(service, theme);
         using (var blocker = new FileStream(SettingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             model.ShowNotifications = true;
@@ -144,7 +144,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         using var service = new SettingsService(SettingsPath);
         using var theme = new ThemeService(service, () => false, false);
-        var model = new SettingsViewModel(service.LoadSettings(), service, theme);
+        var model = new SettingsViewModel(service, theme);
         var notifications = 0;
         model.PropertyChanged += (_, _) => notifications++;
         model.Dispose();

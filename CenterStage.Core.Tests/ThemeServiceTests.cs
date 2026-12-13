@@ -1,8 +1,6 @@
 using CenterStage.Core.Services;
 using CenterStage.Core.Settings;
-using CenterStage.Core.Utilities;
 using Xunit;
-using MediaColor = System.Windows.Media.Color;
 
 namespace CenterStage.Core.Tests;
 
@@ -67,21 +65,6 @@ public sealed class ThemeServiceTests
         Assert.True(raised);
         Assert.True(service.IsDarkMode);
         Assert.Equal(ThemeMode.System, service.CurrentMode);
-    }
-
-    [Fact]
-    public void ColorMath_AdjustColorWithCachingMaintainsDeltaE()
-    {
-        var baseColor = MediaColor.FromRgb(100, 120, 140);
-        var lighter = ColorMath.AdjustColorByDeltaE(baseColor, 5.0, lighten: true);
-        var darker = ColorMath.AdjustColorByDeltaE(baseColor, 5.0, lighten: false);
-
-        Assert.True(ColorMath.CalculateDeltaE(baseColor, lighter) >= 4.5);
-        Assert.True(ColorMath.CalculateDeltaE(baseColor, darker) >= 4.5);
-
-        // Second call should hit cache and return consistent result.
-        var lighterAgain = ColorMath.AdjustColorByDeltaE(baseColor, 5.0, lighten: true);
-        Assert.Equal(lighter, lighterAgain);
     }
 
     private sealed class StubSettingsService : ISettingsService

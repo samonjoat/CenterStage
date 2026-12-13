@@ -29,10 +29,5 @@ public interface IStartupManager
     /// <param name="enabled">True to enable startup, false to disable</param>
     /// <returns>True if operation succeeded, false otherwise</returns>
     bool SetStartupEnabled(bool enabled);
-
-    /// <summary>
-    /// Gets the registry path used for startup registration.
-    /// </summary>
-    string RegistryPath { get; }
 }
 public sealed record StartupRepair(string CurrentPath, string? RunCommand, string? ShortcutTarget);

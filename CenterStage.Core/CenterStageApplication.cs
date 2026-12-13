@@ -1,4 +1,3 @@
-using CenterStage.Core.DependencyInjection;
 using CenterStage.Core.Hooks;
 using CenterStage.Core.Hotkeys;
 using CenterStage.Core.Monitoring;
@@ -19,7 +18,7 @@ public sealed class CenterStageApplication : IDisposable
     private readonly IHotkeyDetector _hotkeyDetector;
     private readonly ICenteringService _centering;
     private readonly ISettingsService _settings;
-    private readonly IApplicationExclusionService _exclusions;
+    private readonly ApplicationExclusionService _exclusions;
     private readonly IWindowMonitor _monitor;
     private readonly ILogger<CenterStageApplication> _logger;
     private readonly Func<IntPtr> _foreground;
@@ -46,11 +45,11 @@ public sealed class CenterStageApplication : IDisposable
     public CenterStageApplication(IServiceProvider services)
         : this((services ?? throw new ArgumentNullException(nameof(services))).GetRequiredService<IKeyboardHook>(),
             services.GetRequiredService<IHotkeyDetector>(), services.GetRequiredService<ICenteringService>(),
-            services.GetRequiredService<ISettingsService>(), services.GetRequiredService<IApplicationExclusionService>(),
+            services.GetRequiredService<ISettingsService>(), services.GetRequiredService<ApplicationExclusionService>(),
             services.GetRequiredService<IWindowMonitor>(), services.GetRequiredService<ILogger<CenterStageApplication>>()) { }
 
     internal CenterStageApplication(IKeyboardHook keyboard, IHotkeyDetector hotkeys, ICenteringService centering,
-        ISettingsService settings, IApplicationExclusionService exclusions, IWindowMonitor monitor,
+        ISettingsService settings, ApplicationExclusionService exclusions, IWindowMonitor monitor,
         ILogger<CenterStageApplication> logger, Func<IntPtr>? foreground = null,
         Func<IntPtr, ManualWindowTarget?>? captureManual = null, TimeProvider? clock = null)
     {
@@ -74,16 +73,6 @@ public sealed class CenterStageApplication : IDisposable
     internal Task ManualIdle { get { lock (_workGate) return _lastManualWork; } }
     internal long ManualRequestsDropped => Interlocked.Read(ref _manualDropped);
     internal Task DisposalCompletion { get; private set; } = Task.CompletedTask;
-
-    public static CenterStageApplication Create()
-    {
-        var services = new ServiceCollection();
-        services.AddLogging(builder => builder.AddConsole().SetMinimumLevel(LogLevel.Information));
-        services.AddCenterStageServices();
-        services.AddSingleton<CenterStageApplication>();
-        var provider = services.BuildServiceProvider();
-        return FromOwnedProvider(provider);
-    }
 
     internal static CenterStageApplication FromOwnedProvider(IServiceProvider provider)
     {
@@ -343,19 +332,12 @@ public sealed class CenterStageApplication : IDisposable
                 var processName = "Unknown";
                 try
                 {
-                    if (_centering is CenteringService service)
-                    {
-                        outcome = service.CenterWindowGuarded(window, false,
-                            () => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationCurrent(reservation.Value),
-                            () => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationActive(reservation.Value),
-                            deferTransientFailure: true, out deferred, out elapsed, out processName);
-                    }
-                    else
-                    {
-                        outcome = _centering.CenterWindowGuarded(window, false,
-                            () => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationCurrent(reservation.Value),
-                            () => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationActive(reservation.Value));
-                    }
+                    bool CanMove() => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationCurrent(reservation.Value);
+                    bool IsActive() => IsCurrentAutomatic(generation, automaticGeneration) && _monitor.IsReservationActive(reservation.Value);
+                    outcome = _centering is CenteringService service
+                        ? service.CenterWindowGuarded(window, false, CanMove, IsActive,
+                            deferTransientFailure: true, out deferred, out elapsed, out processName)
+                        : _centering.CenterWindowGuarded(window, false, CanMove, IsActive);
                 }
                 catch (Exception ex) { _logger.LogError(ex, "Automatic centering failed"); }
                 finally

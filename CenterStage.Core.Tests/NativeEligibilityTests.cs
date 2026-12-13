@@ -1,19 +1,19 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
-using System.IO;
 using System.Runtime.InteropServices;
 using CenterStage.Core.Monitoring;
 using CenterStage.Core.Services;
 using CenterStage.Core.Settings;
+using static CenterStage.Core.Tests.CoreNativeTestMethods;
 
 namespace CenterStage.Core.Tests;
 
 [Collection("Native window fixtures")]
 public sealed class NativeEligibilityTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
-    private SettingsService Settings() => new(Path.Combine(_directory, "settings.json"));
+    private readonly TempDir _dir = new();
+    private SettingsService Settings() => new(_dir.File("settings.json"));
     private static WindowStateService State(ISettingsService settings) =>
         new(new WindowDetectionService(), new ApplicationExclusionService(), settings);
     private static string ProcessName => Process.GetCurrentProcess().ProcessName + ".exe";
@@ -25,7 +25,7 @@ public sealed class NativeEligibilityTests : IDisposable
     [InlineData(true, true)]
     public void OnlyIndependentWindowsCanMove_WithEitherAppDialogSetting(bool manual, bool allowDialogs)
     {
-        using var pixels = new PumpedPlacementWindow.PhysicalPixels();
+        using var pixels = new PhysicalPixels();
         using var settings = Settings();
         settings.UpdateSettings(value => value.PerAppRules = new()
         { new AppRule { ProcessName = ProcessName, AllowDialogs = allowDialogs } });
@@ -61,7 +61,7 @@ public sealed class NativeEligibilityTests : IDisposable
     [InlineData(true)]
     public void MaximizedWindowIsSkippedBeforePlacement(bool manual)
     {
-        using var pixels = new PumpedPlacementWindow.PhysicalPixels();
+        using var pixels = new PhysicalPixels();
         using var settings = Settings();
         using var window = new Fixture(style: 0x01CF0000); // WS_MAXIMIZE | WS_OVERLAPPEDWINDOW
         var bounds = new WindowBoundsService();
@@ -82,7 +82,7 @@ public sealed class NativeEligibilityTests : IDisposable
     [InlineData(true)]
     public void WindowThatAcquiresAnOwnerDuringTheNativeProbe_StaysInPlace(bool manual)
     {
-        using var pixels = new PumpedPlacementWindow.PhysicalPixels();
+        using var pixels = new PhysicalPixels();
         using var settings = Settings();
         using var owner = new Fixture();
         using var window = new Fixture();
@@ -108,7 +108,7 @@ public sealed class NativeEligibilityTests : IDisposable
     public void IndependentWindowCentersInTheWorkAreaForEachTaskbarEdge(
         int left, int top, int right, int bottom, int expectedX, int expectedY)
     {
-        using var pixels = new PumpedPlacementWindow.PhysicalPixels();
+        using var pixels = new PhysicalPixels();
         using var settings = Settings();
         var screen = TestMonitor.Screen;
         var monitor = new TestMonitor(Rectangle.FromLTRB(screen.Left + left, screen.Top + top,
@@ -150,9 +150,9 @@ public sealed class NativeEligibilityTests : IDisposable
     private sealed class TestMonitor(Rectangle workArea) : IMonitorService
     {
         public static readonly Rectangle Screen = new(-8000, -5000, 1200, 900);
-        public MonitorInfo GetPrimaryMonitor() => new() { Bounds = Screen, WorkArea = workArea, IsPrimary = true };
-        public MonitorInfo GetMonitorFromWindow(IntPtr window) => GetPrimaryMonitor();
-        public IEnumerable<MonitorInfo> GetAllMonitors() => [GetPrimaryMonitor()];
+        private readonly MonitorInfo _primary = new() { Bounds = Screen, WorkArea = workArea, IsPrimary = true };
+        public MonitorInfo GetMonitorFromWindow(IntPtr window) => _primary;
+        public IEnumerable<MonitorInfo> GetAllMonitors() => [_primary];
     }
 
     private sealed class AdoptOwnerDuringProbe : System.Windows.Forms.NativeWindow, IDisposable
@@ -194,15 +194,5 @@ public sealed class NativeEligibilityTests : IDisposable
         }
         public void Dispose() => DestroyWindow(Handle);
     }
-    public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr CreateWindowExW(uint extendedStyle, string className, string title, uint style,
-        int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr data);
-    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
-    [DllImport("user32.dll", SetLastError = true)] private static extern bool SetWindowPos(IntPtr window, IntPtr after,
-        int x, int y, int width, int height, uint flags);
-    [DllImport("user32.dll")] private static extern IntPtr SetWindowLongPtrW(IntPtr window, int index, IntPtr value);
-    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
-    [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr window);
+    public void Dispose() => _dir.Dispose();
 }

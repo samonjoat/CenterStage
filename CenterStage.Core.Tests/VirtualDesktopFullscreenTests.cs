@@ -1,10 +1,10 @@
 using System.ComponentModel;
 using System.Drawing;
-using System.IO;
 using System.Runtime.InteropServices;
 using CenterStage.Core.Monitoring;
 using CenterStage.Core.Services;
 using CenterStage.Core.Settings;
+using static CenterStage.Core.Tests.CoreNativeTestMethods;
 
 namespace CenterStage.Core.Tests;
 
@@ -32,7 +32,7 @@ public sealed class VirtualDesktopFullscreenTests
             Assert.NotNull(observation);
             Assert.False(observation.Eligible);
 
-            var placement = new PlacementMustNotRun();
+            var placement = DelegatePlacementService.CountingCentered();
             using var centering = new CenteringService(bounds, monitors, state, new NotificationService(), settings,
                 placement: placement);
             Assert.Equal(CenteringStatus.Skipped,
@@ -105,35 +105,17 @@ public sealed class VirtualDesktopFullscreenTests
     private static void WithState(Action<WindowStateService, SettingsService, WindowBoundsService,
         IMonitorService, ApplicationExclusionService> body)
     {
-        var previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
-        if (previous == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
-        var directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
-        try
-        {
-            using var settings = new SettingsService(Path.Combine(directory, "settings.json"));
-            var bounds = new WindowBoundsService();
-            var monitors = new TwoMonitors();
-            var exclusions = new ApplicationExclusionService();
-            var state = new WindowStateService(new WindowDetectionService(), exclusions, settings, monitors,
-                boundsService: bounds);
-            body(state, settings, bounds, monitors, exclusions);
-        }
-        finally
-        {
-            SetThreadDpiAwarenessContext(previous);
-            if (Directory.Exists(directory)) Directory.Delete(directory, true);
-        }
-    }
-
-    private sealed class TwoMonitors : IMonitorService
-    {
-        private static readonly MonitorInfo First = new()
-        { Bounds = LeftScreen, WorkArea = LeftScreen, IsPrimary = true, DpiScaling = 1 };
-        private static readonly MonitorInfo Second = new()
-        { Bounds = RightScreen, WorkArea = RightScreen, DpiScaling = 1.5f };
-        public MonitorInfo GetMonitorFromWindow(IntPtr window) => First;
-        public IEnumerable<MonitorInfo> GetAllMonitors() => [First, Second];
-        public MonitorInfo GetPrimaryMonitor() => First;
+        using var pixels = new PhysicalPixels();
+        using var dir = new TempDir();
+        using var settings = new SettingsService(dir.File("settings.json"));
+        var bounds = new WindowBoundsService();
+        var monitors = new FixedMonitorService(
+            new MonitorInfo { Bounds = LeftScreen, WorkArea = LeftScreen, IsPrimary = true, DpiScaling = 1 },
+            new MonitorInfo { Bounds = RightScreen, WorkArea = RightScreen, DpiScaling = 1.5f });
+        var exclusions = new ApplicationExclusionService();
+        var state = new WindowStateService(new WindowDetectionService(), exclusions, settings, monitors,
+            boundsService: bounds);
+        body(state, settings, bounds, monitors, exclusions);
     }
 
     private sealed class Fixture : IDisposable
@@ -151,22 +133,4 @@ public sealed class VirtualDesktopFullscreenTests
         }
         public void Dispose() => DestroyWindow(Handle);
     }
-
-    private sealed class PlacementMustNotRun : IWindowPlacementService
-    {
-        public int Calls { get; private set; }
-        public CenteringOutcome Place(IntPtr window, WindowFrameBounds original, Point target,
-            Func<bool> canMove, Func<bool> active)
-        { Calls++; return new(CenteringStatus.Centered, true); }
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Rect { public int Left, Top, Right, Bottom; }
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr CreateWindowExW(uint extendedStyle, string name, string title, uint style,
-        int x, int y, int width, int height, IntPtr owner, IntPtr menu, IntPtr module, IntPtr data);
-    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
-    [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr window);
-    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect rectangle);
-    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
 }

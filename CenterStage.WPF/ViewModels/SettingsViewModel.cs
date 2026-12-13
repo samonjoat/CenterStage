@@ -23,10 +23,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     private StartupRepair? _startupRepair;
     private string? _saveError;
 
-    public SettingsViewModel(AppSettings settings, ISettingsService settingsService, IThemeService themeService,
-        IWindowMonitor? monitor = null)
-        : this(settings == null ? throw new ArgumentNullException(nameof(settings)) : settingsService, themeService, monitor) { }
-
     public SettingsViewModel(ISettingsService settingsService, IThemeService themeService, IWindowMonitor? monitor = null)
     {
         _settingsService = settingsService;
@@ -34,10 +30,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         _monitor = monitor;
         _settings = _settingsService.LoadSettings();
         ExcludedApplications = new ReadOnlyObservableCollection<string>(_exclusions);
-        LogLevels = new ObservableCollection<ConsoleLogLevel>
-        {
-            ConsoleLogLevel.Standard, ConsoleLogLevel.Detailed, ConsoleLogLevel.Verbose
-        };
         _saveError = _settingsService.LastError;
         Refresh(_settings);
         _settingsService.OnSettingsChanged += SettingsChanged;
@@ -115,7 +107,6 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
     public string HotkeyDescriptionText => $"Configure the hotkey used to center windows. Press the selected key {HotkeyPressCount} times quickly to center the active window.";
     public string HotkeySummaryText => $"Press {Hotkey} {HotkeyPressCount} times quickly to center the active window.";
     public ReadOnlyObservableCollection<string> ExcludedApplications { get; }
-    public ObservableCollection<ConsoleLogLevel> LogLevels { get; }
     public string? SaveError => _saveError;
     public bool IsSidebarCollapsed => _settings.IsSidebarCollapsed;
     public bool IsEnabled
@@ -135,16 +126,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged, IDisposable
         get => _settings.Theme;
         set { if (value != Theme) Execute(() => _themeService.ApplyTheme(value)); }
     }
-    public bool EffectiveThemeIsDark => _themeService.IsDarkMode;
     public bool EnableConsoleDiagnostics
     {
         get => _settings.LogLevel != ConsoleLogLevel.Off;
         set => SetLogLevel(value ? (EnableConsoleDiagnostics ? _settings.LogLevel : ConsoleLogLevel.Standard) : ConsoleLogLevel.Off);
-    }
-    public ConsoleLogLevel SelectedConsoleLogLevel
-    {
-        get => EnableConsoleDiagnostics ? _settings.LogLevel : ConsoleLogLevel.Standard;
-        set => SetLogLevel(value);
     }
     public bool IsStandardLogLevel { get => _settings.LogLevel == ConsoleLogLevel.Standard; set { if (value) SetLogLevel(ConsoleLogLevel.Standard); } }
     public bool IsDetailedLogLevel { get => _settings.LogLevel == ConsoleLogLevel.Detailed; set { if (value) SetLogLevel(ConsoleLogLevel.Detailed); } }

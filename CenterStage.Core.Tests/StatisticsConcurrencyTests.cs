@@ -1,4 +1,3 @@
-using System.Drawing;
 using System.IO;
 using CenterStage.Core.Services;
 using CenterStage.Core.Settings;
@@ -7,14 +6,15 @@ namespace CenterStage.Core.Tests;
 
 public sealed class StatisticsConcurrencyTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
-    private string StatsPath => Path.Combine(_directory, "statistics.json");
+    private readonly TempDir _dir = new();
+    private string _directory => _dir.FullPath;
+    private string StatsPath => _dir.File("statistics.json");
 
     private CenteringService CreateService()
     {
-        var unused = new UnusedNativeServices();
+        var unused = new ThrowingNativeServices("Statistics tests must not access live windows");
         return new CenteringService(unused, unused, unused, unused,
-            new SettingsService(Path.Combine(_directory, "settings.json")),
+            new SettingsService(_dir.File("settings.json")),
             statsStore: new StatisticsStore(statsPath: StatsPath));
     }
 
@@ -331,25 +331,5 @@ public sealed class StatisticsConcurrencyTests : IDisposable
         Assert.Equal("known-after-recovery.exe", Assert.Single(after.CenteringEvents).ProcessName);
     }
 
-    private sealed class UnusedNativeServices : IWindowBoundsService, IMonitorService, IWindowStateService, INotificationService
-    {
-        private static Exception Unexpected() => new InvalidOperationException("Statistics tests must not access live windows");
-        public Rectangle GetWindowBounds(IntPtr handle) => throw Unexpected();
-        public WindowFrameBounds? GetWindowFrameBounds(IntPtr handle) => throw Unexpected();
-        public MonitorInfo? GetMonitorFromWindow(IntPtr handle) => throw Unexpected();
-        public IEnumerable<MonitorInfo> GetAllMonitors() => throw Unexpected();
-        public MonitorInfo GetPrimaryMonitor() => throw Unexpected();
-        public WindowState GetWindowState(IntPtr handle) => throw Unexpected();
-        public bool CanCenterWindow(IntPtr handle, bool isManual = false) => throw Unexpected();
-        public bool IsFullscreen(IntPtr handle) => throw Unexpected();
-        public bool NotificationsEnabled { get; set; }
-        public void ShowCenteringSucceededNotification(string process, bool manual) => throw Unexpected();
-        public void ShowCenteringFailedNotification(string process, string reason) => throw Unexpected();
-        public void ShowApplicationStateNotification(bool starting) => throw Unexpected();
-    }
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
-    }
+    public void Dispose() => _dir.Dispose();
 }

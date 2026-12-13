@@ -40,15 +40,18 @@ public static class NativeMethods
     [DllImport("user32.dll")]
     public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
-    public static Rectangle? GetOuterBounds(IntPtr window)
-    {
-        if (!GetWindowRect(window, out var rect)) return null;
-        return Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
-    }
+    public static Rectangle? GetOuterBounds(IntPtr window) =>
+        GetWindowRect(window, out var rect) ? rect.ToRectangle() : null;
+
     [StructLayout(LayoutKind.Sequential)]
-    private struct Rect { public int Left, Top, Right, Bottom; }
-    [DllImport("user32.dll")]
-    private static extern bool GetWindowRect(IntPtr window, out Rect rect);
+    internal struct Rect
+    {
+        public int Left, Top, Right, Bottom;
+        public readonly Rectangle ToRectangle() => Rectangle.FromLTRB(Left, Top, Right, Bottom);
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern bool GetWindowRect(IntPtr window, out Rect rect);
 
     public static string GetProcessName(IntPtr window)
     {

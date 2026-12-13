@@ -14,8 +14,8 @@ namespace CenterStage.Core.Tests;
 
 public sealed class ApplicationLifecycleTests : IDisposable
 {
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "CenterStage.Tests", Guid.NewGuid().ToString("N"));
-    private SettingsService CreateSettings() => new(Path.Combine(_directory, "settings.json"));
+    private readonly TempDir _dir = new();
+    private SettingsService CreateSettings() => new(_dir.File("settings.json"));
 
     private static CenterStageApplication Create(SettingsService settings, Keyboard keyboard, Hotkeys hotkeys,
         Centering centering, MonitorFake monitor, Func<IntPtr>? foreground = null,
@@ -191,7 +191,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         services.AddSingleton<ICenteringService>(_ => centering);
         services.AddSingleton<IWindowMonitor>(_ => monitor);
         services.AddSingleton<ISettingsService>(_ => settings);
-        services.AddSingleton<IApplicationExclusionService, ApplicationExclusionService>();
+        services.AddSingleton<ApplicationExclusionService>();
         services.AddSingleton<CenterStageApplication>();
         using var provider = services.BuildServiceProvider();
         var app = provider.GetRequiredService<CenterStageApplication>();
@@ -438,7 +438,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         using var detector = new HotkeyDetector();
         var caller = Environment.CurrentManagedThreadId;
         var capturedOn = 0;
-        var logger = new ActionLogger();
+        var logger = new CapturingLogger<CenterStageApplication>();
         var centering = new Centering();
         using var app = new CenterStageApplication(new Keyboard(), detector, centering, settings,
             new ApplicationExclusionService(), new MonitorFake(), logger,
@@ -464,7 +464,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         var calls = 0;
         detector.HotkeyDetected += () => calls++;
         using var app = new CenterStageApplication(new Keyboard(), detector, new Centering(), settings,
-            new ApplicationExclusionService(), new MonitorFake(), new ActionLogger(), () => IntPtr.Zero);
+            new ApplicationExclusionService(), new MonitorFake(), new CapturingLogger<CenterStageApplication>(), () => IntPtr.Zero);
         Assert.True(app.Start());
         void Tap() { detector.ProcessKeyEvent(0xA0, 0x100, 0); detector.ProcessKeyEvent(0xA0, 0x101, 0); }
         detector.ProcessKeyEvent(0xA2, 0x100, 0);
@@ -476,15 +476,6 @@ public sealed class ApplicationLifecycleTests : IDisposable
         settings.UpdateSettings(s => s.ShowNotifications = !s.ShowNotifications);
         Tap();
         Assert.Equal(1, calls);
-    }
-
-    private sealed class ActionLogger : ILogger<CenterStageApplication>
-    {
-        public ConcurrentQueue<string> Messages { get; } = new();
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public bool IsEnabled(LogLevel level) => true;
-        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? exception, Func<TState, Exception?, string> format) =>
-            Messages.Enqueue(format(state, exception));
     }
 
     [Fact]
@@ -576,16 +567,11 @@ public sealed class ApplicationLifecycleTests : IDisposable
         public CenteringOutcome CenterWindowGuarded(IntPtr handle, bool manual, Func<bool> canMove, Func<bool> active) =>
             !active() || !canMove() ? new(CenteringStatus.Canceled, false) :
             new(CenterWindow(handle, manual) ? CenteringStatus.Centered : CenteringStatus.Failed, true);
-        public bool CenterForegroundWindow() => throw new InvalidOperationException("The controller must use its captured target");
-        public System.Drawing.Point GetCenterPosition(System.Drawing.Size size, System.Drawing.Rectangle workArea) => default;
         public CenteringStatistics GetStats() => new();
         public void ResetStats() { }
         public event EventHandler? StatisticsChanged { add { } remove { } }
         public void Dispose() => Disposals++;
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
-    }
+    public void Dispose() => _dir.Dispose();
 }

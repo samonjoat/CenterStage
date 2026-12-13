@@ -20,15 +20,4 @@ public interface INotificationService
     void ShowCenteringFailedNotification(string processName, string reason);
     void ShowCenteringFailedNotification(string processName, CenteringOutcome outcome) =>
         ShowCenteringFailedNotification(processName, outcome.FailureDescription);
-
-    /// <summary>
-    /// Shows a notification when the application starts or stops.
-    /// </summary>
-    /// <param name="isStarting">True when starting, false when stopping</param>
-    void ShowApplicationStateNotification(bool isStarting);
-
-    /// <summary>
-    /// Gets or sets whether notifications are enabled.
-    /// </summary>
-    bool NotificationsEnabled { get; set; }
 }

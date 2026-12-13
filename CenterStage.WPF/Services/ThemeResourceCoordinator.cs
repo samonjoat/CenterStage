@@ -76,16 +76,11 @@ public sealed class ThemeResourceCoordinator : IDisposable
 
     internal void RequestSystemRefresh() => _subscription?.RequestRefresh();
 
-    private static bool IsApplicationPalette(ResourceDictionary dictionary)
-    {
-        var source = dictionary.Source?.OriginalString.Replace('\\', '/');
-        return string.Equals(source, "Themes/Light.xaml", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(source, "Themes/Dark.xaml", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(source, "Themes/HighContrast.xaml", StringComparison.OrdinalIgnoreCase) ||
-            source?.EndsWith("/CenterStage;component/Themes/Light.xaml", StringComparison.OrdinalIgnoreCase) == true ||
-            source?.EndsWith("/CenterStage;component/Themes/Dark.xaml", StringComparison.OrdinalIgnoreCase) == true ||
-            source?.EndsWith("/CenterStage;component/Themes/HighContrast.xaml", StringComparison.OrdinalIgnoreCase) == true;
-    }
+    private static readonly string[] PaletteSuffixes = ["Themes/Light.xaml", "Themes/Dark.xaml", "Themes/HighContrast.xaml"];
+    private static bool IsApplicationPalette(ResourceDictionary dictionary) =>
+        dictionary.Source?.OriginalString.Replace('\\', '/') is { } source &&
+        PaletteSuffixes.Any(suffix => string.Equals(source, suffix, StringComparison.OrdinalIgnoreCase) ||
+            source.EndsWith("/CenterStage;component/" + suffix, StringComparison.OrdinalIgnoreCase));
 
     private void ApplyCurrentTheme()
     {

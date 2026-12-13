@@ -92,14 +92,11 @@ internal sealed class WindowCandidateTracker(Func<string, WindowWatchOptions> op
                 if (suppressNew) entry.Phase = Phase.Suppressed;
                 _windows[handle] = entry;
                 if (!string.IsNullOrEmpty(window.ProcessName))
-                {
-                    var captured = entry;
                     Trace(() =>
                         $"New candidate {window.ProcessName} (0x{handle.ToInt64():X} pid={window.Identity.ProcessId} tid={window.Identity.ThreadId}): " +
                         $"eligible={window.Eligible} suppressed={window.SuppressAutomatic || suppressNew} moving={window.IsMoving} " +
                         $"bounds=({window.Bounds.X},{window.Bounds.Y} {window.Bounds.Width}x{window.Bounds.Height}) " +
-                        $"policy=(min={captured.Options.MinWidth}x{captured.Options.MinHeight} cooldown={captured.Options.CooldownMs}ms stable={captured.Options.StableMs}ms enabled={captured.Options.Enabled})");
-                }
+                        $"policy=(min={entry.Options.MinWidth}x{entry.Options.MinHeight} cooldown={entry.Options.CooldownMs}ms stable={entry.Options.StableMs}ms enabled={entry.Options.Enabled})");
             }
             if (_userMoved.TryGetValue(handle, out var owner) &&
                 ((owner.ProcessId != 0 && window.Identity.ProcessId != 0 && owner.ProcessId != window.Identity.ProcessId) ||
@@ -128,12 +125,9 @@ internal sealed class WindowCandidateTracker(Func<string, WindowWatchOptions> op
             if (now - entry.Born >= entry.Options.WatchMs)
             {
                 if (!string.IsNullOrEmpty(window.ProcessName))
-                {
-                    var captured = entry;
                     Trace(() =>
-                        $"Expired candidate {window.ProcessName} (0x{handle.ToInt64():X}): ageMs={now - captured.Born} watchMs={captured.Options.WatchMs} " +
-                        $"eligible={window.Eligible} bounds=({window.Bounds.X},{window.Bounds.Y} {window.Bounds.Width}x{window.Bounds.Height}) attempts={captured.Attempts}");
-                }
+                        $"Expired candidate {window.ProcessName} (0x{handle.ToInt64():X}): ageMs={now - entry.Born} watchMs={entry.Options.WatchMs} " +
+                        $"eligible={window.Eligible} bounds=({window.Bounds.X},{window.Bounds.Y} {window.Bounds.Width}x{window.Bounds.Height}) attempts={entry.Attempts}");
                 entry.Phase = Phase.Expired;
                 continue;
             }
@@ -153,12 +147,9 @@ internal sealed class WindowCandidateTracker(Func<string, WindowWatchOptions> op
                     entry.Phase = Phase.Ready;
                     ready.Add(handle);
                     if (!wasReady && !string.IsNullOrEmpty(window.ProcessName))
-                    {
-                        var captured = entry;
                         Trace(() =>
-                            $"Candidate ready {window.ProcessName} (0x{handle.ToInt64():X}): ageMs={now - captured.Born} stableMs={now - captured.StableSince} " +
-                            $"attempt={captured.Attempts + 1}/{captured.Options.MaxAttempts} bounds=({window.Bounds.X},{window.Bounds.Y} {window.Bounds.Width}x{window.Bounds.Height})");
-                    }
+                            $"Candidate ready {window.ProcessName} (0x{handle.ToInt64():X}): ageMs={now - entry.Born} stableMs={now - entry.StableSince} " +
+                            $"attempt={entry.Attempts + 1}/{entry.Options.MaxAttempts} bounds=({window.Bounds.X},{window.Bounds.Y} {window.Bounds.Width}x{window.Bounds.Height})");
                 }
                 else entry.Phase = Phase.Waiting;
             }
@@ -196,8 +187,7 @@ internal sealed class WindowCandidateTracker(Func<string, WindowWatchOptions> op
         if (success)
         {
             entry.Phase = Phase.Centered;
-            var captured = entry;
-            Trace(() => $"Candidate centered {captured.Last.ProcessName} (0x{reservation.Identity.Handle.ToInt64():X}): attempted={attempted} attempts={captured.Attempts}");
+            Trace(() => $"Candidate centered {entry.Last.ProcessName} (0x{reservation.Identity.Handle.ToInt64():X}): attempted={attempted} attempts={entry.Attempts}");
             return AutomaticCompletionOutcome.Completed;
         }
         if (attempted) entry.Attempts++;
@@ -206,15 +196,13 @@ internal sealed class WindowCandidateTracker(Func<string, WindowWatchOptions> op
             nextReady >= entry.Born + entry.Options.WatchMs)
         {
             entry.Phase = Phase.Expired;
-            var captured = entry;
-            Trace(() => $"Candidate exhausted {captured.Last.ProcessName} (0x{reservation.Identity.Handle.ToInt64():X}): retryable={retryable} attempts={captured.Attempts}/{captured.Options.MaxAttempts} ageMs={now - captured.Born}");
+            Trace(() => $"Candidate exhausted {entry.Last.ProcessName} (0x{reservation.Identity.Handle.ToInt64():X}): retryable={retryable} attempts={entry.Attempts}/{entry.Options.MaxAttempts} ageMs={now - entry.Born}");
             return AutomaticCompletionOutcome.Exhausted;
         }
         entry.Phase = Phase.Waiting;
         entry.NextAttempt = now + entry.Options.RetryDelayMs;
         entry.StableSince = now;
-        var retrying = entry;
-        Trace(() => $"Candidate retry scheduled {retrying.Last.ProcessName} (0x{reservation.Identity.Handle.ToInt64():X}): attempts={retrying.Attempts}/{retrying.Options.MaxAttempts} retryDelayMs={retrying.Options.RetryDelayMs}");
+        Trace(() => $"Candidate retry scheduled {entry.Last.ProcessName} (0x{reservation.Identity.Handle.ToInt64():X}): attempts={entry.Attempts}/{entry.Options.MaxAttempts} retryDelayMs={entry.Options.RetryDelayMs}");
         return AutomaticCompletionOutcome.RetryScheduled;
     }
 

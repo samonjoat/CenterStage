@@ -14,14 +14,17 @@ public sealed class SettingsService : ISettingsService
     private readonly object _gate = new();
     private readonly ILogger<SettingsService>? _logger;
     private readonly IStartupManager? _startupManager;
-    private readonly JsonSerializerOptions _jsonOptions = new()
+    private readonly JsonSerializerOptions _jsonOptions = CreateJsonOptions(new TimeSpanJsonConverter());
+    internal static JsonSerializerOptions CreateJsonOptions(params System.Text.Json.Serialization.JsonConverter[] converters)
     {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        MaxDepth = 32,
-        Converters = { new TimeSpanJsonConverter() }
-    };
+        var options = new JsonSerializerOptions
+        {
+            WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            PropertyNameCaseInsensitive = true, MaxDepth = 32
+        };
+        foreach (var converter in converters) options.Converters.Add(converter);
+        return options;
+    }
     private readonly ConcurrentQueue<AppSettings> _notifications = new();
     private volatile AppSettings? _current;
     private ProfileChangeMonitor? _peerChanges;
@@ -221,8 +224,7 @@ public sealed class SettingsService : ISettingsService
                 _preserveBackup = path != SettingsPath;
                 break;
             }
-            catch (FileNotFoundException) { continue; }
-            catch (DirectoryNotFoundException) { continue; }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { continue; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
             {
                 hadFailure = true;

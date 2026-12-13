@@ -36,4 +36,6 @@ public class CenteringEvent
     /// True = manual (hotkey), False = automatic.
     /// </summary>
     public bool IsManual { get; set; }
+
+    internal CenteringEvent Clone() => (CenteringEvent)MemberwiseClone();
 }

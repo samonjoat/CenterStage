@@ -53,6 +53,24 @@ public sealed class DebugLogReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task NumericLevelStaysWithItsMessage()
+    {
+        Directory.CreateDirectory(_directory);
+        var path = Path.Combine(_directory, "numeric-level.log");
+        var token = TestContext.Current.CancellationToken;
+        var error = Entry("Error", "real error") + Environment.NewLine;
+        var text = Entry("Information", "ordinary message") + Environment.NewLine +
+            Entry("4", "copied detail") + Environment.NewLine + error;
+        await File.WriteAllTextAsync(path, text, token);
+        var reader = new DebugLogReader();
+        var all = await reader.ReadAsync(path, null, token);
+        var errors = await reader.ReadAsync(path, LogLevel.Error, token);
+        Assert.Equal(2, all.Entries);
+        Assert.Equal(text, all.Text);
+        Assert.Equal(error, errors.Text);
+    }
+
+    [Fact]
     public async Task BoundedTail_DropsOrphanContinuation_AndKeepsCompleteUnicodeEntries()
     {
         Directory.CreateDirectory(_directory);

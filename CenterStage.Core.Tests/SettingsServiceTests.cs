@@ -255,7 +255,6 @@ public sealed class SettingsServiceTests : IDisposable
     {
         public bool State { get; set; }
         public int Calls { get; set; }
-        public string RegistryPath => "test-only";
         public bool IsStartupEnabled() => State;
         public bool SetStartupEnabled(bool enabled) { Calls++; return false; }
     }

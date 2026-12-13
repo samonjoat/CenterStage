@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace CenterStage.Core.Services;
 
 /// <summary>Application eligibility, not a promise to reproduce the changing Windows task switcher.</summary>
-public sealed class WindowDetectionService : IWindowDetectionService
+public sealed class WindowDetectionService
 {
     private const uint Popup = 0x80000000;
     private const uint CaptionOrResizeFrame = 0x00C40000;
@@ -94,12 +94,11 @@ public sealed class WindowDetectionService : IWindowDetectionService
         var classStyle = name.StartsWith(WindowsFormsWindow, StringComparison.OrdinalIgnoreCase) && (style & Popup) != 0
             ? GetClassLongW(window, -26) : 0;
         var result = DwmGetWindowAttribute(window, 14, out var cloaked, sizeof(int));
-        return new(IsWindowVisible(window), (style & 0x40000000) != 0,
+        return new(NativeMethods.IsWindowVisible(window), (style & 0x40000000) != 0,
             result == 0 ? cloaked != 0 : null, unchecked((uint)GetWindowLongW(window, -20)),
             GetWindow(window, 4), name, observedProcess ?? NativeMethods.GetProcessName(window), style, classStyle);
     }
 
-    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] private static extern int GetWindowLongW(IntPtr window, int index);
     [DllImport("user32.dll")] private static extern uint GetClassLongW(IntPtr window, int index);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using CenterStage.Core.Monitoring;
+using static CenterStage.Core.Tests.CoreNativeTestMethods;
 
 namespace CenterStage.Core.Tests;
 
@@ -43,12 +44,4 @@ public sealed class NativeWindowSignalTests
         signals.Stop();
         Assert.False(signals.IsActive);
     }
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr CreateWindowExW(uint exStyle, string className, string title, uint style,
-        int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr data);
-    [DllImport("user32.dll")]
-    private static extern bool DestroyWindow(IntPtr window);
-    [DllImport("user32.dll")]
-    private static extern void NotifyWinEvent(uint type, IntPtr window, int objectId, int childId);
 }

@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 using CenterStage.Core.Services;
 using CenterStage.Core.Hooks;
 using CenterStage.Core.Hotkeys;
@@ -20,7 +19,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddCenterStageServices(this IServiceCollection services)
     {
         // Shared conservative eligibility policy.
-        services.AddSingleton<IWindowDetectionService, WindowDetectionService>();
+        services.AddSingleton<WindowDetectionService>();
 
         // Core geometry and window services
         services.AddSingleton<IWindowBoundsService, WindowBoundsService>();
@@ -33,13 +32,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IHotkeyDetector, HotkeyDetector>();
 
         // Statistics persistence store
-        services.AddSingleton<Settings.StatisticsStore>();
+        services.AddSingleton<StatisticsStore>();
 
         // Main window centering service (depends on StatisticsStore)
         services.AddSingleton<ICenteringService, CenteringService>();
 
         // Application exclusion service
-        services.AddSingleton<IApplicationExclusionService, ApplicationExclusionService>();
+        services.AddSingleton<ApplicationExclusionService>();
 
         // Settings and startup services
         services.AddSingleton<ISettingsService, SettingsService>();
@@ -61,17 +60,6 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Adds CenterStage services with custom logging configuration.
-    /// </summary>
-    public static IServiceCollection AddCenterStageServices(
-        this IServiceCollection services, 
-        Action<ILoggingBuilder> configureLogging)
-    {
-        services.AddLogging(configureLogging);
-        return services.AddCenterStageServices();
-    }
-
-    /// <summary>
     /// Adds minimal services with caller-owned isolated settings, placement, and notifications.
     /// Native geometry services only query windows; no hooks, monitors, stats files or startup actions are installed.
     /// </summary>
@@ -85,11 +73,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(settings);
         services.AddSingleton(placement);
         services.AddSingleton(notifications);
-        services.TryAddSingleton<IWindowDetectionService, WindowDetectionService>();
+        services.TryAddSingleton<WindowDetectionService>();
         services.TryAddSingleton<IWindowBoundsService, WindowBoundsService>();
         services.TryAddSingleton<IMonitorService, MonitorService>();
         services.TryAddSingleton<IWindowStateService, WindowStateService>();
-        services.TryAddSingleton<IApplicationExclusionService, ApplicationExclusionService>();
+        services.TryAddSingleton<ApplicationExclusionService>();
         services.TryAddSingleton<ICenteringService, CenteringService>();
 
         return services;

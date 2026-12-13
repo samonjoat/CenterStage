@@ -5,7 +5,6 @@
              xmlns:converters="clr-namespace:CenterStage.WPF.Converters"
              Background="{DynamicResource Surface.Window}">
     <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
         <converters:EnumToBoolConverter x:Key="EnumToBoolConverter"/>
     </UserControl.Resources>
 
@@ -13,79 +12,43 @@
         <StackPanel Margin="24">
             <TextBlock Text="General" AutomationProperties.HeadingLevel="Level1"
                        Style="{StaticResource TitleText}" Margin="0,0,0,20"/>
-            <TextBlock Text="{Binding AutomaticCenteringStatus}" TextWrapping="Wrap"
-                       Foreground="{DynamicResource Text.Primary}" Margin="0,0,0,16"
-                       AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.HelpText="Automatic centering status" helpers:StatusAnnouncement.Enabled="True">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Style.Triggers>
-                            <Trigger Property="Text" Value="{x:Null}">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                            <Trigger Property="Text" Value="">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+            <TextBlock Text="{Binding AutomaticCenteringStatus}" Style="{StaticResource CollapsibleText}" Margin="0,0,0,16"
+                       AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                       AutomationProperties.HelpText="Automatic centering status" helpers:StatusAnnouncement.Enabled="True"/>
             <Button x:Name="ResumeButton" Content="Resume CenterStage" HorizontalAlignment="Left" Margin="0,0,0,12"
                     Style="{StaticResource Button.Primary}"
                     Visibility="{Binding IsPaused, Converter={StaticResource BooleanToVisibilityConverter}}"
                     Click="Resume_Click"/>
+
             <!-- BEHAVIOR Card -->
             <Border Style="{StaticResource CardSurface}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SectionHeader}"
-                               Text="BEHAVIOR" AutomationProperties.HeadingLevel="Level2"
-                               Margin="0,0,0,12"/>
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="BEHAVIOR"
+                               AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12"/>
 
-                    <Grid Margin="0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Enable CenterStage" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
-                        <ToggleButton x:Name="EnableCenterStageSwitch" Grid.Column="1"
-                                      Style="{StaticResource AppSwitch}"
+                    <DockPanel Margin="0,8">
+                        <ToggleButton x:Name="EnableCenterStageSwitch" DockPanel.Dock="Right" Style="{StaticResource AppSwitch}"
                                       AutomationProperties.Name="Enable CenterStage"
                                       IsChecked="{Binding IsEnabled, Mode=TwoWay}"
                                       ToolTip="Pause or resume both automatic centering and the keyboard shortcut."/>
-                    </Grid>
+                        <TextBlock Text="Enable CenterStage" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                    </DockPanel>
 
-                    <!-- Minimize behavior -->
-                    <Grid Margin="0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0"
-                                   Text="Minimize to tray"
-                                   Style="{StaticResource BodyText}"
-                                   VerticalAlignment="Center"/>
-                        <ToggleButton x:Name="MinimizeToTraySwitch" Grid.Column="1"
-                                      Style="{StaticResource AppSwitch}"
+                    <DockPanel Margin="0,8">
+                        <ToggleButton x:Name="MinimizeToTraySwitch" DockPanel.Dock="Right" Style="{StaticResource AppSwitch}"
                                       AutomationProperties.Name="Minimize to tray"
                                       IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"
                                       ToolTip="Hide the minimized window in the tray. When off, minimize it to the taskbar."/>
-                    </Grid>
+                        <TextBlock Text="Minimize to tray" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                    </DockPanel>
 
-                    <!-- Launch at startup -->
-                    <Grid Margin="0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0"
-                                   Text="Launch on startup"
-                                   Style="{StaticResource BodyText}"
-                                   VerticalAlignment="Center"/>
-                        <ToggleButton x:Name="StartWithWindowsSwitch" Grid.Column="1"
-                                      Style="{StaticResource AppSwitch}"
+                    <DockPanel Margin="0,8">
+                        <ToggleButton x:Name="StartWithWindowsSwitch" DockPanel.Dock="Right" Style="{StaticResource AppSwitch}"
                                       AutomationProperties.Name="Launch on startup"
                                       IsChecked="{Binding StartWithWindows, Mode=TwoWay}"
                                       ToolTip="Start CenterStage in the tray when you sign in to Windows. Opening the app yourself shows its window."/>
-                    </Grid>
+                        <TextBlock Text="Launch on startup" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                    </DockPanel>
 
                     <StackPanel Visibility="{Binding HasStartupRepair, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,8">
                         <TextBlock Text="{Binding StartupRepairDescription}" Style="{StaticResource CaptionText}" TextWrapping="Wrap"/>
@@ -93,135 +56,83 @@
                                 Style="{StaticResource Button.Secondary}" Click="RepairStartup_Click"/>
                     </StackPanel>
 
-                    <!-- Automatically center new windows -->
-                    <Grid Margin="0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0"
-                                   Text="Automatically center new windows"
-                                   Style="{StaticResource BodyText}"
-                                   VerticalAlignment="Center"/>
-                        <ToggleButton x:Name="AutoCenterNewWindowsSwitch" Grid.Column="1"
-                                      Style="{StaticResource AppSwitch}"
+                    <DockPanel Margin="0,8">
+                        <ToggleButton x:Name="AutoCenterNewWindowsSwitch" DockPanel.Dock="Right" Style="{StaticResource AppSwitch}"
                                       AutomationProperties.Name="Automatically center new windows"
                                       IsChecked="{Binding AutoCenterNewWindows, Mode=TwoWay}"
                                       ToolTip="Center newly created windows automatically without using the hotkey"/>
-                    </Grid>
+                        <TextBlock Text="Automatically center new windows" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                    </DockPanel>
 
-                    <!-- Show notifications -->
-                    <Grid Margin="0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0"
-                                   Text="Show notifications"
-                                   Style="{StaticResource BodyText}"
-                                   VerticalAlignment="Center"/>
-                        <ToggleButton x:Name="ShowNotificationsSwitch" Grid.Column="1"
-                                      Style="{StaticResource AppSwitch}"
+                    <DockPanel Margin="0,8">
+                        <ToggleButton x:Name="ShowNotificationsSwitch" DockPanel.Dock="Right" Style="{StaticResource AppSwitch}"
                                       AutomationProperties.Name="Show notifications"
                                       IsChecked="{Binding ShowNotifications, Mode=TwoWay}"
                                       ToolTip="Display toast notifications in the system tray when windows are centered"/>
-                    </Grid>
+                        <TextBlock Text="Show notifications" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                    </DockPanel>
 
-                    <!-- Allow manual centering of excluded apps -->
-                    <Grid Margin="0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0"
-                                   Text="Allow manual centering of excluded apps"
-                                   Style="{StaticResource BodyText}"
-                                   VerticalAlignment="Center"/>
-                        <ToggleButton x:Name="AllowManualCenteringOfExcludedAppsSwitch" Grid.Column="1"
-                                      Style="{StaticResource AppSwitch}"
+                    <DockPanel Margin="0,8">
+                        <ToggleButton x:Name="AllowManualCenteringOfExcludedAppsSwitch" DockPanel.Dock="Right" Style="{StaticResource AppSwitch}"
                                       AutomationProperties.Name="Allow manual centering of excluded applications"
                                       IsChecked="{Binding AllowManualCenteringOfExcludedApps, Mode=TwoWay}"
                                       ToolTip="When enabled, excluded apps won't auto-center but can still be centered using the hotkey. When disabled, excluded apps are completely blocked from centering."/>
-                    </Grid>
+                        <TextBlock Text="Allow manual centering of excluded apps" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                    </DockPanel>
                 </StackPanel>
             </Border>
 
             <!-- HOTKEY CONFIGURATION Card -->
             <Border Style="{StaticResource CardSurface}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SectionHeader}"
-                               Text="HOTKEY CONFIGURATION" AutomationProperties.HeadingLevel="Level2"
-                               Margin="0,0,0,12"/>
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="HOTKEY CONFIGURATION"
+                               AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12"/>
 
-                    <TextBlock Text="{Binding HotkeyDescriptionText}"
-                               Style="{StaticResource CaptionText}"
-                               TextWrapping="Wrap"
-                               Margin="0,0,0,16"/>
+                    <TextBlock Text="{Binding HotkeyDescriptionText}" Style="{StaticResource CaptionText}"
+                               TextWrapping="Wrap" Margin="0,0,0,16"/>
 
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Key:"
-                                   Grid.Column="0"
-                                   Style="{StaticResource BodyText}"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,12,0"/>
-                        <ComboBox Name="HotkeyComboBox" AutomationProperties.Name="Centering shortcut key"
-                                  Grid.Column="1"
+                        <TextBlock Text="Key:" Grid.Column="0" Style="{StaticResource BodyText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <ComboBox Name="HotkeyComboBox" AutomationProperties.Name="Centering shortcut key" Grid.Column="1"
                                   SelectedItem="{Binding Hotkey, Mode=TwoWay}"
                                   ToolTip="Choose which key to use for the multi-press hotkey (Shift or Control)"/>
                     </Grid>
 
                     <Grid Margin="0,16,0,0">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="120" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="60" />
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="60"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Press Count:"
-                                   Grid.Column="0"
-                                   Style="{StaticResource BodyText}"
-                                   VerticalAlignment="Center"/>
-                        <Slider Thumb.DragStarted="ShortcutDragStarted" Thumb.DragCompleted="ShortcutDragCompleted" x:Name="pressCountSlider" AutomationProperties.Name="Shortcut press count"
-                                Grid.Column="1"
-                                Minimum="2" Maximum="5"
-                                Value="{Binding HotkeyPressCount, Mode=TwoWay}"
-                                TickFrequency="1"
-                                IsSnapToTickEnabled="True"
-                                Margin="0,0,12,0"
+                        <TextBlock Text="Press Count:" Grid.Column="0" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                        <Slider Thumb.DragStarted="ShortcutDragStarted" Thumb.DragCompleted="ShortcutDragCompleted"
+                                x:Name="pressCountSlider" AutomationProperties.Name="Shortcut press count" Grid.Column="1"
+                                Minimum="2" Maximum="5" Value="{Binding HotkeyPressCount, Mode=TwoWay}"
+                                TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,12,0"
                                 ToolTip="Number of key presses required to trigger window centering"/>
-                        <TextBlock Grid.Column="2"
-                                   Text="{Binding ElementName=pressCountSlider, Path=Value, StringFormat={}{0:F0}}"
-                                   Style="{StaticResource BodyText}"
-                                   VerticalAlignment="Center"
-                                   TextAlignment="Right"/>
+                        <TextBlock Grid.Column="2" Text="{Binding ElementName=pressCountSlider, Path=Value, StringFormat={}{0:F0}}"
+                                   Style="{StaticResource BodyText}" VerticalAlignment="Center" TextAlignment="Right"/>
                     </Grid>
 
                     <Grid Margin="0,16,0,0">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="120" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="60" />
+                            <ColumnDefinition Width="120"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="60"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Timeout:"
-                                   Grid.Column="0"
-                                   Style="{StaticResource BodyText}"
-                                   VerticalAlignment="Center"/>
-                        <Slider Thumb.DragStarted="ShortcutDragStarted" Thumb.DragCompleted="ShortcutDragCompleted" x:Name="timeoutSlider" AutomationProperties.Name="Shortcut timeout in milliseconds"
-                                Grid.Column="1"
-                                Minimum="300" Maximum="2000"
-                                Value="{Binding SelectableHotkeyTimeoutMilliseconds, Mode=TwoWay}"
-                                Ticks="300,400,500,600,700,800,900,1000,1100,1200,1300,1400,1500,1600,1700,1800,1900,2000" SmallChange="50" LargeChange="100"
-                                IsSnapToTickEnabled="True"
-                                Margin="0,0,12,0"
+                        <TextBlock Text="Timeout:" Grid.Column="0" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                        <Slider Thumb.DragStarted="ShortcutDragStarted" Thumb.DragCompleted="ShortcutDragCompleted"
+                                x:Name="timeoutSlider" AutomationProperties.Name="Shortcut timeout in milliseconds" Grid.Column="1"
+                                Minimum="300" Maximum="2000" Value="{Binding SelectableHotkeyTimeoutMilliseconds, Mode=TwoWay}"
+                                Ticks="300,400,500,600,700,800,900,1000,1100,1200,1300,1400,1500,1600,1700,1800,1900,2000"
+                                SmallChange="50" LargeChange="100" IsSnapToTickEnabled="True" Margin="0,0,12,0"
                                 ToolTip="Complete all taps within this time. Holding the key longer cancels the gesture."/>
-                        <TextBlock Grid.Column="2"
-                                   Text="{Binding HotkeyTimeoutMilliseconds, StringFormat={}{0:F0}ms}"
-                                   Style="{StaticResource BodyText}"
-                                   VerticalAlignment="Center"
-                                   TextAlignment="Right"/>
+                        <TextBlock Grid.Column="2" Text="{Binding HotkeyTimeoutMilliseconds, StringFormat={}{0:F0}ms}"
+                                   Style="{StaticResource BodyText}" VerticalAlignment="Center" TextAlignment="Right"/>
                     </Grid>
                 </StackPanel>
             </Border>
@@ -229,39 +140,25 @@
             <!-- APPEARANCE Card -->
             <Border Style="{StaticResource CardSurface}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SectionHeader}"
-                               Text="APPEARANCE" AutomationProperties.HeadingLevel="Level2"
-                               Margin="0,0,0,12"/>
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="APPEARANCE"
+                               AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,12"/>
 
-                    <TextBlock Style="{StaticResource CaptionText}"
-                               Text="Choose how CenterStage applies its theme."
-                               TextWrapping="Wrap"/>
+                    <TextBlock Style="{StaticResource CaptionText}" Text="Choose how CenterStage applies its theme." TextWrapping="Wrap"/>
 
                     <StackPanel Margin="0,12,0,0">
-                        <RadioButton Content="Light"
-                                     FocusVisualStyle="{StaticResource {x:Static SystemParameters.FocusVisualStyleKey}}"
-                                     GroupName="ThemeMode"
-                                     Margin="0,6,0,0"
+                        <RadioButton Content="Light" GroupName="ThemeMode" Margin="0,6,0,0"
                                      IsChecked="{Binding Theme, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Light}"/>
-                        <RadioButton Content="Dark"
-                                     FocusVisualStyle="{StaticResource {x:Static SystemParameters.FocusVisualStyleKey}}"
-                                     GroupName="ThemeMode"
-                                     Margin="0,6,0,0"
+                        <RadioButton Content="Dark" GroupName="ThemeMode" Margin="0,6,0,0"
                                      IsChecked="{Binding Theme, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=Dark}"/>
-                        <RadioButton Content="System (match Windows)"
-                                     FocusVisualStyle="{StaticResource {x:Static SystemParameters.FocusVisualStyleKey}}"
-                                     GroupName="ThemeMode"
-                                     Margin="0,6,0,0"
+                        <RadioButton Content="System (match Windows)" GroupName="ThemeMode" Margin="0,6,0,0"
                                      ToolTip="Automatically follow Windows light/dark theme"
                                      IsChecked="{Binding Theme, Converter={StaticResource EnumToBoolConverter}, ConverterParameter=System}"/>
                     </StackPanel>
 
-                    <TextBlock Style="{StaticResource CaptionText}"
-                               Margin="0,12,0,0"
+                    <TextBlock Style="{StaticResource CaptionText}" Margin="0,12,0,0"
                                Text="Set to System to switch automatically when Windows theme changes."/>
                 </StackPanel>
             </Border>
-
         </StackPanel>
     </ScrollViewer>
 </UserControl>

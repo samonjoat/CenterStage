@@ -5,8 +5,8 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using CenterStage.WPF.Views;
+using static CenterStage.WPF.Tests.WpfTestHost;
 
 namespace CenterStage.WPF.Tests;
 
@@ -15,65 +15,43 @@ namespace CenterStage.WPF.Tests;
 public sealed class ExclusionRenderingTests
 {
     [Fact]
-    public Task ExclusionSearch_FiltersWithoutChangingSavedRules()
+    public Task ExclusionSearch_FiltersWithoutChangingSavedRules() => WithSettingsPageAsync<ExclusionsPage>(async (page, model, settings) =>
     {
-        return WpfTestThread.Run(async () =>
-        {
-            var directory = System.IO.Directory.CreateTempSubdirectory("CenterStage.Tests.");
-            var path = System.IO.Path.Combine(directory.FullName, "settings.json");
-            try
-            {
-                using var settings = new CenterStage.Core.Settings.SettingsService(path);
-                using var theme = new CenterStage.Core.Services.ThemeService(settings, () => false, false);
-                using var model = new CenterStage.WPF.ViewModels.SettingsViewModel(settings.LoadSettings(), settings, theme);
-                string[] expected = ["editor.exe", "player.exe"];
-                foreach (var name in expected) model.AddExclusion(name);
-                var page = new ExclusionsPage { DataContext = model };
-                page.Resources.MergedDictionaries.Add(WpfTestResources.Create());
-                var window = new Window { Content = page, Left = -10000, Top = -10000, ShowActivated = false, ShowInTaskbar = false };
-                try
-                {
-                    window.Show(); await Idle();
-                    var search = Assert.IsType<TextBox>(page.FindName("SearchTextBox"));
-                    var list = Assert.IsType<ListBox>(page.FindName("ExclusionListBox"));
-                    Assert.Equal(expected, list.Items.Cast<string>().Order());
-                    search.Text = "  DiT  "; await Idle();
-                    Assert.Equal("editor.exe", Assert.Single(list.Items.Cast<string>()));
-                    AssertSavedRules();
-                    search.Clear(); await Idle();
-                    Assert.Equal(expected, list.Items.Cast<string>().Order());
-                    AssertSavedRules();
-                }
-                finally { window.Close(); }
+        string[] expected = ["editor.exe", "player.exe"];
+        foreach (var name in expected) model.AddExclusion(name);
+        await Idle();
+        var search = Assert.IsType<TextBox>(page.FindName("SearchTextBox"));
+        var list = Assert.IsType<ListBox>(page.FindName("ExclusionListBox"));
+        Assert.Equal(expected, list.Items.Cast<string>().Order());
+        search.Text = "  DiT  "; await Idle();
+        Assert.Equal("editor.exe", Assert.Single(list.Items.Cast<string>()));
+        AssertSavedRules();
+        search.Clear(); await Idle();
+        Assert.Equal(expected, list.Items.Cast<string>().Order());
+        AssertSavedRules();
 
-                void AssertSavedRules()
-                {
-                    using var reopened = new CenterStage.Core.Settings.SettingsService(path);
-                    Assert.Equal(expected, reopened.LoadSettings().GetExcludedApplications().Order());
-                }
-            }
-            finally { directory.Delete(true); }
-        }, TestContext.Current.CancellationToken);
-    }
+        void AssertSavedRules()
+        {
+            using var reopened = new CenterStage.Core.Settings.SettingsService(settings.SettingsPath);
+            Assert.Equal(expected, reopened.LoadSettings().GetExcludedApplications().Order());
+        }
+    }, configurePage: page => page.Resources.MergedDictionaries.Add(WpfTestResources.Create()));
 
     [Theory]
     [InlineData("Light")]
     [InlineData("Dark")]
     [InlineData("HighContrast")]
-    public Task RoundedOutline_RemainsVisibleWithEmptyAndSelectedContents_AfterWidthChanges(string theme)
+    public Task RoundedOutline_RemainsVisibleWithEmptyAndSelectedContents_AfterWidthChanges(string theme) => RunAsync(async () =>
     {
-        return WpfTestThread.Run(async () =>
+        var page = new ExclusionsPage();
+        page.Resources.MergedDictionaries.Add(WpfTestResources.Create());
+        page.Resources.MergedDictionaries.Add(new ResourceDictionary
+        { Source = new Uri($"/CenterStage;component/Themes/{theme}.xaml", UriKind.Relative) });
+        var window = CreateWindow(page, 640, 620);
+        window.SetResourceReference(Window.BackgroundProperty, "Surface.Window");
+        try
         {
-            var page = new ExclusionsPage();
-            page.Resources.MergedDictionaries.Add(WpfTestResources.Create());
-            page.Resources.MergedDictionaries.Add(new ResourceDictionary
-            { Source = new Uri($"/CenterStage;component/Themes/{theme}.xaml", UriKind.Relative) });
-            var window = new Window { Content = page, Width = 640, Height = 620, Left = -10000, Top = -10000,
-                ShowActivated = false, ShowInTaskbar = false };
-            window.SetResourceReference(Window.BackgroundProperty, "Surface.Window");
-            try
-            {
-                window.Show(); await Idle();
+            window.Show(); await Idle();
                 var list = Assert.IsType<ListBox>(page.FindName("ExclusionListBox"));
                 var frame = Assert.IsType<Border>(page.FindName("ExclusionListFrame"));
                 Assert.Equal(new CornerRadius(6), frame.CornerRadius);
@@ -94,7 +72,7 @@ public sealed class ExclusionRenderingTests
                     var rowBounds = item.TransformToAncestor(list).TransformBounds(new Rect(item.RenderSize));
                     var rowCenter = new Point(rowBounds.Left + rowBounds.Width / 2, rowBounds.Top + rowBounds.Height / 2);
                     var rowHit = Assert.IsAssignableFrom<DependencyObject>(list.InputHitTest(rowCenter));
-                    Assert.Same(item, Ancestors(rowHit).OfType<ListBoxItem>().FirstOrDefault());
+                    Assert.Same(item, Ancestors(rowHit).Prepend(rowHit).OfType<ListBoxItem>().FirstOrDefault());
 
                     // The original uncontained paint must fail the same visible-outline check.
                     var clip = list.Clip;
@@ -106,7 +84,7 @@ public sealed class ExclusionRenderingTests
                     var last = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(9));
                     // Selection belongs to the item-data peer exposed by the list,
                     // rather than the realized container's visual-only peer.
-                    var listPeer = FrameworkElementAutomationPeer.CreatePeerForElement(list)!;
+                    var listPeer = Peer(list);
                     // The list peer caches its children between rounds. Each round replaces ItemsSource with
                     // new, equal strings, so a cached item peer can outlive its weakly held data item and
                     // report an empty name (seen on the GitHub runner). Read the list's current children.
@@ -136,7 +114,7 @@ public sealed class ExclusionRenderingTests
                     var scrollBounds = scrollbar.TransformToAncestor(list).TransformBounds(new Rect(scrollbar.RenderSize));
                     var scrollCenter = new Point(scrollBounds.Left + scrollBounds.Width / 2, scrollBounds.Top + scrollBounds.Height / 2);
                     var scrollHit = Assert.IsAssignableFrom<DependencyObject>(list.InputHitTest(scrollCenter));
-                    Assert.Same(scrollbar, Ancestors(scrollHit).OfType<ScrollBar>().FirstOrDefault());
+                    Assert.Same(scrollbar, Ancestors(scrollHit).Prepend(scrollHit).OfType<ScrollBar>().FirstOrDefault());
                     Assert.True(list.Clip.FillContains(scrollCenter));
                     Assert.Equal(178, list.ActualHeight);
                     Assert.Equal(frame.ActualWidth - 2, list.ActualWidth, 5);
@@ -149,10 +127,9 @@ public sealed class ExclusionRenderingTests
                     Assert.Equal(11, field.GetRectFromCharacterIndex(0).X, 5);
                     Assert.Equal(36, field.ActualHeight);
                 }
-            }
-            finally { window.Close(); }
-        }, TestContext.Current.CancellationToken);
-    }
+        }
+        finally { window.Close(); }
+    });
 
     private static async Task<int> OverpaintedOutlineSamples(FrameworkElement root, Border frame, ListBox list)
     {
@@ -188,18 +165,5 @@ public sealed class ExclusionRenderingTests
     private static byte[] Pixel(BitmapSource bitmap, int x, int y)
     {
         var pixel = new byte[4]; bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0); return pixel;
-    }
-    private static async Task Idle() => await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-    private static IEnumerable<DependencyObject> Ancestors(DependencyObject child)
-    {
-        for (DependencyObject? current = child; current != null; current = VisualTreeHelper.GetParent(current)) yield return current;
-    }
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i); yield return child;
-            foreach (var descendant in Descendants(child)) yield return descendant;
-        }
     }
 }

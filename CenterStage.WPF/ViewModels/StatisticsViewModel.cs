@@ -54,7 +54,6 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public string AverageTime => $"{_stats.AverageResponseTime.TotalMilliseconds:F1}ms";
     public string? PersistenceError => _stats.PersistenceError;
     public string? TimelineError => _timelineError;
-    public int TotalAttempts => _stats.TotalCenteringAttempts;
     public int FailedCenterings => _stats.FailedCenterings;
     public string LastCentering
     {

@@ -27,7 +27,7 @@ public static class DiagnosticSnapshotLogger
             LogSettings(logger, services.GetService<ISettingsService>());
             LogRuntimeStatus(logger, services.GetService<IWindowMonitor>(), services.GetService<ICenteringService>());
             LogVisibleWindows(logger, services.GetService<IWindowStateService>(),
-                services.GetService<IWindowBoundsService>(), services.GetService<IWindowDetectionService>());
+                services.GetService<IWindowBoundsService>(), services.GetService<WindowDetectionService>());
         }
         catch (Exception ex)
         {
@@ -106,14 +106,13 @@ public static class DiagnosticSnapshotLogger
     }
 
     private static void LogVisibleWindows(ILogger logger, IWindowStateService? stateService,
-        IWindowBoundsService? boundsService, IWindowDetectionService? detectionService)
+        IWindowBoundsService? boundsService, WindowDetectionService? detection)
     {
         if (!logger.IsEnabled(LogLevel.Debug) || stateService == null || boundsService == null) return;
 
         var logged = 0;
         var totalVisible = 0;
         var ownPid = (uint)Environment.ProcessId;
-        var detection = detectionService as WindowDetectionService;
 
         NativeMethods.EnumWindows((window, _) =>
         {

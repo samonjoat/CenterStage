@@ -1,17 +1,14 @@
-using System;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Linq;
 using System.Windows.Controls;
 using System.Windows.Data;
-using CenterStage.WPF.ViewModels;
-using CenterStage.Core.Settings;
 using System.Windows.Input;
 using System.Windows.Threading;
+using CenterStage.Core.Settings;
+using CenterStage.WPF.ViewModels;
 
-namespace CenterStage.WPF.Views
-{
+namespace CenterStage.WPF.Views;
     /// <summary>
     /// Exclusions page for managing application exclusion list
     /// </summary>
@@ -157,49 +154,23 @@ namespace CenterStage.WPF.Views
         private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (ExclusionListBox == null || DataContext == null) return;
-
-            var searchText = SearchTextBox.Text.Trim();
-
-            // Get the collection view for filtering
             var view = CollectionViewSource.GetDefaultView(ExclusionListBox.ItemsSource);
-
-            if (view != null)
-            {
-                if (string.IsNullOrWhiteSpace(searchText))
-                {
-                    // Clear filter if search is empty
-                    view.Filter = null;
-                }
-                else
-                {
-                    // Apply filter to show only matching items
-                    view.Filter = item =>
-                    {
-                        if (item is string appName)
-                        {
-                            return appName.Contains(searchText, StringComparison.OrdinalIgnoreCase);
-                        }
-                        return false;
-                    };
-                }
-            }
+            if (view == null) return;
+            var searchText = SearchTextBox.Text.Trim();
+            view.Filter = string.IsNullOrWhiteSpace(searchText)
+                ? null
+                : item => item is string appName && appName.Contains(searchText, StringComparison.OrdinalIgnoreCase);
         }
 
-        private void AddExclusion_Click(object sender, System.Windows.RoutedEventArgs e)
-            => AddExclusion();
+        private void AddExclusion_Click(object sender, System.Windows.RoutedEventArgs e) => AddExclusion();
 
         private void AddExclusion()
         {
-            var viewModel = DataContext as SettingsViewModel;
-            if (viewModel == null) return;
-
+            if (DataContext is not SettingsViewModel viewModel || !AddButton.IsEnabled) return;
             var appName = ApplicationName.Normalize(ExclusionTextBox.Text);
-            if (AddButton.IsEnabled)
-            {
-                viewModel.AddExclusion(appName);
-                if (viewModel.ExcludedApplications.Contains(appName, StringComparer.OrdinalIgnoreCase))
-                    ExclusionTextBox.Clear();
-            }
+            viewModel.AddExclusion(appName);
+            if (viewModel.ExcludedApplications.Contains(appName, StringComparer.OrdinalIgnoreCase))
+                ExclusionTextBox.Clear();
         }
 
         private void ExclusionTextBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -222,13 +193,7 @@ namespace CenterStage.WPF.Views
 
         private void RemoveExclusion_Click(object sender, System.Windows.RoutedEventArgs e)
         {
-            var viewModel = DataContext as SettingsViewModel;
-            if (viewModel == null) return;
-
-            if (ExclusionListBox.SelectedItem is string selectedApp)
-            {
+            if (DataContext is SettingsViewModel viewModel && ExclusionListBox.SelectedItem is string selectedApp)
                 viewModel.RemoveExclusion(selectedApp);
-            }
         }
     }
-}

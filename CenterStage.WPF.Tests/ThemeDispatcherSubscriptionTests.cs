@@ -2,6 +2,7 @@ using System.Windows.Threading;
 using CenterStage.Core.Services;
 using CenterStage.Core.Settings;
 using CenterStage.WPF.Services;
+using static CenterStage.WPF.Tests.WpfTestHost;
 
 namespace CenterStage.WPF.Tests;
 
@@ -9,74 +10,62 @@ namespace CenterStage.WPF.Tests;
 public sealed class ThemeDispatcherSubscriptionTests
 {
     [Fact]
-    public Task BackgroundSignals_ReturnWhileUiIsBusy_AndCoalesceLatestStateOnTheOwnerThread()
+    public Task BackgroundSignals_ReturnWhileUiIsBusy_AndCoalesceLatestStateOnTheOwnerThread() => RunAsync(async token =>
     {
-        var token = TestContext.Current.CancellationToken;
-        return WpfTestThread.Run(async () =>
+        var theme = new ThemeStub();
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var calls = 0;
+        var observed = false;
+        using var subscription = new ThemeDispatcherSubscription(theme, dispatcher, () =>
         {
-            var theme = new ThemeStub();
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            var calls = 0;
-            var observed = false;
-            using var subscription = new ThemeDispatcherSubscription(theme, dispatcher, () =>
-            {
-                Assert.True(dispatcher.CheckAccess());
-                calls++;
-                observed = theme.IsDarkMode;
-            }, ex => throw new InvalidOperationException("Unexpected UI refresh error", ex));
-            var producer = Task.Run(() =>
-            {
-                for (var i = 0; i < 100; i++) theme.Signal(i == 99);
-            }, token);
-            Assert.True(producer.Wait(TimeSpan.FromSeconds(2), token), "Theme producers must not synchronously wait on a busy dispatcher.");
-            Assert.Equal(0, calls);
-            await Dispatcher.Yield(DispatcherPriority.Background);
-            Assert.Equal(1, calls);
-            Assert.True(observed);
+            Assert.True(dispatcher.CheckAccess());
+            calls++;
+            observed = theme.IsDarkMode;
+        }, ex => throw new InvalidOperationException("Unexpected UI refresh error", ex));
+        var producer = Task.Run(() =>
+        {
+            for (var i = 0; i < 100; i++) theme.Signal(i == 99);
         }, token);
-    }
+        Assert.True(producer.Wait(TimeSpan.FromSeconds(2), token), "Theme producers must not synchronously wait on a busy dispatcher.");
+        Assert.Equal(0, calls);
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        Assert.Equal(1, calls);
+        Assert.True(observed);
+    });
 
     [Fact]
-    public Task Disposal_UnsubscribesAndInvalidatesAlreadyQueuedRefresh()
+    public Task Disposal_UnsubscribesAndInvalidatesAlreadyQueuedRefresh() => RunAsync(async () =>
     {
-        var token = TestContext.Current.CancellationToken;
-        return WpfTestThread.Run(async () =>
-        {
-            var theme = new ThemeStub();
-            var calls = 0;
-            using var subscription = new ThemeDispatcherSubscription(theme, Dispatcher.CurrentDispatcher,
-                () => calls++, ex => throw ex);
-            theme.Signal(true);
-            subscription.Dispose();
-            theme.Signal(false);
-            await Dispatcher.Yield(DispatcherPriority.Background);
-            Assert.Equal(0, calls);
-            Assert.Equal(0, theme.Subscribers);
-        }, token);
-    }
+        var theme = new ThemeStub();
+        var calls = 0;
+        using var subscription = new ThemeDispatcherSubscription(theme, Dispatcher.CurrentDispatcher,
+            () => calls++, ex => throw ex);
+        theme.Signal(true);
+        subscription.Dispose();
+        theme.Signal(false);
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        Assert.Equal(0, calls);
+        Assert.Equal(0, theme.Subscribers);
+    });
 
     [Fact]
-    public Task RefreshFailure_IsReportedToOwner_AndLaterSignalsCanRetry()
+    public Task RefreshFailure_IsReportedToOwner_AndLaterSignalsCanRetry() => RunAsync(async () =>
     {
-        var token = TestContext.Current.CancellationToken;
-        return WpfTestThread.Run(async () =>
-        {
-            var theme = new ThemeStub();
-            var failure = new InvalidOperationException("fixture");
-            Exception? observed = null;
-            var fail = true;
-            var refreshed = false;
-            using var subscription = new ThemeDispatcherSubscription(theme, Dispatcher.CurrentDispatcher,
-                () => { if (fail) throw failure; refreshed = true; }, ex => observed = ex);
-            theme.Signal(true);
-            await Dispatcher.Yield(DispatcherPriority.Background);
-            Assert.Same(failure, observed);
-            fail = false;
-            theme.Signal(false);
-            await Dispatcher.Yield(DispatcherPriority.Background);
-            Assert.True(refreshed);
-        }, token);
-    }
+        var theme = new ThemeStub();
+        var failure = new InvalidOperationException("fixture");
+        Exception? observed = null;
+        var fail = true;
+        var refreshed = false;
+        using var subscription = new ThemeDispatcherSubscription(theme, Dispatcher.CurrentDispatcher,
+            () => { if (fail) throw failure; refreshed = true; }, ex => observed = ex);
+        theme.Signal(true);
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        Assert.Same(failure, observed);
+        fail = false;
+        theme.Signal(false);
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        Assert.True(refreshed);
+    });
 
     internal sealed class ThemeStub : IThemeService
     {

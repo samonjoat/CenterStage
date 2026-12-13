@@ -104,6 +104,8 @@ public class AppRule
     /// Whether automatic centering is enabled. Manual exclusion override is a separate setting.
     /// </summary>
     public bool IsEnabled { get; set; } = true;
+
+    internal AppRule Clone() => (AppRule)MemberwiseClone();
 }
 
 /// <summary>
@@ -252,45 +254,10 @@ public class AppSettings
     /// </summary>
     public AppSettings Clone()
     {
-        return new AppSettings
-        {
-            Revision = Revision,
-            SchemaVersion = SchemaVersion,
-            HotkeyTimeout = HotkeyTimeout,
-            Hotkey = Hotkey,
-            HotkeyPressCount = HotkeyPressCount,
-            IsEnabled = IsEnabled,
-            AutoCenterNewWindows = AutoCenterNewWindows,
-            AutoCenterSensitivity = AutoCenterSensitivity,
-            DiagnosticsVerbose = DiagnosticsVerbose,
-            PatientDetectionMaxWatchMs = PatientDetectionMaxWatchMs,
-            PatientDetectionInitialPollMs = PatientDetectionInitialPollMs,
-            PatientDetectionMaxPollMs = PatientDetectionMaxPollMs,
-            PlacementTolerancePixels = PlacementTolerancePixels,
-            PlacementTolerancePercent = PlacementTolerancePercent,
-            MaxPlacementsPerKey = MaxPlacementsPerKey,
-            GlobalMaxPlacements = GlobalMaxPlacements,
-            PerAppRules = PerAppRules.Select(r => new AppRule 
-            { 
-                ProcessName = r.ProcessName, 
-                MinWidth = r.MinWidth, 
-                MinHeight = r.MinHeight, 
-                CooldownMsAfterCreate = r.CooldownMsAfterCreate, 
-                AllowDialogs = r.AllowDialogs, 
-                IsEnabled = r.IsEnabled 
-            }).ToList(),
-#pragma warning disable CS0618 // Type or member is obsolete
-            ExcludedApplications = new List<string>(ExcludedApplications),
-#pragma warning restore CS0618 // Type or member is obsolete
-            StartWithWindows = StartWithWindows,
-            OpenWindowOnStartup = OpenWindowOnStartup,
-            MinimizeToTray = MinimizeToTray,
-            ShowNotifications = ShowNotifications,
-            AllowManualCenteringOfExcludedApps = AllowManualCenteringOfExcludedApps,
-            LogLevel = LogLevel,
-            IsSidebarCollapsed = IsSidebarCollapsed,
-            Theme = Theme
-        };
+        var copy = (AppSettings)MemberwiseClone();
+        copy.PerAppRules = PerAppRules.Select(r => r.Clone()).ToList();
+        copy.ExcludedApplications = [.. ExcludedApplications];
+        return copy;
     }
 
     /// <summary>
@@ -305,31 +272,27 @@ public class AppSettings
         if (!Enum.IsDefined(Theme)) errors.Add("Invalid theme mode");
         if (!Enum.IsDefined(LogLevel)) errors.Add("Invalid log level");
         if (!Enum.IsDefined(AutoCenterSensitivity)) errors.Add("Invalid sensitivity");
-        if (PatientDetectionMaxWatchMs < 100 || PatientDetectionMaxWatchMs > 60000)
+        if (PatientDetectionMaxWatchMs is < 100 or > 60000)
             errors.Add("Watch duration must be between 100 and 60000ms");
         if (PatientDetectionInitialPollMs < 1 || PatientDetectionMaxPollMs < PatientDetectionInitialPollMs ||
             PatientDetectionMaxPollMs > PatientDetectionMaxWatchMs)
             errors.Add("Poll intervals must be positive, ordered, and within the watch duration");
-        if (PlacementTolerancePixels < 0 || PlacementTolerancePixels > 1000 ||
-            !double.IsFinite(PlacementTolerancePercent) || PlacementTolerancePercent < 0 || PlacementTolerancePercent > 1)
+        if (PlacementTolerancePixels is < 0 or > 1000 ||
+            !double.IsFinite(PlacementTolerancePercent) || PlacementTolerancePercent is < 0 or > 1)
             errors.Add("Invalid placement tolerance");
-        if (MaxPlacementsPerKey < 1 || MaxPlacementsPerKey > 1000 ||
+        if (MaxPlacementsPerKey is < 1 or > 1000 ||
             GlobalMaxPlacements < MaxPlacementsPerKey || GlobalMaxPlacements > 10000)
             errors.Add("Invalid placement limits");
-#pragma warning disable CS0618
         if (ExcludedApplications == null || ExcludedApplications.Count > 1000 ||
             ExcludedApplications.Any(string.IsNullOrWhiteSpace))
             errors.Add("Exclusions must be a non-null list of up to 1000 application names");
         else if (ExcludedApplications.Any(name => !ApplicationName.IsValid(name)))
             errors.Add("Exclusions must contain executable names, not paths or patterns");
-#pragma warning restore CS0618
         if (PerAppRules == null || PerAppRules.Count > 1000)
             errors.Add("Application rules must be a non-null list of up to 1000 rules");
-
         if (HotkeyTimeout < TimeSpan.FromMilliseconds(1) || HotkeyTimeout > TimeSpan.FromSeconds(2))
             errors.Add("HotkeyTimeout must be between 1ms and 2000ms");
-
-        if (HotkeyPressCount < 2 || HotkeyPressCount > 5)
+        if (HotkeyPressCount is < 2 or > 5)
             errors.Add("HotkeyPressCount must be between 2 and 5");
 
         // Validate PerAppRules
@@ -343,11 +306,11 @@ public class AppSettings
                     errors.Add("AppRule ProcessName must be an executable name, not a path or pattern");
                 else if (!names.Add(ApplicationName.Normalize(rule.ProcessName)))
                     errors.Add("Application rules must have unique executable names");
-                if (rule.MinWidth < 50 || rule.MinWidth > 2000)
+                if (rule.MinWidth is < 50 or > 2000)
                     errors.Add($"AppRule MinWidth for {rule.ProcessName} must be between 50 and 2000");
-                if (rule.MinHeight < 30 || rule.MinHeight > 1500)
+                if (rule.MinHeight is < 30 or > 1500)
                     errors.Add($"AppRule MinHeight for {rule.ProcessName} must be between 30 and 1500");
-                if (rule.CooldownMsAfterCreate < 0 || rule.CooldownMsAfterCreate > 5000)
+                if (rule.CooldownMsAfterCreate is < 0 or > 5000)
                     errors.Add($"AppRule CooldownMsAfterCreate for {rule.ProcessName} must be between 0 and 5000ms");
             }
         }

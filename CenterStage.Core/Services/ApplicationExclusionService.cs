@@ -1,11 +1,10 @@
-using CenterStage.Core.Native;
 using CenterStage.Core.Settings;
 using Microsoft.Extensions.Logging;
 
 namespace CenterStage.Core.Services;
 
 /// <summary>User exclusions only. Immutable shell eligibility belongs to WindowDetectionService.</summary>
-public sealed class ApplicationExclusionService : IApplicationExclusionService
+public sealed class ApplicationExclusionService
 {
     private readonly object _gate = new();
     private readonly HashSet<string> _exclusions = new(StringComparer.OrdinalIgnoreCase);
@@ -18,8 +17,6 @@ public sealed class ApplicationExclusionService : IApplicationExclusionService
         lock (_gate) return _exclusions.Contains(ApplicationName.Normalize(processName));
     }
 
-    public bool IsWindowExcluded(IntPtr windowHandle) => IsExcluded(NativeMethods.GetProcessName(windowHandle));
-
     public void SetExclusions(IEnumerable<string>? exclusions)
     {
         var names = (exclusions ?? Array.Empty<string>()).Where(name => !string.IsNullOrWhiteSpace(name))
@@ -29,7 +26,6 @@ public sealed class ApplicationExclusionService : IApplicationExclusionService
         _logger?.LogDebug("Exclusions updated: {Count} applications", count);
     }
 
-    public IReadOnlyList<string> GetExclusions() { lock (_gate) return _exclusions.ToArray(); }
     public void AddExclusion(string processName)
     {
         if (string.IsNullOrWhiteSpace(processName)) return;

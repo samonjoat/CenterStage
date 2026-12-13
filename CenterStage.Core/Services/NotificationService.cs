@@ -1,5 +1,3 @@
-using System;
-using System.IO;
 using System.Windows.Forms;
 using Microsoft.Extensions.Logging;
 
@@ -13,86 +11,36 @@ public class NotificationService : INotificationService
     private readonly ILogger<NotificationService>? _logger;
     private NotifyIcon? _notifyIcon;
 
-    public bool NotificationsEnabled { get; set; } = true;
+    public NotificationService(ILogger<NotificationService>? logger = null) => _logger = logger;
 
-    public NotificationService(ILogger<NotificationService>? logger = null)
-    {
-        _logger = logger;
-    }
-
-    public void SetNotifyIcon(NotifyIcon? notifyIcon)
-    {
-        _notifyIcon = notifyIcon;
-    }
+    public void SetNotifyIcon(NotifyIcon? notifyIcon) => _notifyIcon = notifyIcon;
 
     public void ShowCenteringSucceededNotification(string processName, bool isManual)
     {
-        if (_notifyIcon == null)
-        {
-            _logger?.LogDebug("NotifyIcon is null - cannot show notification");
-            return;
-        }
-
-        try
-        {
-            var appName = Settings.ApplicationName.DisplayName(processName);
-            var title = $"{appName} - Window Centered";
-            var message = isManual ? "Window manually centered" : "Window auto-centered";
-            
-            _notifyIcon.ShowBalloonTip(2000, title, message, ToolTipIcon.Info);
-            _logger?.LogDebug("Showed centering notification (App: {AppName}, Manual: {IsManual})", appName, isManual);
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Error showing window centered notification");
-        }
+        var appName = Settings.ApplicationName.DisplayName(processName);
+        ShowBalloon(2000, $"{appName} - Window Centered",
+            isManual ? "Window manually centered" : "Window auto-centered", ToolTipIcon.Info, "window centered");
     }
 
     public void ShowCenteringFailedNotification(string processName, string reason)
     {
-        if (_notifyIcon == null)
-        {
-            _logger?.LogDebug("NotifyIcon is null - cannot show failure notification");
-            return;
-        }
-
-        try
-        {
-            var appName = Settings.ApplicationName.DisplayName(processName);
-            var title = $"{appName} - Center Failed";
-            var message = $"Unable to center window: {reason}";
-            
-            _notifyIcon.ShowBalloonTip(3000, title, message, ToolTipIcon.Warning);
-            _logger?.LogDebug("Showed centering failure notification (App: {AppName}, Reason: {Reason})", appName, reason);
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Error showing centering failed notification");
-        }
+        var appName = Settings.ApplicationName.DisplayName(processName);
+        ShowBalloon(3000, $"{appName} - Center Failed",
+            $"Unable to center window: {reason}", ToolTipIcon.Warning, "centering failed");
     }
 
-    public void ShowApplicationStateNotification(bool isStarting)
+    private void ShowBalloon(int timeoutMs, string title, string message, ToolTipIcon icon, string kind)
     {
         if (_notifyIcon == null)
         {
-            _logger?.LogDebug("NotifyIcon is null - cannot show application state notification");
+            _logger?.LogDebug("NotifyIcon is null - cannot show {Kind} notification", kind);
             return;
         }
-
         try
         {
-            var title = isStarting ? "CenterStage Started" : "CenterStage Stopped";
-            var message = isStarting 
-                ? "Press Shift+Shift+Shift to center windows" 
-                : "Window centering is now disabled";
-            
-            var icon = isStarting ? ToolTipIcon.Info : ToolTipIcon.None;
-            _notifyIcon.ShowBalloonTip(2000, title, message, icon);
-            _logger?.LogDebug("Showed application state notification: {IsStarting}", isStarting);
+            _notifyIcon.ShowBalloonTip(timeoutMs, title, message, icon);
+            _logger?.LogDebug("Showed {Kind} notification: {Title}", kind, title);
         }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Error showing application state notification");
-        }
+        catch (Exception ex) { _logger?.LogError(ex, "Error showing {Kind} notification", kind); }
     }
 }
