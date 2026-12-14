@@ -168,19 +168,18 @@ public sealed class SettingsService : ISettingsService
         }
         try
         {
-            using var stream = new FileStream(SettingsPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            if (stream.Length > MaximumBytes) return;
-            var latest = JsonSerializer.Deserialize<AppSettings>(stream, _jsonOptions);
-            if (latest == null || latest.Revision == Guid.Empty || latest.Revision == _current!.Revision) return;
-            NormalizeLegacySettings(latest);
-            Validate(latest);
+            // Even unchanged revisions must be safe to rotate into the backup on the next save.
+            var latest = ReadValidatedSettings(SettingsPath);
+            _preserveBackup = false;
+            if (latest.Revision == Guid.Empty || latest.Revision == _current!.Revision) return;
             ReadStartupState(latest);
             _current = latest;
-            _preserveBackup = false;
             _notifications.Enqueue(latest.Clone());
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException or JsonException or ArgumentException)
-        { /* Missing, manually edited or damaged files cannot displace the last valid in-memory state. */ }
+        {
+            _preserveBackup = true;
+        }
     }
 
     private void PublishNotifications()
@@ -206,6 +205,18 @@ public sealed class SettingsService : ISettingsService
         }
     }
 
+    private AppSettings ReadValidatedSettings(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        if (stream.Length > MaximumBytes)
+            throw new JsonException("Settings file exceeds the 1 MiB limit.");
+        var settings = JsonSerializer.Deserialize<AppSettings>(stream, _jsonOptions)
+            ?? throw new JsonException("Settings cannot be null.");
+        NormalizeLegacySettings(settings);
+        Validate(settings);
+        return settings;
+    }
+
     private AppSettings LoadInitialSettings()
     {
         AppSettings? settings = null;
@@ -216,13 +227,7 @@ public sealed class SettingsService : ISettingsService
         {
             try
             {
-                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-                if (stream.Length > MaximumBytes)
-                    throw new JsonException("Settings file exceeds the 1 MiB limit.");
-                settings = JsonSerializer.Deserialize<AppSettings>(stream, _jsonOptions)
-                    ?? throw new JsonException("Settings cannot be null.");
-                NormalizeLegacySettings(settings);
-                Validate(settings);
+                settings = ReadValidatedSettings(path);
                 _preserveBackup = path != SettingsPath;
                 break;
             }
