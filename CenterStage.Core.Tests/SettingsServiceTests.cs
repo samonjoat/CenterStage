@@ -204,6 +204,38 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Empty(Directory.GetFiles(_directory, "*.tmp"));
     }
 
+    [Theory]
+    [InlineData("partial")]
+    [InlineData("null")]
+    [InlineData("oversized")]
+    [InlineData("invalid same revision")]
+    [InlineData("invalid without revision")]
+    public void DamageAfterLoad_NextSaveKeepsRecoverableBackup(string damage)
+    {
+        using var service = Create();
+        service.UpdateSettings(s => s.ExcludedApplications.Add("fixture.exe"));
+        var current = service.UpdateSettings(s => s.ShowNotifications = true);
+        var backup = File.ReadAllText(SettingsPath + ".bak");
+        File.WriteAllText(SettingsPath, damage switch
+        {
+            "partial" => "{",
+            "null" => "null",
+            "oversized" => "{}".PadRight(1048577),
+            "invalid same revision" => JsonSerializer.Serialize(new { revision = current.Revision, hotkey = "invalid" }),
+            "invalid without revision" => "{\"hotkey\":\"invalid\"}",
+            _ => throw new ArgumentOutOfRangeException(nameof(damage))
+        });
+
+        service.UpdateSettings(s => s.IsEnabled = false);
+        Assert.Equal(backup, File.ReadAllText(SettingsPath + ".bak"));
+        using var reopened = Create();
+        Assert.False(reopened.LoadSettings().IsEnabled);
+        Assert.True(reopened.LoadSettings().ShowNotifications);
+        File.WriteAllText(SettingsPath, "{");
+        using var recovered = Create();
+        Assert.Contains("fixture.exe", recovered.LoadSettings().ExcludedApplications);
+    }
+
     [Fact]
     public void CorruptingFileAfterLoad_DoesNotReplaceKnownGoodMemoryWithEnabledDefaults()
     {
