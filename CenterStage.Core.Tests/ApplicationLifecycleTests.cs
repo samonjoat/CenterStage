@@ -107,30 +107,34 @@ public sealed class ApplicationLifecycleTests : IDisposable
     {
         var token = TestContext.Current.CancellationToken;
         using var settings = CreateSettings();
-        using var release = new ManualResetEventSlim();
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var centering = new Centering { Action = () =>
-        {
-            entered.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(5), token)) throw new TimeoutException();
-        } };
+        var centering = new Centering();
         var monitor = new MonitorFake();
         using var app = Create(settings, new Keyboard(), new Hotkeys(), centering, monitor);
         Assert.True(app.Start());
-        var producer = Task.Run(() => monitor.Emit(new IntPtr(1), new IntPtr(2)), token);
-        try
+        Task? stopped = null;
+        var observedDrain = false;
+        centering.Action = () =>
         {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
-            var stopped = Task.Run(app.Stop, token);
-            Assert.NotSame(stopped, await Task.WhenAny(stopped, Task.Delay(40, token)));
-            release.Set();
-            await Task.WhenAll(stopped, producer).WaitAsync(TimeSpan.FromSeconds(5), token);
-            Assert.False(app.IsRunning);
-            Assert.False(monitor.IsMonitoring);
-            Assert.Single(centering.Calls);
-            Assert.Equal(0, centering.Disposals);
-        }
-        finally { release.Set(); }
+            // Keep the first operation on this stack. Only Stop needs a separate thread.
+            if (stopped != null) return;
+            Thread? stoppingThread = null;
+            monitor.OnWaitForIdle = () => Volatile.Write(ref stoppingThread, Thread.CurrentThread);
+            stopped = Task.Factory.StartNew(app.Stop, token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            // The fake monitor never blocks and there is no manual work. After WaitForIdle
+            // the only outstanding operation Stop has to wait for is this callback.
+            observedDrain = SpinWait.SpinUntil(() => stopped.IsCompleted ||
+                (Volatile.Read(ref stoppingThread) is { } thread &&
+                 (thread.ThreadState & ThreadState.WaitSleepJoin) != 0), TimeSpan.FromSeconds(5)) && !stopped.IsCompleted;
+        };
+
+        monitor.Emit(new IntPtr(1), new IntPtr(2));
+        Assert.NotNull(stopped);
+        await stopped.WaitAsync(TimeSpan.FromSeconds(5), token);
+        Assert.True(observedDrain, "Stop must wait for the active centering callback before returning.");
+        Assert.False(app.IsRunning);
+        Assert.False(monitor.IsMonitoring);
+        Assert.Single(centering.Calls);
+        Assert.Equal(0, centering.Disposals);
     }
 
     [Fact]
@@ -598,7 +602,8 @@ public sealed class ApplicationLifecycleTests : IDisposable
         public void Emit(params IntPtr[] handles) => _handlers?.Invoke(this, handles.ToList());
         public void StartMonitoring() { Starts++; IsMonitoring = true; }
         public void StopMonitoring() => IsMonitoring = false;
-        public void WaitForIdle() { }
+        public Action? OnWaitForIdle { get; set; }
+        public void WaitForIdle() => OnWaitForIdle?.Invoke();
         public void Dispose() => Disposals++;
     }
 
