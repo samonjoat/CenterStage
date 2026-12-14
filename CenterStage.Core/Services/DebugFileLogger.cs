@@ -55,7 +55,8 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
             {
                 Directory.CreateDirectory(_options.DirectoryPath);
                 var path = Path.Combine(_options.DirectoryPath,
-                    $"debug_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Guid.NewGuid():N}.log");
+                    string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                        $"debug_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Guid.NewGuid():N}.log"));
                 // Existence of this kernel object protects the session across close/reopen during rotation.
                 var lease = new Mutex(false, LeaseName(path), Settings.ProfileTransaction.UserAcrossSessions);
                 StreamWriter writer;
