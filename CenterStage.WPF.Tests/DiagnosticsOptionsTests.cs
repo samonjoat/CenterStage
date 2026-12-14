@@ -258,6 +258,45 @@ public sealed class DiagnosticsOptionsTests : IDisposable
         }, 640, 620);
     });
 
+    private sealed class HeldContinuation : SynchronizationContext
+    {
+        internal TaskCompletionSource<Action> Posted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override void Post(SendOrPostCallback d, object? state) => Posted.SetResult(() => d(state));
+    }
+
+    [Fact]
+    public Task LateInitialLoadCannotConsumeLoggingChangeFailure() => RunAsync(async () =>
+    {
+        var logger = CreateToggleLogger(Dispatcher.CurrentDispatcher, out _, shouldFail: () => true);
+        var page = new DebugLogsPage(logger, null);
+        var held = new HeldContinuation();
+        SynchronizationContext? previous = null;
+        // Hold the continuation of the initial page load, not the background read itself.
+        page.DataContextChanged += (_, e) =>
+        {
+            if (e.NewValue is not DebugLogViewModel) return;
+            previous = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(held);
+        };
+        page.Loaded += (_, _) => SynchronizationContext.SetSynchronizationContext(previous);
+        await ShowInWindowAsync(page, async p =>
+        {
+            var finishInitialLoad = await held.Posted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var viewer = Assert.IsType<DebugLogViewModel>(p.DataContext);
+            var released = false;
+            viewer.PropertyChanged += (_, _) =>
+            {
+                if (released || viewer.Status != "Loading log snapshot...") return;
+                released = true;
+                finishInitialLoad();
+            };
+            Assert.IsType<ToggleButton>(p.FindName("FileLoggingSwitch")).IsChecked = true;
+            await p.PendingFileLoggingChange;
+            Assert.True(released);
+            Assert.Equal("File logging was not changed: fixture failure", viewer.Status);
+        });
+    });
+
     [Fact]
     public Task FileLoggingStatusNameFollowsRetry() => RunAsync(async () =>
     {
