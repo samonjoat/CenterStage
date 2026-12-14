@@ -119,6 +119,8 @@ public sealed class StatisticsStore
                 if (ex is IOException or UnauthorizedAccessException) return null;
             }
         }
+        // No validated primary: a restored file from before the reset must not become a backup.
+        _preserveBackup = true;
         return _lastError == null ? new CenteringStatistics { ResetId = resetId } : null;
     }
 
@@ -229,15 +231,14 @@ public sealed class StatisticsStore
     {
         ArgumentNullException.ThrowIfNull(stats);
         using var transaction = ProfileTransaction.Acquire(_statsPath);
-        var marker = ReadResetMarker();
-        if (marker.Pending) FinishReset(marker.Id);
-        if (marker.Id == Guid.Empty && ReadHistoryUnderTransaction() == null)
+        var latest = ReadHistoryUnderTransaction();
+        if (latest == null)
             throw new IOException("Cannot replace unresolved statistics: " + LastError);
-        if (stats.ResetId != marker.Id)
+        if (stats.ResetId != latest.ResetId)
             throw new InvalidOperationException("Statistics were reset. Reload the current history before saving.");
         Validate(stats);
         var snapshot = stats.Clone();
-        snapshot.ResetId = marker.Id;
+        snapshot.ResetId = latest.ResetId;
         snapshot.Revision = Guid.NewGuid();
         WriteStats(snapshot);
     }
