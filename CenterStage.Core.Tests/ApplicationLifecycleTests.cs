@@ -403,7 +403,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         using var settings = CreateSettings();
         var hotkeys = new Hotkeys();
         var centering = new Centering();
-        using var app = Create(settings, new Keyboard(), hotkeys, centering, new MonitorFake(), clock: new ManualClock(2001));
+        using var app = Create(settings, new Keyboard(), hotkeys, centering, new MonitorFake());
         centering.Action = dispose ? app.Dispose : app.Stop;
         Assert.True(app.Start()); hotkeys.Trigger();
         await app.ManualIdle.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -421,7 +421,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         var hotkeys = new Hotkeys();
         var centering = new Centering();
         using var app = Create(settings, new Keyboard(), hotkeys, centering, new MonitorFake(),
-            clock: new ManualClock(ageMs + 1));
+            clock: new ManualClock(ageMs));
         Assert.True(app.Start());
         hotkeys.Trigger();
         await app.ManualIdle.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -430,6 +430,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         else Assert.Empty(centering.Calls);
     }
 
+    // Keep requests fresh unless the test advances time between enqueue and execution.
     private sealed class ManualClock(long stepMs = 0) : TimeProvider
     {
         private long _time;
