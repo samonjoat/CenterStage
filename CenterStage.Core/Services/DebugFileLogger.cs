@@ -115,11 +115,8 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
 
     public ILogger CreateLogger(string categoryName) => new SessionLogger(this, categoryName);
 
-    private void Enqueue(LogLevel level, string category, string message, Exception? exception)
+    private void Enqueue(Session session, LogLevel level, string category, string message, Exception? exception)
     {
-        Session? session;
-        lock (_gate) session = _session;
-        if (session == null) return;
         var entry = string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] [{category}] {message}");
         if (exception != null) entry += Environment.NewLine + exception;
@@ -284,7 +281,11 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
         public void Log<TState>(LogLevel level, EventId eventId, TState state,
             Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            if (IsEnabled(level)) owner.Enqueue(level, category, formatter(state, exception), exception);
+            if (level is < LogLevel.Trace or >= LogLevel.None) return;
+            // Formatting can outlive a session. Never redirect its output to a replacement queue.
+            Session? session;
+            lock (owner._gate) session = owner._session;
+            if (session != null) owner.Enqueue(session, level, category, formatter(state, exception), exception);
         }
     }
 }

@@ -50,6 +50,31 @@ public sealed class DebugFileLoggerTests : IDisposable
     }
 
     [Fact]
+    public void RestartDuringFormattingDoesNotCarryAnOldMessageIntoTheNewSession()
+    {
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var service = CreateService(factory);
+        var logger = factory.CreateLogger("fixture");
+        var first = Assert.IsType<string>(service.EnableDebugLogging());
+        logger.LogInformation("first session");
+        logger.Log(LogLevel.Information, new EventId(1), "old message", null, (message, _) =>
+        {
+            service.DisableDebugLogging();
+            service.EnableDebugLogging();
+            return message;
+        });
+        var next = Assert.IsType<string>(service.GetCurrentLogFilePath());
+        logger.LogInformation("new session");
+        service.DisableDebugLogging();
+
+        Assert.NotEqual(first, next);
+        Assert.Contains("first session", File.ReadAllText(first));
+        var content = File.ReadAllText(next);
+        Assert.Contains("new session", content);
+        Assert.DoesNotContain("old message", content);
+    }
+
+    [Fact]
     public void StopAndRestart_CachedLoggerWritesOnlyToTheCurrentSession()
     {
         using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
