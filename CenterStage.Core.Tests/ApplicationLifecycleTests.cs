@@ -22,7 +22,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         Func<IntPtr, ManualWindowTarget?>? capture = null, TimeProvider? clock = null) => new(keyboard, hotkeys, centering, settings,
             new ApplicationExclusionService(), monitor, NullLogger<CenterStageApplication>.Instance,
             foreground ?? (() => new IntPtr(1)),
-            capture ?? (window => new(new(window, 1, 1), new Rectangle(100, 100, 500, 400))), clock);
+            capture ?? (window => new(new(window, 1, 1), new Rectangle(100, 100, 500, 400))), clock ?? new ManualClock());
 
     [Fact]
     public async Task FailedStart_UnsubscribesInput_AndRetryDoesNotDuplicateCallbacks()
@@ -412,11 +412,30 @@ public sealed class ApplicationLifecycleTests : IDisposable
         Assert.Single(centering.Calls);
     }
 
-    private sealed class ManualClock : TimeProvider
+    [Theory]
+    [InlineData(2000, true)]
+    [InlineData(2001, false)]
+    public async Task ManualRequestAge_OnlyDiscardsWorkBeyondTwoSeconds(int ageMs, bool shouldRun)
+    {
+        using var settings = CreateSettings();
+        var hotkeys = new Hotkeys();
+        var centering = new Centering();
+        using var app = Create(settings, new Keyboard(), hotkeys, centering, new MonitorFake(),
+            clock: new ManualClock(ageMs));
+        Assert.True(app.Start());
+        hotkeys.Trigger();
+        await app.ManualIdle.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        if (shouldRun) Assert.True(Assert.Single(centering.Calls).Manual);
+        else Assert.Empty(centering.Calls);
+    }
+
+    // Keep requests fresh unless the test advances time between enqueue and execution.
+    private sealed class ManualClock(long stepMs = 0) : TimeProvider
     {
         private long _time;
         public override long TimestampFrequency => 1000;
-        public override long GetTimestamp() => Interlocked.Read(ref _time);
+        public override long GetTimestamp() => Interlocked.Add(ref _time, stepMs);
         public void Advance(long milliseconds) => Interlocked.Add(ref _time, milliseconds);
     }
 
@@ -436,7 +455,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         services.AddSingleton<CenterStageApplication>(sp => new CenterStageApplication(
             sp.GetRequiredService<IKeyboardHook>(), sp.GetRequiredService<IHotkeyDetector>(), sp.GetRequiredService<ICenteringService>(),
             settings, new ApplicationExclusionService(), sp.GetRequiredService<IWindowMonitor>(), NullLogger<CenterStageApplication>.Instance,
-            () => new IntPtr(1), window => new(new(window, 1, 1), new Rectangle(100, 100, 500, 400))));
+            () => new IntPtr(1), window => new(new(window, 1, 1), new Rectangle(100, 100, 500, 400)), new ManualClock()));
         using var provider = services.BuildServiceProvider();
         var app = CenterStageApplication.FromOwnedProvider(provider);
         var disposedInsideOperation = -1;
@@ -469,7 +488,7 @@ public sealed class ApplicationLifecycleTests : IDisposable
         using var app = new CenterStageApplication(new Keyboard(), detector, centering, settings,
             new ApplicationExclusionService(), new MonitorFake(), logger,
             () => { capturedOn = Environment.CurrentManagedThreadId; return new IntPtr(1); },
-            window => new(new(window, 1, 1), new Rectangle(100, 100, 500, 400)));
+            window => new(new(window, 1, 1), new Rectangle(100, 100, 500, 400)), new ManualClock());
         Assert.True(app.Start());
         for (var press = 0; press < 3; press++)
         {
