@@ -39,6 +39,28 @@ public sealed class StatisticsStoreTests : IDisposable
         Assert.Null(store.LastError);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SavingAfterResetNeverPromotesRestoredPreResetHistoryToBackup(bool fullSnapshot)
+    {
+        var store = CreateStore();
+        store.SaveStats(new CenteringStatistics { TotalCenteringAttempts = 9 });
+        var stale = File.ReadAllBytes(StatsPath);
+        var id = store.ResetHistory();
+        File.WriteAllBytes(StatsPath, stale);
+
+        var activity = new CenteringStatistics { ResetId = id, TotalCenteringAttempts = 1 };
+        if (fullSnapshot) store.SaveStats(activity);
+        else store.ApplyChanges(activity, out _);
+
+        Assert.Equal(1, CreateStore().LoadStats().TotalCenteringAttempts);
+        Assert.False(File.Exists(StatsPath + ".bak"));
+        store.SaveStats(new CenteringStatistics { ResetId = id, TotalCenteringAttempts = 2 });
+        File.Delete(StatsPath);
+        Assert.Equal(1, CreateStore().LoadStats().TotalCenteringAttempts);
+    }
+
     [Fact]
     public void ImpossibleCounts_UseValidLegacyBackup()
     {
