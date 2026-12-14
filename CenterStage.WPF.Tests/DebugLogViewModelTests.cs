@@ -234,6 +234,39 @@ public sealed class DebugLogViewModelTests
     });
 
     [Fact]
+    public Task FailedClearHonorsFilterChangesWhenTheWriterStops() => RunAsync(async token =>
+    {
+        using var dir = new TempDir(create: true);
+        var path = dir.File("failed-clear.log");
+        await File.WriteAllTextAsync(path, DebugLogReaderTests.Entry("Information", "old detail"), token);
+        var logger = Logger(path);
+        using var model = new DebugLogViewModel(logger, Dispatcher.CurrentDispatcher);
+        await model.RefreshAsync().WaitAsync(Timeout, token);
+        Assert.Contains("old detail", model.Content);
+        var entered = Signal();
+        using var release = new ManualResetEventSlim();
+        logger.OnClear = () =>
+        {
+            entered.TrySetResult();
+            if (!release.Wait(Timeout)) throw new TimeoutException();
+            logger.CurrentPath = null;
+            return new(DebugLogClearStatus.Failed, Error: "fixture clear denied");
+        };
+        var clear = model.ClearAsync();
+        try
+        {
+            await entered.Task.WaitAsync(Timeout, token);
+            await model.SelectLevel("Error");
+        }
+        finally { release.Set(); }
+        await clear.WaitAsync(Timeout, token);
+        Assert.Contains("fixture clear denied", model.Status);
+        Assert.Empty(model.Rows);
+        Assert.DoesNotContain("old detail", model.Content);
+        Assert.False(model.CanCopy);
+    });
+
+    [Fact]
     public Task StaleClearCannotEraseTheNextSession() => RunAsync(async () =>
     {
         var logger = Logger();
