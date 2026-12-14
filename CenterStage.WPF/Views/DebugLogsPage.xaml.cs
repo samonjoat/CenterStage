@@ -48,11 +48,13 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
 
     private async Task LoadLogAsync(DebugLogViewModel viewer)
     {
+        // A late page load must not consume a newer toggle's error, even if the text repeats.
+        var error = _changeError;
         await viewer.SelectLevel((LogLevelFilter.SelectedItem as ComboBoxItem)?.Content?.ToString());
-        if (_changeError != null && viewer == _viewer && IsLoaded)
+        if (error != null && ReferenceEquals(error, _changeError) && viewer == _viewer && IsLoaded)
         {
-            viewer.ReportAction(_changeError);
             _changeError = null;
+            viewer.ReportAction(error);
         }
     }
 
