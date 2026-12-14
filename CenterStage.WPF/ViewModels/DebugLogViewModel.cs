@@ -136,6 +136,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                             _path = request.Path; _content = ""; Rows = []; EmptyMessage = "";
                             CanOpenFolder = folderExists;
                             _status = "Could not load log: " + ex.Message;
+                            if (!string.IsNullOrEmpty(request.Note)) _status = request.Note + " " + _status;
                             OnPropertyChanged(null);
                         }).Task.ConfigureAwait(false);
                     }
@@ -165,6 +166,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
             await RefreshAsync("Log changed. Review it before clearing.");
             return;
         }
+        var originalFilter = _filter;
         _clearing = true;
         Interlocked.Increment(ref _version);
         _status = "Clearing current log...";
@@ -185,8 +187,14 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
         }
         else
         {
-            _status = result.Status == DebugLogClearStatus.Inactive ? "No active log file to clear" :
+            var failure = result.Status == DebugLogClearStatus.Inactive ? "No active log file to clear" :
                 "Could not clear log: " + result.Error;
+            if (_filter != originalFilter || !IsCurrentSession)
+            {
+                await RefreshAsync(failure);
+                return;
+            }
+            _status = failure;
             OnPropertyChanged(null);
         }
     }
