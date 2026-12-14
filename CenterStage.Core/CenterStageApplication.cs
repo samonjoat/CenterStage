@@ -164,7 +164,7 @@ public sealed class CenterStageApplication : IDisposable
             catch (Exception ex) { failure ??= ex; }
             _manualQueue.WaitFor(ManualIdle);
             lock (_workGate)
-                while (_activeOperations > ownDepth + 1) Monitor.Wait(_workGate);
+                while (_activeOperations > ownDepth) Monitor.Wait(_workGate);
         }
         finally
         {
