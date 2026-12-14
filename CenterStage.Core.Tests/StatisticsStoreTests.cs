@@ -17,6 +17,28 @@ public sealed class StatisticsStoreTests : IDisposable
 
     private StatisticsStore CreateStore() => new(statsPath: StatsPath);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MissingMarker_PostResetBackupBlocksLegacyHistoryRegardlessOfUtf8Preamble(bool preamble)
+    {
+        var store = CreateStore();
+        var id = store.ResetHistory();
+        var backup = StatsPath + ".bak";
+        File.WriteAllText(backup, File.ReadAllText(StatsPath), new System.Text.UTF8Encoding(preamble));
+        var saved = File.ReadAllBytes(backup);
+        File.Delete(StatsPath + ".reset");
+        File.WriteAllText(StatsPath, "{\"totalCenteringAttempts\":9}");
+
+        Assert.Equal(0, store.LoadStats().TotalCenteringAttempts);
+        Assert.NotNull(store.LastError);
+        Assert.ThrowsAny<IOException>(() => store.SaveStats(new CenteringStatistics()));
+        Assert.Equal(saved, File.ReadAllBytes(backup));
+        File.WriteAllText(StatsPath + ".reset", id.ToString("N"));
+        Assert.Equal(id, store.LoadStats().ResetId);
+        Assert.Null(store.LastError);
+    }
+
     [Fact]
     public void ImpossibleCounts_UseValidLegacyBackup()
     {

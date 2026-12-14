@@ -150,7 +150,10 @@ public sealed class StatisticsStore
             if (file.Length > MaximumBytes) throw new JsonException("Statistics exceed the storage limit.");
             Span<byte> header = stackalloc byte[160];
             int count = file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
-            var reader = new Utf8JsonReader(header[..count], count == file.Length, default);
+            // Match the stream deserializer when a restored snapshot includes a UTF-8 BOM.
+            var preamble = System.Text.Encoding.UTF8.Preamble;
+            var offset = header[..count].StartsWith(preamble) ? preamble.Length : 0;
+            var reader = new Utf8JsonReader(header[offset..count], count == file.Length, default);
             if (reader.Read() && reader.TokenType == JsonTokenType.StartObject && reader.Read() &&
                 reader.TokenType == JsonTokenType.PropertyName && reader.ValueTextEquals("resetId") &&
                 reader.Read() && reader.TokenType == JsonTokenType.String && reader.TryGetGuid(out var id))
