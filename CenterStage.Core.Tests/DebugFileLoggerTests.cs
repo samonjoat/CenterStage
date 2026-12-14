@@ -158,6 +158,29 @@ public sealed class DebugFileLoggerTests : IDisposable
     }
 
     [Fact]
+    public void RetentionRecognizesSessionsWithHebrewCalendar()
+    {
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            var culture = new System.Globalization.CultureInfo("he-IL", false);
+            culture.DateTimeFormat.Calendar = new System.Globalization.HebrewCalendar();
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+            using var factory = LoggerFactory.Create(_ => { });
+            using var service = CreateService(factory, retained: 1);
+            var first = Assert.IsType<string>(service.EnableDebugLogging());
+            service.DisableDebugLogging();
+            var second = Assert.IsType<string>(service.EnableDebugLogging());
+            service.DisableDebugLogging();
+
+            Assert.False(File.Exists(first));
+            Assert.True(File.Exists(second));
+            Assert.Null(service.LastError);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = previous; }
+    }
+
+    [Fact]
     public void Retention_AppliesAcrossSessions_AndLeavesUnrelatedFilesAlone()
     {
         Directory.CreateDirectory(_directory);
