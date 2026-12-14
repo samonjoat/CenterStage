@@ -233,8 +233,10 @@ public sealed class DebugLogViewModelTests
         Assert.True(model.CanClear);
     });
 
-    [Fact]
-    public Task FailedClearHonorsFilterChangesWhenTheWriterStops() => RunAsync(async token =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task FailedClearHonorsFilterChanges(bool writerStops) => RunAsync(async token =>
     {
         using var dir = new TempDir(create: true);
         var path = dir.File("failed-clear.log");
@@ -249,7 +251,7 @@ public sealed class DebugLogViewModelTests
         {
             entered.TrySetResult();
             if (!release.Wait(Timeout)) throw new TimeoutException();
-            logger.CurrentPath = null;
+            if (writerStops) logger.CurrentPath = null;
             return new(DebugLogClearStatus.Failed, Error: "fixture clear denied");
         };
         var clear = model.ClearAsync();
