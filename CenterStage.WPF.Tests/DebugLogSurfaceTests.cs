@@ -87,6 +87,29 @@ public sealed class DebugLogSurfaceTests : IDisposable
     }
 
     [Fact]
+    public async Task RefreshReflectsWriterShutdownWithoutTogglingLogging()
+    {
+        var path = await WriteLogAsync("stopped.log", DebugLogReaderTests.Entry("Information", "before stop"));
+        var logger = new FakeDebugFileLogger(path);
+        await WithLogPageAsync(logger, async (page, model) =>
+        {
+            Assert.True(page.FileLoggingSwitch.IsChecked);
+            var previousChange = page.PendingFileLoggingChange;
+            logger.IsEnabled = false;
+            logger.LastError = "fixture write failure";
+            var refresh = LogicalChildren(page).OfType<Button>().Single(b => Equals(b.Content, "Refresh"));
+            refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await model.PendingRead.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await Idle();
+
+            Assert.Contains("Logging off", page.StatusText.Text);
+            Assert.Contains("fixture write failure", page.StatusText.Text);
+            Assert.False(page.FileLoggingSwitch.IsChecked);
+            Assert.Same(previousChange, page.PendingFileLoggingChange);
+        });
+    }
+
+    [Fact]
     public async Task RefreshButtonShowsAppendedEntry()
     {
         var token = TestContext.Current.CancellationToken;

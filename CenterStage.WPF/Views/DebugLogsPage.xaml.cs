@@ -30,6 +30,7 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
             if (_viewer != null) return;
             _logger = injectedLogger ?? (System.Windows.Application.Current as App)?.ServiceProvider?.GetService<IDebugFileLogger>();
             _viewer = new DebugLogViewModel(_logger, Dispatcher);
+            _viewer.PropertyChanged += ViewerChanged;
             _owner = Window.GetWindow(this);
             if (_owner != null) _owner.Activated += OwnerActivated;
             SyncSwitch();
@@ -40,7 +41,11 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
         {
             if (_owner != null) _owner.Activated -= OwnerActivated;
             _owner = null;
-            _viewer?.Dispose();
+            if (_viewer != null)
+            {
+                _viewer.PropertyChanged -= ViewerChanged;
+                _viewer.Dispose();
+            }
             _viewer = null;
             DataContext = null;
         };
@@ -67,6 +72,12 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
             SyncSwitch();
             _ = _viewer.RefreshAsync();
         }
+    }
+
+    private void ViewerChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        // A refresh, filter or clear can discover that the writer stopped while the page stayed active.
+        if (!_changing && string.IsNullOrEmpty(e.PropertyName)) SyncSwitch();
     }
 
     private void SyncSwitch()
