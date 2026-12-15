@@ -28,7 +28,7 @@
             <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                 <TextBox x:Name="SearchTextBox" AutomationProperties.Name="Search exclusions" Style="{StaticResource CompactTextBoxStyle}"
                          TextChanged="SearchTextBox_TextChanged" Padding="28,0,26,0"
-                         Tag="Filter excluded apps…" ToolTip="Type to search exclusions"/>
+                         Tag="Filter excluded apps…" ToolTip="Search by app name or executable, such as Visual Studio Code or code.exe"/>
                 <materialDesign:PackIcon Kind="Magnify" Foreground="{DynamicResource Text.Muted}" VerticalAlignment="Center"
                                          Margin="8,0" IsHitTestVisible="False"/>
                 <Button x:Name="ClearSearchButton" Content="×" FontSize="16" HorizontalAlignment="Right" Width="24" Height="24"

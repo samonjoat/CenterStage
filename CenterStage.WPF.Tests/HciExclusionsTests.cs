@@ -40,6 +40,30 @@ public sealed class HciExclusionsTests
     });
 
     [Fact]
+    public Task SearchFindsTheNamesUsedInStatisticsWithoutCombiningRules() => WithPage(async (page, model) =>
+    {
+        model.AddExclusion("code");
+        model.AddExclusion("pwsh");
+        model.AddExclusion("powershell");
+        await Idle();
+
+        page.SearchTextBox.Text = "  VISUAL studio  ";
+        await Idle();
+        Assert.Equal("code.exe", Assert.Single(page.ExclusionListBox.Items.Cast<string>()));
+        Assert.Equal("1 of 3 rules", page.RuleCountText.Text);
+
+        page.SearchTextBox.Text = "PowerShell";
+        await Idle();
+        Assert.Equal(new[] { "powershell.exe", "pwsh.exe" }, page.ExclusionListBox.Items.Cast<string>().Order());
+        Assert.Equal("2 of 3 rules", page.RuleCountText.Text);
+
+        page.SearchTextBox.Text = "pwsh.exe";
+        await Idle();
+        Assert.Equal("pwsh.exe", Assert.Single(page.ExclusionListBox.Items.Cast<string>()));
+        Assert.Equal(3, model.ExcludedApplications.Count);
+    });
+
+    [Fact]
     public Task RemovingOneOfTwoSearchMatchesKeepsTheVisibleCountAccurate() => WithPage(async (page, model) =>
     {
         model.AddExclusion("editor");

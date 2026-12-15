@@ -200,7 +200,9 @@ namespace CenterStage.WPF.Views;
             var searchText = SearchTextBox.Text.Trim();
             view.Filter = string.IsNullOrWhiteSpace(searchText)
                 ? null
-                : item => item is string appName && appName.Contains(searchText, StringComparison.OrdinalIgnoreCase);
+                : item => item is string appName &&
+                    (appName.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                     ApplicationName.DisplayName(appName).Contains(searchText, StringComparison.OrdinalIgnoreCase));
             UpdateRuleCount();
         }
 
