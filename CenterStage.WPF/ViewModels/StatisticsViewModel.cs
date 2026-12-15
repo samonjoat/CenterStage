@@ -113,9 +113,12 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     internal void AdoptStats(CenteringStatistics ownedStats)
     {
         if (_disposed) return;
+        var historyReset = ownedStats.ResetId != _stats.ResetId;
         _stats = ownedStats;
         _localLastCentering = GetLocalLastCentering();
-        PendingTimelineUpdate = _refresh.Update(_stats, _selectedTimePeriod, immediate: false);
+        PendingTimelineUpdate = _refresh.Update(_stats, _selectedTimePeriod, immediate: historyReset);
+        // A delayed or failed rebuild must never leave the previous history on screen.
+        if (historyReset) TimelineData.Clear();
         OnPropertyChanged(null);
     }
 
