@@ -253,6 +253,41 @@ public sealed class StatisticsViewModelTests
         Assert.All(model.TimelineData, point => Assert.Equal(0, point.Count));
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task ChangedRangeNeverShowsOldBarsWhenRefreshFails(bool midnight) => RunAsync(async token =>
+    {
+        var clock = FixtureClock();
+        var stats = new CenteringStatistics();
+        stats.CenteringEvents.Add(new CenteringEvent { Timestamp = clock.Now.UtcDateTime, WasSuccessful = true });
+        var attempts = 0;
+        using var model = new StatisticsViewModel(stats, clock, (snapshot, period, now, zone, cancellation) =>
+            ++attempts == 2 ? throw new InvalidOperationException("Fixture failure") :
+            Task.FromResult(TimelineAggregation.Build(snapshot, period, now, zone, cancellation)));
+        await model.LoadTimelineDataAsync(TimePeriod.Today).WaitAsync(Timeout, token);
+        Assert.Equal(1, model.TimelineData.Sum(point => point.Count));
+
+        if (midnight)
+        {
+            clock.Now = clock.Now.AddDays(1);
+            model.RefreshCalendar();
+        }
+        else model.SelectedTimePeriod = TimePeriod.Week;
+        var oldBars = model.TimelineData.Count;
+        await model.PendingTimelineUpdate.WaitAsync(Timeout, token);
+        Assert.NotNull(model.TimelineError);
+        Assert.Empty(model.TimelineData);
+        Assert.Equal(0, oldBars);
+        Assert.Empty(model.AxisStart);
+
+        model.SelectedTimePeriod = midnight ? TimePeriod.Today : TimePeriod.Week;
+        await model.PendingTimelineUpdate.WaitAsync(Timeout, token);
+        Assert.Null(model.TimelineError);
+        Assert.Equal(midnight ? 24 : 7, model.TimelineData.Count);
+        Assert.Equal(midnight ? 0 : 1, model.TimelineData.Sum(point => point.Count));
+    });
+
     [Fact]
     public Task SelectingCurrentPeriodRetriesOnlyAfterFailure() => RunAsync(async token =>
     {
