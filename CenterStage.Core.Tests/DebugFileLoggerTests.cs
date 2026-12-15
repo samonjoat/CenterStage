@@ -170,6 +170,29 @@ public sealed class DebugFileLoggerTests : IDisposable
     }
 
     [Fact]
+    public void RetentionKeepsTheLatestPartsWhenWriteTimesTie()
+    {
+        Directory.CreateDirectory(_directory);
+        var stem = Path.Combine(_directory, $"debug_2026-01-02_03-04-05_{Guid.NewGuid():N}");
+        var stamp = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        foreach (var suffix in new[] { ".9.log", ".10.log", ".log" })
+        {
+            File.WriteAllText(stem + suffix, suffix);
+            File.SetLastWriteTimeUtc(stem + suffix, stamp);
+        }
+
+        using var factory = LoggerFactory.Create(_ => { });
+        using var service = CreateService(factory, retained: 3);
+        Assert.NotNull(service.EnableDebugLogging());
+        service.DisableDebugLogging();
+
+        Assert.Null(service.LastError);
+        Assert.True(File.Exists(stem + ".log"));
+        Assert.True(File.Exists(stem + ".10.log"));
+        Assert.False(File.Exists(stem + ".9.log"));
+    }
+
+    [Fact]
     public void RotationAndRetention_BoundUnicodeFiles_AndKeepTheNewestEntry()
     {
         using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
