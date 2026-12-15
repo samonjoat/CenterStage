@@ -58,17 +58,32 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     public Task SelectLevel(string? name)
     {
         _dispatcher.VerifyAccess();
-        _filter = Enum.TryParse<LogLevel>(name, true, out var level) && level is >= LogLevel.Trace and < LogLevel.None
+        LogLevel? selected = Enum.TryParse<LogLevel>(name, true, out var level) && level is >= LogLevel.Trace and < LogLevel.None
             ? level : null;
+        if (selected != _filter) ClearPreview();
+        _filter = selected;
         return RefreshAsync();
+    }
+
+    private void ClearPreview()
+    {
+        _content = ""; Rows = []; EmptyMessage = "";
+        _hasVisibleEntries = _hasContent = false;
     }
 
     public Task RefreshAsync() => RefreshAsync(null);
     private Task RefreshAsync(string? note)
     {
         _dispatcher.VerifyAccess();
-        if (Volatile.Read(ref _disposed) != 0 || _clearing) return Task.CompletedTask;
-        var request = new Request(Interlocked.Increment(ref _version), _logger?.CurrentTarget, _filter,
+        if (Volatile.Read(ref _disposed) != 0) return Task.CompletedTask;
+        var target = _logger?.CurrentTarget;
+        if (target != ReviewedTarget) ClearPreview();
+        if (_clearing)
+        {
+            OnPropertyChanged(null);
+            return Task.CompletedTask;
+        }
+        var request = new Request(Interlocked.Increment(ref _version), target, _filter,
             note, new(TaskCreationOptions.RunContinuationsAsynchronously));
         _hasVisibleEntries = false;
         _hasContent = false;
@@ -133,7 +148,8 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                             if (!Current(request)) return;
                             if (!SessionMatches(request)) return;
                             ReviewedTarget = request.Target;
-                            _path = request.Path; _content = ""; Rows = []; EmptyMessage = "";
+                            _path = request.Path;
+                            ClearPreview();
                             CanOpenFolder = folderExists;
                             _status = "Could not load log: " + ex.Message;
                             if (!string.IsNullOrEmpty(request.Note)) _status = request.Note + " " + _status;
@@ -166,7 +182,6 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
             await RefreshAsync("Log changed. Review it before clearing.");
             return;
         }
-        var originalFilter = _filter;
         _clearing = true;
         Interlocked.Increment(ref _version);
         _status = "Clearing current log...";
@@ -182,14 +197,14 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
         }
         else if (result.Status == DebugLogClearStatus.Cleared)
         {
-            _content = ""; Rows = []; EmptyMessage = "";
+            ClearPreview();
             await RefreshAsync("Log clear completed.");
         }
         else
         {
             var failure = result.Status == DebugLogClearStatus.Inactive ? "No active log file to clear" :
                 "Could not clear log: " + result.Error;
-            if (_filter != originalFilter || !IsCurrentSession)
+            if (!_hasContent || !IsCurrentSession)
             {
                 await RefreshAsync(failure);
                 return;

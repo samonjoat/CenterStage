@@ -73,6 +73,35 @@ public sealed class DebugLogViewModelTests
         Assert.DoesNotContain("; 7 entries dropped", model.Status);
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task SwitchingFilterOrSessionImmediatelyHidesPreviousPreview(bool changeFilter) => RunAsync(async token =>
+    {
+        using var dir = new TempDir(create: true);
+        var logger = Logger(dir.File("first.log"));
+        await File.WriteAllLinesAsync(logger.CurrentPath!, [DebugLogReaderTests.Entry("Information", "old detail"),
+            DebugLogReaderTests.Entry("Error", "current detail")], token);
+        var next = dir.File("next.log");
+        await File.WriteAllTextAsync(next, DebugLogReaderTests.Entry("Error", "current detail"), token);
+        using var model = new DebugLogViewModel(logger, Dispatcher.CurrentDispatcher);
+        await model.RefreshAsync().WaitAsync(Timeout, token);
+        Assert.Equal(2, model.Rows.Count);
+        Assert.Contains("old detail", model.Content);
+
+        if (!changeFilter) logger.CurrentPath = next;
+        var pending = changeFilter ? model.SelectLevel("Error") : model.RefreshAsync();
+        // Publication needs the dispatcher, so inspect the loading state before yielding it.
+        Assert.Empty(model.Rows);
+        Assert.Empty(model.Content);
+        Assert.False(model.CanCopy);
+        await pending.WaitAsync(Timeout, token);
+        Assert.Single(model.Rows);
+        Assert.Contains("current detail", model.Content);
+        Assert.DoesNotContain("old detail", model.Content);
+        Assert.True(model.CanCopy);
+    });
+
     [Fact]
     public Task FilterBurst_CoalescesPendingReads_AndCannotPublishAnOlderSelection() => RunAsync(async token =>
     {
