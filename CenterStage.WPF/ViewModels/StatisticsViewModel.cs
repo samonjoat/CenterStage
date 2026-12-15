@@ -11,7 +11,7 @@ namespace CenterStage.WPF.ViewModels;
 public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
 {
     private CenteringStatistics _stats;
-    private TimePeriod? _publishedPeriod;
+
     private TimePeriod _selectedTimePeriod;
     private readonly TimeProvider _clock;
     private readonly LatestTimelineRefresh _refresh;
@@ -56,7 +56,8 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public string AxisStart => TimelineData.FirstOrDefault()?.Label ?? "";
     public string AxisMiddle => TimelineData.ElementAtOrDefault(TimelineData.Count / 2)?.Label ?? "";
     public string AxisEnd => TimelineData.LastOrDefault()?.Label ?? "";
-    public int CurrentBucket => _publishedPeriod == TimePeriod.Today ? _clock.GetLocalNow().Hour : TimelineData.Count - 1;
+    public int CurrentBucket => TimelineData.Count > 0 && _selectedTimePeriod == TimePeriod.Today
+        ? _clock.GetLocalNow().Hour : TimelineData.Count - 1;
     public int ManualCenterings => _stats.ManualCenteredWindows;
     public string SuccessRate => $"{_stats.SuccessRate:F1}%";
     public string AverageTime => $"{_stats.AverageResponseTime.TotalMilliseconds:F1} ms";
@@ -126,9 +127,12 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     {
         if (_disposed) return Task.CompletedTask;
         if (!Enum.IsDefined(period)) throw new ArgumentOutOfRangeException(nameof(period));
+        var changed = _selectedTimePeriod != period;
         _selectedTimePeriod = period;
+        PendingTimelineUpdate = _refresh.Update(_stats, period, immediate: true);
+        if (changed) ClearTimeline();
         OnPropertyChanged(nameof(SelectedTimePeriod));
-        return PendingTimelineUpdate = _refresh.Update(_stats, period, immediate: true);
+        return PendingTimelineUpdate;
     }
 
     private void CalendarTick(object? sender, EventArgs e) => RefreshCalendar();
@@ -140,17 +144,19 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         _calendarDate = now.Date; _zoneId = _clock.LocalTimeZone.Id; _zoneOffset = now.Offset;
         _localLastCentering = GetLocalLastCentering();
         _ = LoadTimelineDataAsync(_selectedTimePeriod);
+        ClearTimeline();
         OnPropertyChanged(nameof(LastCentering));
         OnPropertyChanged(nameof(LastCenteringTooltip));
     }
 
+    private void ClearTimeline()
+    {
+        TimelineData.Clear();
+        NotifyTimelineChanged();
+    }
+
     private void PublishTimeline(List<TimelineDataPoint> points)
     {
-        if (_publishedPeriod != _selectedTimePeriod)
-        {
-            TimelineData.Clear();
-            _publishedPeriod = _selectedTimePeriod;
-        }
         var times = points.Select(point => point.Time).ToHashSet();
         for (var i = TimelineData.Count - 1; i >= 0; i--)
             if (!times.Contains(TimelineData[i].Time)) TimelineData.RemoveAt(i);
@@ -160,6 +166,11 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
                 TimelineData[i].UpdateFrom(points[i]);
             else TimelineData.Insert(i, points[i]);
         }
+        NotifyTimelineChanged();
+    }
+
+    private void NotifyTimelineChanged()
+    {
         OnPropertyChanged(nameof(AxisStart));
         OnPropertyChanged(nameof(AxisMiddle));
         OnPropertyChanged(nameof(AxisEnd));
