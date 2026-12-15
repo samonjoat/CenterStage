@@ -115,12 +115,12 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
 
     public ILogger CreateLogger(string categoryName) => new SessionLogger(this, categoryName);
 
-    private void Enqueue(Session session, LogLevel level, string category, string message, Exception? exception)
+    private void Enqueue(Session session, long clearVersion, LogLevel level, string category, string message, Exception? exception)
     {
         var entry = string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] [{category}] {message}");
         if (exception != null) entry += Environment.NewLine + exception;
-        if (!session.Queue.Writer.TryWrite(new LogEntry(LimitEntry(entry), null)))
+        if (!session.Queue.Writer.TryWrite(new LogEntry(LimitEntry(entry), null, ClearVersion: clearVersion)))
             Interlocked.Increment(ref _droppedMessageCount);
     }
 
@@ -149,7 +149,11 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
                             writer.Dispose();
                             writer = OpenWriter(session.Path, FileMode.Create);
                             length = 0;
-                            lock (_gate) session.AdvanceTarget();
+                            lock (_gate)
+                            {
+                                session.AdvanceTarget();
+                                session.ClearVersion++;
+                            }
                             entry.ClearCompletion.TrySetResult(true);
                         }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -160,6 +164,9 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
                         continue;
                     }
 
+                    // A clear can overtake formatting or sit ahead of this message in the queue.
+                    // Rotation alone must not discard queued messages.
+                    if (entry.ClearVersion != session.ClearVersion) continue;
                     var line = entry.Text!;
                     var bytes = Encoding.UTF8.GetByteCount(line) + Encoding.UTF8.GetByteCount(Environment.NewLine);
                     if (length + bytes > _options.FileSizeLimitBytes)
@@ -263,6 +270,7 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
     private sealed class Session(string path, StreamWriter writer, Mutex lease, int capacity)
     {
         public DebugLogTarget Target { get; private set; } = new(path, 0);
+        public long ClearVersion { get; set; }
         public void AdvanceTarget() => Target = Target with { Generation = Target.Generation + 1 };
         public string Path { get; } = path;
         public StreamWriter Writer { get; } = writer;
@@ -272,7 +280,8 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
         public Task Worker { get; set; } = Task.CompletedTask;
     }
 
-    private sealed record LogEntry(string? Text, TaskCompletionSource<bool>? ClearCompletion, DebugLogTarget? Expected = null);
+    private sealed record LogEntry(string? Text, TaskCompletionSource<bool>? ClearCompletion,
+        DebugLogTarget? Expected = null, long ClearVersion = 0);
 
     private sealed class SessionLogger(DebugFileLogger owner, string category) : ILogger
     {
@@ -284,8 +293,14 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
             if (level is < LogLevel.Trace or >= LogLevel.None) return;
             // Formatting can outlive a session. Never redirect its output to a replacement queue.
             Session? session;
-            lock (owner._gate) session = owner._session;
-            if (session != null) owner.Enqueue(session, level, category, formatter(state, exception), exception);
+            long clearVersion;
+            lock (owner._gate)
+            {
+                session = owner._session;
+                if (session == null) return;
+                clearVersion = session.ClearVersion;
+            }
+            owner.Enqueue(session, clearVersion, level, category, formatter(state, exception), exception);
         }
     }
 }
