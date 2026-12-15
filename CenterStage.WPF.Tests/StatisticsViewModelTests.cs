@@ -226,6 +226,34 @@ public sealed class StatisticsViewModelTests
     });
 
     [Fact]
+    public Task ResetRemovesOldActivityEvenIfTheNextChartRefreshFails() => RunAsync(async token =>
+    {
+        var clock = FixtureClock();
+        var stats = new CenteringStatistics();
+        stats.CenteringEvents.Add(new CenteringEvent { Timestamp = clock.Now.UtcDateTime, WasSuccessful = true });
+        var attempts = 0;
+        using var model = new StatisticsViewModel(stats, clock, (snapshot, period, now, zone, cancellation) =>
+            ++attempts == 2 ? throw new InvalidOperationException("Fixture failure") :
+            Task.FromResult(TimelineAggregation.Build(snapshot, period, now, zone, cancellation)));
+        await model.LoadTimelineDataAsync(TimePeriod.Week).WaitAsync(Timeout, token);
+        Assert.Equal(1, model.TimelineData.Sum(point => point.Count));
+
+        model.UpdateStats(new CenteringStatistics { ResetId = Guid.NewGuid() });
+        var countBeforeRefresh = model.TimelineData.Sum(point => point.Count);
+        await model.PendingTimelineUpdate.WaitAsync(Timeout, token);
+        Assert.NotNull(model.TimelineError);
+        Assert.Empty(model.TimelineData);
+        Assert.Equal(0, countBeforeRefresh);
+        Assert.Equal("0 successful centerings (local time)", model.TimelineSummary);
+
+        model.SelectedTimePeriod = TimePeriod.Week;
+        await model.PendingTimelineUpdate.WaitAsync(Timeout, token);
+        Assert.Null(model.TimelineError);
+        Assert.Equal(7, model.TimelineData.Count);
+        Assert.All(model.TimelineData, point => Assert.Equal(0, point.Count));
+    });
+
+    [Fact]
     public Task SelectingCurrentPeriodRetriesOnlyAfterFailure() => RunAsync(async token =>
     {
         var clock = FixtureClock();
