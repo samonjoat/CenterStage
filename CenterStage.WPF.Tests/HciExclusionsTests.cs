@@ -40,6 +40,21 @@ public sealed class HciExclusionsTests
     });
 
     [Fact]
+    public Task RemovingOneOfTwoSearchMatchesKeepsTheVisibleCountAccurate() => WithPage(async (page, model) =>
+    {
+        model.AddExclusion("editor");
+        model.AddExclusion("editorpro");
+        page.SearchTextBox.Text = "EDIT";
+        await Idle();
+        Assert.Equal("2 of 2 rules", page.RuleCountText.Text);
+
+        model.RemoveExclusion("editor");
+        await Idle();
+        Assert.Equal("editorpro.exe", Assert.Single(page.ExclusionListBox.Items.Cast<string>()));
+        Assert.Equal("1 of 1 rule", page.RuleCountText.Text);
+    });
+
+    [Fact]
     public Task ListExplainsEmptyRulesAndSearchResults() => WithPage(async (page, model) =>
     {
         var empty = page.EmptyStateText;
