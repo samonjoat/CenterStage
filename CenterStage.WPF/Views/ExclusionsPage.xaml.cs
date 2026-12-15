@@ -23,6 +23,8 @@ namespace CenterStage.WPF.Views;
         {
             InitializeComponent();
             ExclusionTextBox.TextChanged += (_, _) => RefreshAddButton();
+            // The source may notify us before the filtered list has applied a change.
+            ((INotifyCollectionChanged)ExclusionListBox.Items).CollectionChanged += (_, _) => UpdateRuleCount();
             Loaded += (_, _) => RequestRunningApps();
             Unloaded += (_, _) => _refreshRequested = false;
             DataContextChanged += (_, e) =>
