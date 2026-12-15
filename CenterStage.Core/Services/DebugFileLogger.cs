@@ -232,7 +232,13 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
                 @"\Adebug_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{32}(?:\.[1-9][0-9]*)?\.log\z"))
             .Where(file => !string.Equals(file.FullName, activePath, StringComparison.OrdinalIgnoreCase))
             .Where(file => !HasLiveWriter(file.FullName))
-            .OrderByDescending(file => file.LastWriteTimeUtc).ThenByDescending(file => file.Name)
+            .OrderByDescending(file => file.LastWriteTimeUtc)
+            .ThenByDescending(file => file.Name[..file.Name.IndexOf('.')], StringComparer.Ordinal)
+            // Within a tied session the unnumbered file is last written. Rotations have
+            // no leading zeros, so compare digit counts before comparing digits.
+            .ThenByDescending(file => file.Name.IndexOf('.') == file.Name.LastIndexOf('.'))
+            .ThenByDescending(file => file.Name.Length)
+            .ThenByDescending(file => file.Name, StringComparer.Ordinal)
             .Skip(_options.RetainedFileCount - 1))
         {
             try { file.Delete(); }
