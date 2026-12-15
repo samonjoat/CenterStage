@@ -73,6 +73,25 @@ public sealed class DiagnosticsOptionsTests : IDisposable
     });
 
     [Fact]
+    public Task ExportWaitsForResetToFinishEvenOnFailure() => RunAsync(async () =>
+    {
+        var page = new StatisticsPage();
+        var actions = Assert.IsType<DockPanel>(page.ResetHost.Parent);
+        var export = actions.Children.OfType<Button>().Single(button => Equals(button.Content, "Export CSV"));
+        Assert.True(export.IsEnabled);
+        using var release = new ManualResetEventSlim();
+        var pending = page.ResetConfirmedAsync(() =>
+        {
+            if (!release.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
+            throw new IOException("History unavailable");
+        });
+        try { Assert.False(export.IsEnabled); }
+        finally { release.Set(); await pending; }
+        Assert.True(export.IsEnabled);
+        Assert.Equal("History unavailable", page.ResetStatus.Text);
+    });
+
+    [Fact]
     public Task ResetFailureAllowsRetry() => ShowAsync<StatisticsPage>(async page =>
     {
         var status = Assert.IsType<TextBlock>(page.FindName("ResetStatus"));
