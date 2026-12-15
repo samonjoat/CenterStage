@@ -106,6 +106,30 @@ public sealed class DebugFileLoggerTests : IDisposable
     }
 
     [Fact]
+    public void ClearDuringFormattingKeepsOnlyMessagesStartedAfterClear()
+    {
+        using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
+        using var service = CreateService(factory);
+        var logger = factory.CreateLogger("fixture");
+        var path = Assert.IsType<string>(service.EnableDebugLogging());
+        var reviewed = Assert.IsType<DebugLogTarget>(service.CurrentTarget);
+        logger.LogInformation("already queued");
+        logger.Log(LogLevel.Information, new EventId(1), "still formatting", null, (message, _) =>
+        {
+            Assert.Equal(DebugLogClearStatus.Cleared, service.ClearLogFile(reviewed).Status);
+            return message;
+        });
+        logger.LogInformation("after clear");
+        service.DisableDebugLogging();
+
+        var content = File.ReadAllText(path);
+        Assert.Contains("after clear", content);
+        Assert.DoesNotContain("already queued", content);
+        Assert.DoesNotContain("still formatting", content);
+        Assert.Equal(0, service.DroppedMessageCount);
+    }
+
+    [Fact]
     public void Clear_IsOrderedWithWrites_AndActiveLogsCanBeRead()
     {
         using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));
