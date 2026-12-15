@@ -72,6 +72,45 @@ public sealed class DiagnosticsOptionsTests : IDisposable
         Assert.Equal("Statistics cleared.", ((TextBlock)page.FindName("ResetStatus")).Text);
     });
 
+    private sealed class StatisticsSource : ICenteringService
+    {
+        public bool Fail { get; set; } = true;
+        public CenteringStatistics GetStats() => Fail ? throw new IOException("fixture unavailable") :
+            new CenteringStatistics { SuccessfulCenterings = 4, TotalCenteringAttempts = 4 };
+        public event EventHandler? StatisticsChanged;
+        public void Notify() => StatisticsChanged?.Invoke(this, EventArgs.Empty);
+        public void Dispose() => StatisticsChanged = null;
+        public void ResetStats() => throw new NotSupportedException();
+        public bool CenterWindow(IntPtr windowHandle, bool isManual = false) => throw new NotSupportedException();
+        public bool CenterWindowWhenValid(IntPtr windowHandle, Func<bool> canMove) => throw new NotSupportedException();
+        public CenteringOutcome CenterWindowGuarded(IntPtr windowHandle, bool isManual, Func<bool> canMove,
+            Func<bool> isActive) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public Task FailedStatisticsLoadCannotBeExportedAsZeroHistory() => RunAsync(async () =>
+    {
+        using var source = new StatisticsSource();
+        var page = new StatisticsPage(new StatisticsResetCommand(), source);
+        await ShowInWindowAsync(page, async (loaded, window) =>
+        {
+            Assert.False(loaded.ExportButton.IsEnabled);
+            Assert.Contains("unavailable", Assert.IsType<StatisticsViewModel>(loaded.DataContext).PersistenceError);
+            window.Content = null;
+            await Idle();
+            source.Fail = false;
+            window.Content = loaded;
+            await Idle();
+            Assert.True(loaded.ExportButton.IsEnabled);
+            Assert.Equal(4, Assert.IsType<StatisticsViewModel>(loaded.DataContext).WindowsCentered);
+            source.Fail = true;
+            source.Notify();
+            await Idle();
+            Assert.False(loaded.ExportButton.IsEnabled);
+            Assert.Contains("unavailable", Assert.IsType<StatisticsViewModel>(loaded.DataContext).PersistenceError);
+        });
+    });
+
     [Fact]
     public Task ExportWaitsForResetToFinishEvenOnFailure() => RunAsync(async () =>
     {

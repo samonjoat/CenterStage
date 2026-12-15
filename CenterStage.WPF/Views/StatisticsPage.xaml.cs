@@ -17,6 +17,7 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
     private ICenteringService? _centeringService;
     private int _refreshQueued;
     private bool _resetPending;
+    private bool _statisticsUnavailable;
     private TimePeriod _selectedPeriod;
     private readonly Services.StatisticsResetCommand _reset;
 
@@ -37,22 +38,33 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
         {
             ReleaseStatistics();
             _centeringService = _injectedService ?? (WpfApplication.Current as App)?.ServiceProvider?.GetService<ICenteringService>();
-            var stats = _centeringService?.GetStats() ?? new CenteringStatistics();
-            AttachViewModel(stats);
-            if (_centeringService != null)
+            if (_centeringService == null)
             {
-                // Subscribe AFTER ViewModel is set (prevents race condition)
-                _centeringService.StatisticsChanged += OnStatisticsChanged;
-                _viewModel!.AdoptStats(_centeringService.GetStats());
+                ShowUnavailable();
+                return;
             }
+            AttachViewModel(_centeringService.GetStats());
+            _centeringService.StatisticsChanged += OnStatisticsChanged;
+            _viewModel!.AdoptStats(_centeringService.GetStats());
+            _statisticsUnavailable = false;
+            ExportButton.IsEnabled = !_resetPending;
             SyncPeriodButtons(_selectedPeriod);
         }
         catch (Exception ex)
         {
-            ReleaseStatistics();
-            AttachViewModel(new CenteringStatistics());
+            ShowUnavailable();
             System.Diagnostics.Debug.WriteLine($"Failed to load statistics: {ex.Message}");
         }
+    }
+
+    private void ShowUnavailable()
+    {
+        if (_viewModel != null) _selectedPeriod = _viewModel.SelectedTimePeriod;
+        ReleaseStatistics();
+        _statisticsUnavailable = true;
+        ExportButton.IsEnabled = false;
+        AttachViewModel(new CenteringStatistics { PersistenceError = "Statistics unavailable. Reopen Statistics to retry." });
+        SyncPeriodButtons(_selectedPeriod);
     }
 
     private void AttachViewModel(CenteringStatistics stats)
@@ -90,8 +102,13 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
         Dispatcher.BeginInvoke(() =>
         {
             Volatile.Write(ref _refreshQueued, 0);
-            if (IsLoaded && _viewModel != null && _centeringService != null)
-                _viewModel.AdoptStats(_centeringService.GetStats());
+            if (!IsLoaded || _viewModel == null || _centeringService == null) return;
+            try { _viewModel.AdoptStats(_centeringService.GetStats()); }
+            catch (Exception ex)
+            {
+                ShowUnavailable();
+                System.Diagnostics.Debug.WriteLine($"Failed to refresh statistics: {ex.Message}");
+            }
         });
     }
 
@@ -132,7 +149,8 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
         {
             if (IsLoaded && accepted != null) _reset.Acknowledge(accepted);
             _resetPending = false;
-            ExportButton.IsEnabled = ResetHost.IsEnabled = true;
+            ResetHost.IsEnabled = true;
+            ExportButton.IsEnabled = !_statisticsUnavailable;
         }
     }
 
@@ -148,6 +166,7 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
                 DefaultExt = ".csv"
             };
             if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+            if (!IsLoaded || !ExportButton.IsEnabled || _viewModel == null) return;
             File.WriteAllText(dialog.FileName, StatisticsExport.Format(_viewModel));
             ResetStatus.Text = "CSV saved.";
         }
