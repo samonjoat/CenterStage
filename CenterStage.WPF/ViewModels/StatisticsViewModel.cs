@@ -48,7 +48,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<TimelineDataPoint> TimelineData { get; } = new();
     public int ChartMaximum => Math.Max(1, TimelineData.Count == 0 ? 0 : TimelineData.Max(point => point.Count));
     public string TimelineSummary => $"{TimelineData.Sum(point => point.Count)} successful centerings (local time)";
-    public string ChartHelp => TimelineError ?? TimelineSummary;
+    public string ChartHelp => TimelineError ?? (TimelineData.Count == 0 ? "Loading activity…" : TimelineSummary);
     public TimePeriod SelectedTimePeriod
     {
         get => _selectedTimePeriod;
