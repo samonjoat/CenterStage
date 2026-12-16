@@ -121,6 +121,33 @@ public sealed class HciExclusionsTests
         await Idle();
     });
 
+    [Theory]
+    [InlineData(false, "No apps to add")]
+    [InlineData(true, "Load failed. Refresh")]
+    public Task DisabledPickerExplainsWhyAndRestoresPromptOnRefresh(bool failed, string message) =>
+        WithPage(async (page, _) =>
+        {
+            var picker = page.RunningAppsComboBox;
+            await WaitForItems(picker, "editor.exe");
+            var prompt = Assert.Single(Assert.IsType<Grid>(picker.Parent).Children.OfType<TextBlock>());
+            page.RunningAppsProvider = () => failed ? throw new InvalidOperationException("fixture") : [];
+            var updated = WaitForItems(picker);
+            page.RefreshRunningAppsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await updated;
+            Assert.False(picker.IsEnabled);
+            Assert.True(prompt.IsVisible);
+            Assert.Equal(message, prompt.Text);
+            Assert.Equal(picker.ToolTip, Peer(page.RefreshRunningAppsButton).GetHelpText());
+
+            page.RunningAppsProvider = () => ["editor"];
+            updated = WaitForItems(picker, "editor.exe");
+            page.RefreshRunningAppsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await updated;
+            Assert.True(picker.IsEnabled);
+            Assert.Equal("Pick a running app…", prompt.Text);
+            Assert.Equal("Refresh list of open applications", Peer(page.RefreshRunningAppsButton).GetHelpText());
+        }, () => ["editor"]);
+
     [Fact]
     public Task PickerFiltersDuplicatesAndExistingRulesAndRefreshesAfterChanges() => WithPage(async (page, model) =>
     {
