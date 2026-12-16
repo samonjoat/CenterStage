@@ -12,7 +12,7 @@ and let CenterStage work from the Windows tray.
 
 [Download](#download) · [How it works](#how-it-works) · [Build from source](#build-from-source) · [Report a problem](https://github.com/samonjoat/CenterStage/issues)
 
-https://github.com/user-attachments/assets/c6b57ec1-61a6-45a9-90f5-12d130bbb18a
+https://github.com/user-attachments/assets/0b7f5d0a-8f7c-416b-8aef-60bb20f54483
 
 ![CenterStage General tab in Dark mode, showing the Active switch, automatic centering and other behavior settings, and the three-tap Shift shortcut.](assets/screenshots/settings-dark.png)
 
