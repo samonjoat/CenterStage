@@ -285,6 +285,31 @@ public sealed class ActivityTimelineSurfaceTests
     });
 
     [Fact]
+    public Task MissingApplicationCountsDoNotImplyNoActivity() => RunAsync(async () =>
+    {
+        using var model = new StatisticsViewModel(new CenteringStatistics(), new FakeClock());
+        await WithStatisticsPageAsync(model, async page =>
+        {
+            var message = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "No centering activity recorded yet.");
+            foreach (var report in new[]
+            {
+                new CenteringStatistics { TotalCenteringAttempts = 1, SuccessfulCenterings = 1 },
+                new CenteringStatistics { TotalCenteringAttempts = 1, FailedCenterings = 1 },
+                new CenteringStatistics { PersistenceError = "Statistics unavailable." }
+            })
+            {
+                model.UpdateStats(report);
+                await Idle();
+                Assert.True(message.IsVisible);
+                Assert.Equal("No application counts available.", message.Text);
+            }
+            model.UpdateStats(new CenteringStatistics());
+            await Idle();
+            Assert.Equal("No centering activity recorded yet.", message.Text);
+        });
+    });
+
+    [Fact]
     public Task TopAppTooltipsKeepDistinctFullNames() => RunAsync(async () =>
     {
         const string prefix = "Shared workspace document editing application ";
