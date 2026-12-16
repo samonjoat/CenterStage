@@ -31,7 +31,12 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         _localLastCentering = GetLocalLastCentering();
         var dispatcher = Dispatcher.CurrentDispatcher;
         _refresh = new LatestTimelineRefresh(clock, action => dispatcher.InvokeAsync(action).Task,
-            PublishTimeline, error => { _timelineError = error; OnPropertyChanged(nameof(TimelineError)); }, build);
+            PublishTimeline, error =>
+            {
+                _timelineError = error;
+                OnPropertyChanged(nameof(TimelineError));
+                OnPropertyChanged(nameof(ChartHelp));
+            }, build);
         _calendarDate = clock.GetLocalNow().Date;
         _zoneId = clock.LocalTimeZone.Id;
         _zoneOffset = clock.GetLocalNow().Offset;
@@ -43,6 +48,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<TimelineDataPoint> TimelineData { get; } = new();
     public int ChartMaximum => Math.Max(1, TimelineData.Count == 0 ? 0 : TimelineData.Max(point => point.Count));
     public string TimelineSummary => $"{TimelineData.Sum(point => point.Count)} successful centerings (local time)";
+    public string ChartHelp => TimelineError ?? TimelineSummary;
     public TimePeriod SelectedTimePeriod
     {
         get => _selectedTimePeriod;
@@ -176,6 +182,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(AxisEnd));
         OnPropertyChanged(nameof(ChartMaximum));
         OnPropertyChanged(nameof(TimelineSummary));
+        OnPropertyChanged(nameof(ChartHelp));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
