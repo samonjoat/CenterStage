@@ -309,6 +309,29 @@ public sealed class DebugLogSurfaceTests : IDisposable
     }
 
     [Fact]
+    public async Task UnclassifiedLogTextCanBeCopiedButDoesNotMatchALevel()
+    {
+        const string text = "Incomplete diagnostic header";
+        var path = await WriteLogAsync("unclassified.log", text);
+        await WithLogPageAsync(new FakeDebugFileLogger(path), async (page, viewer) =>
+        {
+            Assert.Equal(text, Assert.Single(viewer.Rows).Message);
+            Assert.True(page.CopyLogButton.IsEnabled);
+            Assert.Contains("Unclassified", viewer.Status);
+            string? copied = null;
+            page.CopyText = value => copied = value;
+            page.CopyLogButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(text + Environment.NewLine, copied);
+
+            await viewer.SelectLevel("Error");
+            await Idle();
+            Assert.Empty(viewer.Rows);
+            Assert.False(page.CopyLogButton.IsEnabled);
+            Assert.Equal("No matching entries", viewer.EmptyMessage);
+        });
+    }
+
+    [Fact]
     public async Task CopyKeepsWarningsAboutMissingLogEntries()
     {
         var path = await WriteLogAsync("limited.log", string.Join("\n", Enumerable.Range(1, 201)
