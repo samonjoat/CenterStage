@@ -140,6 +140,35 @@ public sealed class DebugLogViewModelTests
         Assert.DoesNotContain("Could not", model.Status);
     });
 
+    private sealed class ShrinkingLog(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            // The file shrinks after the reader measures it, leaving a plausible but incomplete message.
+            SetLength(Length - 4);
+            return base.Seek(offset, origin);
+        }
+    }
+
+    [Fact]
+    public Task ShrinkingLogCannotBeCopiedAsACompleteSnapshot() => RunAsync(async token =>
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(DebugLogReaderTests.Entry("Error", "operation failed"));
+        var shrink = true;
+        var reader = new DebugLogReader(open: _ => shrink ? new ShrinkingLog(bytes) : new MemoryStream(bytes));
+        using var model = new DebugLogViewModel(Logger(), Dispatcher.CurrentDispatcher, reader.ReadAsync);
+        await model.RefreshAsync().WaitAsync(Timeout, token);
+        Assert.False(model.CanCopy);
+        Assert.False(model.CanClear);
+        Assert.Empty(model.Rows);
+        Assert.Contains("Could not load log", model.Status);
+
+        shrink = false;
+        await model.RefreshAsync().WaitAsync(Timeout, token);
+        Assert.Equal("operation failed", Assert.Single(model.Rows).Message);
+        Assert.True(model.CanCopy);
+    });
+
     [Fact]
     public Task FailedRefreshRemovesOldMessages() => RunAsync(async token =>
     {
