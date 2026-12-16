@@ -309,6 +309,32 @@ public sealed class DebugLogSurfaceTests : IDisposable
     }
 
     [Fact]
+    public async Task CopyKeepsWarningsAboutMissingLogEntries()
+    {
+        var path = await WriteLogAsync("limited.log", string.Join("\n", Enumerable.Range(1, 201)
+            .Select(i => DebugLogReaderTests.Entry("Information", $"event #{i}."))));
+        var logger = new FakeDebugFileLogger(path) { DroppedMessageCount = 7 };
+        await WithLogPageAsync(logger, async (page, viewer) =>
+        {
+            string? copied = null;
+            page.CopyText = value => copied = value;
+            Assert.Contains("latest 200", viewer.Status);
+            page.CopyLogButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Idle();
+            Assert.DoesNotContain("event #1.", copied);
+            Assert.Contains("event #201.", copied);
+            Assert.Contains("Copied", page.StatusText.Text);
+            Assert.Contains("latest 200", page.StatusText.Text);
+            Assert.Contains("7 entries dropped", page.StatusText.Text);
+
+            logger.DroppedMessageCount = 0;
+            await viewer.SelectLevel("Error");
+            viewer.ReportAction("Opened folder");
+            Assert.Equal("Opened folder", viewer.Status);
+        });
+    }
+
+    [Fact]
     public async Task CopyButtonUsesVisibleFilterAndReportsContentionAndLoggingChanges()
     {
         var path = await WriteLogAsync("copy.log", DebugLogReaderTests.Entry("Information", "hidden") + "\n" +
