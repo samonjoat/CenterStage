@@ -289,6 +289,24 @@ public sealed class StatisticsViewModelTests
     });
 
     [Fact]
+    public Task ChartHelpDistinguishesLoadingFromAConfirmedZero() => RunAsync(async token =>
+    {
+        var clock = FixtureClock();
+        var stats = new CenteringStatistics();
+        stats.CenteringEvents.Add(new CenteringEvent { Timestamp = clock.Now.UtcDateTime.AddDays(-1), WasSuccessful = true });
+        using var model = new StatisticsViewModel(stats, clock);
+        var today = model.LoadTimelineDataAsync(TimePeriod.Today);
+        Assert.Equal("Loading activity…", model.ChartHelp);
+        await today.WaitAsync(Timeout, token);
+        Assert.Equal("0 successful centerings (local time)", model.ChartHelp);
+
+        var week = model.LoadTimelineDataAsync(TimePeriod.Week);
+        Assert.Equal("Loading activity…", model.ChartHelp);
+        await week.WaitAsync(Timeout, token);
+        Assert.Equal("1 successful centerings (local time)", model.ChartHelp);
+    });
+
+    [Fact]
     public Task SelectingCurrentPeriodRetriesOnlyAfterFailure() => RunAsync(async token =>
     {
         var clock = FixtureClock();
