@@ -136,8 +136,8 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                         if (!string.IsNullOrEmpty(request.Note)) _status = request.Note + " " + _status;
                         var dropped = _logger?.DroppedMessageCount ?? 0;
                         if (dropped > 0) _snapshotWarnings += $"; {dropped:N0} entries dropped";
-                        if (_logger?.LastError is string error) _snapshotWarnings += ". Logging error: " + error;
                         _status += _snapshotWarnings;
+                        if (_logger?.LastError is string error) _status += ". Logging error: " + error;
                         OnPropertyChanged(null);
                     }).Task.ConfigureAwait(false);
                 }
