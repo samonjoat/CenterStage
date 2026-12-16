@@ -480,10 +480,13 @@ public sealed class ActivityTimelineSurfaceTests
             var status = Assert.Single(Descendants(page).OfType<TextBlock>(), text =>
                 AutomationProperties.GetHelpText(text) == "Activity chart status");
             Assert.Equal("The activity chart could not be refreshed. Select a period to retry.", status.Text);
+            var chart = Assert.Single(Descendants(page).OfType<ActivityTimeline>());
+            Assert.Equal(status.Text, chart.ChartTitle.ToolTip);
+            Assert.Equal(status.Text, AutomationProperties.GetHelpText(chart.ChartTitle));
             await model.LoadTimelineDataAsync(TimePeriod.Week);
             await Idle();
-            var chart = Assert.Single(Descendants(page).OfType<ActivityTimeline>());
             Assert.Equal("1 successful centerings (local time)", chart.ChartTitle.ToolTip);
+            Assert.Equal("1 successful centerings (local time)", AutomationProperties.GetHelpText(chart.ChartTitle));
             Assert.Equal(string.Empty, status.Text);
         });
     });
