@@ -7,7 +7,7 @@
                        Foreground="{DynamicResource Text.Muted}" ToolTip="{Binding SelectedItem.TooltipText, ElementName=ActivityBars}"
                        Text="{Binding SelectedItem.Readout, ElementName=ActivityBars, FallbackValue=''}"/>
             <TextBlock x:Name="ChartTitle" Text="Centered" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level2"
-                       ToolTip="{Binding TimelineSummary}" AutomationProperties.HelpText="{Binding TimelineSummary}"/>
+                       ToolTip="{Binding ChartHelp}" AutomationProperties.HelpText="{Binding ChartHelp}"/>
         </DockPanel>
         <Grid DockPanel.Dock="Bottom" Margin="0,4,0,0">
             <Grid.Resources>
