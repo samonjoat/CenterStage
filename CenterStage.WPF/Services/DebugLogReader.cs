@@ -8,6 +8,7 @@ namespace CenterStage.WPF.Services;
 internal sealed record DebugLogSnapshot(string Text, int Entries, int VisibleEntries, int Lines, bool Truncated, bool DisplayLimited = false)
 {
     public IReadOnlyList<LogRow> Rows { get; init; } = [];
+    public bool UnclassifiedOnly { get; init; }
 }
 
 // Reference identity keeps identical entries independently selectable.
@@ -113,7 +114,11 @@ internal sealed class DebugLogReader
             rows.Add(new(record.Text.Substring(12, 8), tag,
                 record.Text[record.Offset..^Environment.NewLine.Length], record.Text));
         }
-        return new(result.ToString(), entries, retained.Count, displayedLines, truncated, limited) { Rows = rows };
+        return new(result.ToString(), entries, retained.Count, displayedLines, truncated, limited)
+        {
+            Rows = rows,
+            UnclassifiedOnly = !truncated && entries == 0 && !string.IsNullOrWhiteSpace(text)
+        };
 
         void CompleteEntry()
         {

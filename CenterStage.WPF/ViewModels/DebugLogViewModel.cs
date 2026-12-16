@@ -117,15 +117,16 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                         _path = request.Path;
                         CanOpenFolder = folderExists;
                         _hasContent = result is { Entries: > 0 } or { Text.Length: > 0 };
-                        _hasVisibleEntries = result?.VisibleEntries > 0 && !string.IsNullOrEmpty(result.Text);
+                        _hasVisibleEntries = !string.IsNullOrWhiteSpace(result?.Text);
                         var loggingOff = _logger?.IsEnabled != true;
                         _content = result?.Text ?? (loggingOff
                             ? "Diagnostic logging is off.\nTurn on Enable logging below to record events."
                             : "No active log file");
                         Rows = result?.Rows ?? [];
                         EmptyMessage = result == null ? _content : Rows.Count > 0 ? "" :
-                            result.Entries > 0 ? "No matching entries" : "No log entries yet.";
+                            result.Entries > 0 || result.UnclassifiedOnly ? "No matching entries" : "No log entries yet.";
                         _status = result == null ? (loggingOff ? "0 entries · Logging off" : "No active log file") :
+                            result.UnclassifiedOnly ? (request.Level == null ? "Unclassified log text" : "Unclassified log text hidden by filter") :
                             (request.Level == null && result.Entries == result.VisibleEntries
                                 ? $"{result.Entries:N0} {(result.Entries == 1 ? "entry" : "entries")}"
                                 : $"{result.VisibleEntries:N0} of {result.Entries:N0} entries") +
