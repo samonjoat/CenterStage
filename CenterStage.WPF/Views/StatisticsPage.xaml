@@ -87,7 +87,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="Top Applications" ToolTip="Since the last reset" Style="{StaticResource SectionHeader}"
                            AutomationProperties.HeadingLevel="Level2" Margin="0,0,0,4"/>
                 <Grid>
-                    <TextBlock Text="No centering activity recorded yet." VerticalAlignment="Center" TextAlignment="Center">
+                    <TextBlock Text="{Binding EmptyTopApplicationsMessage}" VerticalAlignment="Center" TextAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
                                 <Setter Property="Visibility" Value="Collapsed"/>
