@@ -211,6 +211,23 @@ public sealed class DebugFileLoggerTests : IDisposable
     }
 
     [Fact]
+    public void FailedRotationCountsTheMessageThatCouldNotBeWritten()
+    {
+        using var factory = LoggerFactory.Create(_ => { });
+        using var service = CreateService(factory, size: 128);
+        var path = Assert.IsType<string>(service.EnableDebugLogging());
+        Directory.CreateDirectory(Path.ChangeExtension(path, "1.log"));
+        var logger = factory.CreateLogger("fixture");
+        logger.LogInformation("first {Payload}", new string('a', 150));
+        logger.LogInformation("second");
+        service.DisableDebugLogging();
+
+        Assert.NotNull(service.LastError);
+        Assert.Contains("first", Assert.Single(File.ReadAllLines(path)));
+        Assert.Equal(1, service.DroppedMessageCount);
+    }
+
+    [Fact]
     public void RotationAndRetention_BoundUnicodeFiles_AndKeepTheNewestEntry()
     {
         using var factory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace));

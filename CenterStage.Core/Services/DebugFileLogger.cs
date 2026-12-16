@@ -129,6 +129,7 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
         var writer = session.Writer;
         long length = 0;
         var part = 0;
+        var writingMessage = false;
         try
         {
             PruneFiles(session.Path);
@@ -167,6 +168,7 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
                     // A clear can overtake formatting or sit ahead of this message in the queue.
                     // Rotation alone must not discard queued messages.
                     if (entry.ClearVersion != session.ClearVersion) continue;
+                    writingMessage = true;
                     var line = entry.Text!;
                     var bytes = Encoding.UTF8.GetByteCount(line) + Encoding.UTF8.GetByteCount(Environment.NewLine);
                     if (length + bytes > _options.FileSizeLimitBytes)
@@ -179,6 +181,7 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
                         PruneFiles(session.Path);
                     }
                     writer.WriteLine(line);
+                    writingMessage = false;
                     length += bytes;
                 }
                 writer.Flush();
@@ -189,10 +192,12 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
             Volatile.Write(ref _lastError, ex.Message);
             lock (_gate) { if (ReferenceEquals(_session, session)) _session = null; }
             session.Queue.Writer.TryComplete();
+            // The message that triggered rotation or failed during WriteLine already left the queue.
+            if (writingMessage) Interlocked.Increment(ref _droppedMessageCount);
             while (session.Queue.Reader.TryRead(out var pending))
             {
-                Interlocked.Increment(ref _droppedMessageCount);
-                pending.ClearCompletion?.TrySetException(ex);
+                if (pending.ClearCompletion is { } clear) clear.TrySetException(ex);
+                else Interlocked.Increment(ref _droppedMessageCount);
             }
         }
         finally
