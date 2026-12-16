@@ -46,7 +46,7 @@ internal sealed class DebugLogReader
         while (read < bytes.Length)
         {
             var count = await stream.ReadAsync(bytes.AsMemory(read), cancellation).ConfigureAwait(false);
-            if (count == 0) break;
+            if (count == 0) throw new EndOfStreamException("The log changed while it was being read. Refresh to try again.");
             read += count;
         }
         var text = Encoding.UTF8.GetString(bytes, 0, read);
