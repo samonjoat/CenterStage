@@ -192,6 +192,24 @@ public sealed class DebugFileLoggerTests : IDisposable
         Assert.False(File.Exists(stem + ".9.log"));
     }
 
+    [Theory]
+    [InlineData(128)]
+    [InlineData(1024 * 1024)]
+    public void OversizedMessagesDiscloseTruncationWithinTheByteLimit(int size)
+    {
+        using var factory = LoggerFactory.Create(_ => { });
+        using var service = CreateService(factory, size);
+        var logger = factory.CreateLogger("Excerpt");
+        var path = Assert.IsType<string>(service.EnableDebugLogging());
+        logger.LogInformation("{Payload}", new string('\u754C', 6000));
+        service.DisableDebugLogging();
+
+        var line = Assert.Single(File.ReadAllLines(path, new System.Text.UTF8Encoding(false, true)));
+        Assert.Contains("[Excerpt] \u754C", line);
+        Assert.EndsWith(" [truncated]", line);
+        Assert.True(new FileInfo(path).Length <= Math.Min(size, 16384 + Environment.NewLine.Length));
+    }
+
     [Fact]
     public void RotationAndRetention_BoundUnicodeFiles_AndKeepTheNewestEntry()
     {
