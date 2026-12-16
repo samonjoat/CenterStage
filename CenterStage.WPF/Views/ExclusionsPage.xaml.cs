@@ -105,8 +105,13 @@ namespace CenterStage.WPF.Views;
                         RunningAppsComboBox.ItemsSource = available;
                     }
                     RunningAppsComboBox.IsEnabled = available.Length > 0;
-                    RunningAppsComboBox.ToolTip = error ?? (available.Length == 0
+                    RunningAppsPrompt.Text = error != null ? "Load failed. Refresh" :
+                        available.Length == 0 ? "No apps to add" : "Pick a running app…";
+                    var hint = error ?? (available.Length == 0
                         ? "No other running applications found" : "Choose an application to exclude it immediately");
+                    RunningAppsComboBox.ToolTip = hint;
+                    System.Windows.Automation.AutomationProperties.SetHelpText(RefreshRunningAppsButton,
+                        available.Length == 0 ? hint : RefreshRunningAppsButton.ToolTip as string ?? string.Empty);
                 }
             }
             finally { _refreshInProgress = false; }

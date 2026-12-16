@@ -159,9 +159,9 @@
                     <Grid>
                         <ComboBox x:Name="RunningAppsComboBox" AutomationProperties.Name="Running applications"
                                   SelectionChanged="RunningApps_SelectionChanged" IsEnabled="False"
-                                  ToolTipService.ShowOnDisabled="True" ToolTip="No other running applications found"
+                                  ToolTipService.ShowOnDisabled="True" ToolTip="Loading running applications"
                                   MaxDropDownHeight="240" IsSynchronizedWithCurrentItem="False"/>
-                        <TextBlock Text="Pick a running app…" Margin="10,0,24,0" VerticalAlignment="Center"
+                        <TextBlock x:Name="RunningAppsPrompt" Text="Loading apps…" Margin="10,0,24,0" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
