@@ -31,6 +31,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     public bool CanCopy => _hasVisibleEntries && CanClear;
     private string _content = "";
     private string _status = "No active log file";
+    private string _snapshotWarnings = "";
     private string? _path;
 
     public DebugLogViewModel(IDebugFileLogger? logger, Dispatcher dispatcher,
@@ -67,7 +68,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
 
     private void ClearPreview()
     {
-        _content = ""; Rows = []; EmptyMessage = "";
+        _content = ""; Rows = []; EmptyMessage = ""; _snapshotWarnings = "";
         _hasVisibleEntries = _hasContent = false;
     }
 
@@ -128,12 +129,14 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                             (request.Level == null && result.Entries == result.VisibleEntries
                                 ? $"{result.Entries:N0} {(result.Entries == 1 ? "entry" : "entries")}"
                                 : $"{result.VisibleEntries:N0} of {result.Entries:N0} entries") +
-                            (request.Level == null ? "" : $"; {request.Level}") +
-                            (result.DisplayLimited ? $"; latest {DebugLogReader.MaximumVisibleEntries} matching entries only — open the log folder to view the full file" : "") +
-                            (result.Truncated ? "; bounded tail excerpt" : "");
+                            (request.Level == null ? "" : $"; {request.Level}");
+                        _snapshotWarnings =
+                            (result?.DisplayLimited == true ? $"; latest {DebugLogReader.MaximumVisibleEntries} matching entries only, open the log folder to view the full file" : "") +
+                            (result?.Truncated == true ? "; bounded tail excerpt" : "");
                         if (!string.IsNullOrEmpty(request.Note)) _status = request.Note + " " + _status;
                         var dropped = _logger?.DroppedMessageCount ?? 0;
-                        if (dropped > 0) _status += $"; {dropped:N0} entries dropped";
+                        if (dropped > 0) _snapshotWarnings += $"; {dropped:N0} entries dropped";
+                        _status += _snapshotWarnings;
                         if (_logger?.LastError is string error) _status += ". Logging error: " + error;
                         OnPropertyChanged(null);
                     }).Task.ConfigureAwait(false);
@@ -218,7 +221,8 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     {
         _dispatcher.VerifyAccess();
         if (Volatile.Read(ref _disposed) != 0) return;
-        _status = status; OnPropertyChanged(nameof(Status));
+        _status = _snapshotWarnings.Length == 0 ? status : status.TrimEnd('.') + _snapshotWarnings;
+        OnPropertyChanged(nameof(Status));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
