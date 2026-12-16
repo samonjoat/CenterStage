@@ -209,10 +209,11 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
         var budget = Math.Min(16 * 1024,
             _options.FileSizeLimitBytes - Encoding.UTF8.GetByteCount(Environment.NewLine));
         if (Encoding.UTF8.GetByteCount(text) <= budget) return text;
-        var buffer = new byte[budget];
+        const string marker = " [truncated]";
+        var buffer = new byte[budget - Encoding.UTF8.GetByteCount(marker)];
         Encoding.UTF8.GetEncoder().Convert(text.AsSpan(), buffer, true,
             out _, out var usedBytes, out _);
-        return Encoding.UTF8.GetString(buffer, 0, usedBytes);
+        return Encoding.UTF8.GetString(buffer, 0, usedBytes) + marker;
     }
 
     private static string LeaseName(string path) => Settings.ProfileTransaction.PathMutexName("CenterStage.Log.", path);
