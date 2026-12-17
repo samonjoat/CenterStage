@@ -75,8 +75,8 @@ public sealed class DiagnosticsOptionsTests : IDisposable
     private sealed class StatisticsSource : ICenteringService
     {
         public bool Fail { get; set; } = true;
-        public CenteringStatistics GetStats() => Fail ? throw new IOException("fixture unavailable") :
-            new CenteringStatistics { SuccessfulCenterings = 4, TotalCenteringAttempts = 4 };
+        public CenteringStatistics Report { get; set; } = new() { SuccessfulCenterings = 4, TotalCenteringAttempts = 4 };
+        public CenteringStatistics GetStats() => Fail ? throw new IOException("fixture unavailable") : Report.Clone();
         public event EventHandler? StatisticsChanged;
         public void Notify() => StatisticsChanged?.Invoke(this, EventArgs.Empty);
         public void Dispose() => StatisticsChanged = null;
@@ -123,6 +123,50 @@ public sealed class DiagnosticsOptionsTests : IDisposable
             source.Notify();
             await Idle();
             CheckUnavailable();
+        });
+    });
+
+    [Fact]
+    public Task UnreadableHistoryCannotBeExportedAsZeroWhenGetStatsReturnsNormally() => RunAsync(async () =>
+    {
+        using var settings = new SettingsService(_logs.File("settings.json"));
+        var path = _logs.File("history.json");
+        File.WriteAllText(path, "{");
+        var monitors = new MonitorService();
+        using var engine = new CenteringService(new WindowBoundsService(), monitors, new WindowStateService(
+            new WindowDetectionService(), new ApplicationExclusionService(), settings, monitors),
+            new NotificationService(), settings, statsStore: new StatisticsStore(statsPath: path));
+        var page = new StatisticsPage(new StatisticsResetCommand(), engine);
+        await ShowInWindowAsync(page, (loaded, _) =>
+        {
+            var report = Assert.IsType<StatisticsViewModel>(loaded.DataContext);
+            Assert.False(report.HasStatistics);
+            Assert.False(string.IsNullOrWhiteSpace(report.PersistenceError));
+            Assert.True(report.ReportAvailable);
+            Assert.False(loaded.ExportButton.IsEnabled);
+            return Task.CompletedTask;
+        });
+    });
+
+    [Fact]
+    public Task ExportRechecksEmptyHistoryWarningsOnRefreshAndResetCompletion() => RunAsync(async () =>
+    {
+        using var source = new StatisticsSource { Fail = false };
+        source.Report.PersistenceError = "Save failed";
+        var page = new StatisticsPage(new StatisticsResetCommand(), source);
+        await ShowInWindowAsync(page, async (loaded, _) =>
+        {
+            Assert.True(loaded.ExportButton.IsEnabled);
+            source.Report = new CenteringStatistics { PersistenceError = "History unreadable" };
+            source.Notify();
+            await Idle();
+            Assert.False(loaded.ExportButton.IsEnabled);
+            await loaded.ResetConfirmedAsync(() => throw new IOException("Reset failed"));
+            Assert.False(loaded.ExportButton.IsEnabled);
+            source.Report = new CenteringStatistics();
+            source.Notify();
+            await Idle();
+            Assert.True(loaded.ExportButton.IsEnabled);
         });
     });
 

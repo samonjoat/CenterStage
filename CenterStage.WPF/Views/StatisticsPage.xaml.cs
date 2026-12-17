@@ -17,7 +17,6 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
     private ICenteringService? _centeringService;
     private int _refreshQueued;
     private bool _resetPending;
-    private bool _statisticsUnavailable;
     private TimePeriod _selectedPeriod;
     private readonly Services.StatisticsResetCommand _reset;
 
@@ -45,7 +44,7 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
             }
             AttachViewModel(_centeringService.GetStats());
             _centeringService.StatisticsChanged += OnStatisticsChanged;
-            _viewModel!.AdoptStats(_centeringService.GetStats());
+            RefreshReport(_centeringService);
             SyncPeriodButtons(_selectedPeriod);
         }
         catch (Exception ex)
@@ -65,11 +64,24 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
 
     private void AttachViewModel(CenteringStatistics stats, bool available = true)
     {
-        _statisticsUnavailable = !available;
-        ExportButton.IsEnabled = available && !_resetPending;
         _viewModel = new StatisticsViewModel(stats) { ReportAvailable = available };
+        UpdateExportAvailability();
         DataContext = _viewModel;
         _ = _viewModel.LoadTimelineDataAsync(_selectedPeriod);
+    }
+
+    private void RefreshReport(ICenteringService service)
+    {
+        _viewModel!.AdoptStats(service.GetStats());
+        UpdateExportAvailability();
+    }
+
+    private void UpdateExportAvailability()
+    {
+        // A read error can return an empty snapshot rather than throwing. CSV omits the warning.
+        var emptyWithWarning = _viewModel is { HasStatistics: false } report &&
+            !string.IsNullOrWhiteSpace(report.PersistenceError);
+        ExportButton.IsEnabled = !_resetPending && _viewModel?.ReportAvailable != false && !emptyWithWarning;
     }
 
     private void SyncPeriodButtons(TimePeriod period)
@@ -101,7 +113,7 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
         {
             Volatile.Write(ref _refreshQueued, 0);
             if (!IsLoaded || _viewModel == null || _centeringService == null) return;
-            try { _viewModel.AdoptStats(_centeringService.GetStats()); }
+            try { RefreshReport(_centeringService); }
             catch (Exception ex)
             {
                 ShowUnavailable();
@@ -148,7 +160,7 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
             if (IsLoaded && accepted != null) _reset.Acknowledge(accepted);
             _resetPending = false;
             ResetHost.IsEnabled = true;
-            ExportButton.IsEnabled = !_statisticsUnavailable;
+            UpdateExportAvailability();
         }
     }
 
