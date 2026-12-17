@@ -54,6 +54,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         get => _selectedTimePeriod;
         set { if (_selectedTimePeriod != value || TimelineError is not null) _ = LoadTimelineDataAsync(value); }
     }
+    public bool ReportAvailable { get; internal set; } = true;
     public int WindowsCentered => _stats.SuccessfulCenterings;
     public string ManualAutoSummary => $"{ManualCenterings} / {_stats.AutoCenteredWindows}";
     public string SuccessTooltip => $"{SuccessRate} ({FailedCenterings} failed)";
@@ -124,6 +125,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         if (_disposed) return;
         var historyReset = ownedStats.ResetId != _stats.ResetId;
         _stats = ownedStats;
+        ReportAvailable = true;
         _localLastCentering = GetLocalLastCentering();
         PendingTimelineUpdate = _refresh.Update(_stats, _selectedTimePeriod, immediate: historyReset);
         // A delayed or failed rebuild must never leave the previous history on screen.

@@ -46,8 +46,6 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
             AttachViewModel(_centeringService.GetStats());
             _centeringService.StatisticsChanged += OnStatisticsChanged;
             _viewModel!.AdoptStats(_centeringService.GetStats());
-            _statisticsUnavailable = false;
-            ExportButton.IsEnabled = !_resetPending;
             SyncPeriodButtons(_selectedPeriod);
         }
         catch (Exception ex)
@@ -61,15 +59,15 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
     {
         if (_viewModel != null) _selectedPeriod = _viewModel.SelectedTimePeriod;
         ReleaseStatistics();
-        _statisticsUnavailable = true;
-        ExportButton.IsEnabled = false;
-        AttachViewModel(new CenteringStatistics { PersistenceError = "Statistics unavailable. Reopen Statistics to retry." });
+        AttachViewModel(new CenteringStatistics { PersistenceError = "Statistics unavailable. Reopen Statistics to retry." }, available: false);
         SyncPeriodButtons(_selectedPeriod);
     }
 
-    private void AttachViewModel(CenteringStatistics stats)
+    private void AttachViewModel(CenteringStatistics stats, bool available = true)
     {
-        _viewModel = new StatisticsViewModel(stats);
+        _statisticsUnavailable = !available;
+        ExportButton.IsEnabled = available && !_resetPending;
+        _viewModel = new StatisticsViewModel(stats) { ReportAvailable = available };
         DataContext = _viewModel;
         _ = _viewModel.LoadTimelineDataAsync(_selectedPeriod);
     }
