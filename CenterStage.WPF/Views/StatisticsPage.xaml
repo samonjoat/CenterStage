@@ -21,7 +21,8 @@
     </UserControl.Resources>
     <DockPanel Margin="16,12,16,13">
         <DockPanel DockPanel.Dock="Top">
-            <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}">
+            <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}"
+                    IsEnabled="{Binding ReportAvailable, FallbackValue=False}">
                 <Grid>
                     <Control Style="{StaticResource SegmentedCap}"/>
                     <StackPanel Orientation="Horizontal">

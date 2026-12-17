@@ -99,11 +99,13 @@ public sealed class DiagnosticsOptionsTests : IDisposable
                 text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path.Path == "WindowsCentered");
             var applications = Assert.Single(labels, text => text.Text == "Top Applications");
             var chart = Assert.Single(Descendants(loaded).OfType<ActivityTimeline>());
+            var periods = new[] { loaded.TodayButton, loaded.WeekButton, loaded.MonthButton };
             void CheckUnavailable()
             {
                 Assert.Contains(labels, text => text.IsVisible && text.Text.Contains("Reopen Statistics"));
                 Assert.False(total.IsVisible);
                 Assert.False(chart.IsVisible);
+                Assert.All(periods, button => Assert.False(button.IsEnabled));
                 Assert.False(applications.IsVisible);
             }
             CheckUnavailable();
@@ -115,6 +117,7 @@ public sealed class DiagnosticsOptionsTests : IDisposable
             Assert.True(total.IsVisible);
             Assert.Equal("4", total.Text);
             Assert.True(chart.IsVisible);
+            Assert.All(periods, button => Assert.True(button.IsEnabled));
             Assert.True(applications.IsVisible);
             source.Fail = true;
             source.Notify();
