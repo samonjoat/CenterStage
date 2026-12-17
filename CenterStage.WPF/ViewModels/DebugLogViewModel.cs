@@ -155,6 +155,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                             _path = request.Path;
                             ClearPreview();
                             CanOpenFolder = folderExists;
+                            EmptyMessage = "Could not load the log. Select Refresh to try again.";
                             _status = "Could not load log: " + ex.Message;
                             if (!string.IsNullOrEmpty(request.Note)) _status = request.Note + " " + _status;
                             OnPropertyChanged(null);
