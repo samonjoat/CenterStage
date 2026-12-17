@@ -88,6 +88,42 @@ public sealed class DiagnosticsOptionsTests : IDisposable
     }
 
     [Fact]
+    public Task UnavailableStatisticsDoNotDisplayInventedTotalsOrActivity() => RunAsync(async () =>
+    {
+        using var source = new StatisticsSource();
+        var page = new StatisticsPage(new StatisticsResetCommand(), source);
+        await ShowInWindowAsync(page, async (loaded, window) =>
+        {
+            var labels = Descendants(loaded).OfType<TextBlock>().ToArray();
+            var total = Assert.Single(labels, text =>
+                text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path.Path == "WindowsCentered");
+            var applications = Assert.Single(labels, text => text.Text == "Top Applications");
+            var chart = Assert.Single(Descendants(loaded).OfType<ActivityTimeline>());
+            void CheckUnavailable()
+            {
+                Assert.Contains(labels, text => text.IsVisible && text.Text.Contains("Reopen Statistics"));
+                Assert.False(total.IsVisible);
+                Assert.False(chart.IsVisible);
+                Assert.False(applications.IsVisible);
+            }
+            CheckUnavailable();
+            window.Content = null;
+            await Idle();
+            source.Fail = false;
+            window.Content = loaded;
+            await Idle();
+            Assert.True(total.IsVisible);
+            Assert.Equal("4", total.Text);
+            Assert.True(chart.IsVisible);
+            Assert.True(applications.IsVisible);
+            source.Fail = true;
+            source.Notify();
+            await Idle();
+            CheckUnavailable();
+        });
+    });
+
+    [Fact]
     public Task FailedStatisticsLoadCannotBeExportedAsZeroHistory() => RunAsync(async () =>
     {
         using var source = new StatisticsSource();
