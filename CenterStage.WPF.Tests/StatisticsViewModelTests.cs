@@ -39,6 +39,26 @@ public sealed class StatisticsViewModelTests
     });
 
     [Fact]
+    public Task MissingTimestampDoesNotDenySuccessfulCenterings() => RunAsync(() =>
+    {
+        using var model = new StatisticsViewModel(new CenteringStatistics
+        {
+            TotalCenteringAttempts = 1, SuccessfulCenterings = 1
+        }, FixtureClock());
+
+        Assert.Equal("Unknown", model.LastCentering);
+        Assert.Equal("Last centering time unavailable.", model.LastCenteringTooltip);
+
+        model.UpdateStats(new CenteringStatistics { PersistenceError = "History unreadable" });
+        Assert.Equal("Unknown", model.LastCentering);
+        Assert.Equal("Last centering time unavailable.", model.LastCenteringTooltip);
+
+        model.UpdateStats(new CenteringStatistics { TotalCenteringAttempts = 1, FailedCenterings = 1 });
+        Assert.Equal("Never", model.LastCentering);
+        Assert.Equal("No windows centered yet.", model.LastCenteringTooltip);
+    });
+
+    [Fact]
     public Task LastCenteringUsesLocalDatesAcrossMidnightAndReset() => RunAsync(() =>
     {
         var clock = FixtureClock(); clock.Now = new DateTimeOffset(2026, 1, 2, 22, 50, 0, TimeSpan.Zero);

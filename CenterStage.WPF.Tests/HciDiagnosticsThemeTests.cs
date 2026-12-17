@@ -74,6 +74,10 @@ public sealed class HciDiagnosticsThemeTests
             var model = Assert.IsType<StatisticsViewModel>(page.DataContext);
             var value = Assert.Single(Descendants(page).OfType<TextBlock>(), text =>
                 text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path.Path == "LastCentering");
+            Assert.False(model.ReportAvailable);
+            Assert.Equal("Last centering time unavailable.", value.ToolTip);
+            model.UpdateStats(new CenteringStatistics());
+            await Idle();
             Assert.Equal("No windows centered yet.", value.ToolTip);
             var local = new DateTime(2001, 9, 17, 10, 45, 0, DateTimeKind.Local);
             model.UpdateStats(new CenteringStatistics { LastCenteringTime = local.ToUniversalTime() });

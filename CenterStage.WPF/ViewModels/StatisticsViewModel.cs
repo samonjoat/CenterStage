@@ -73,18 +73,23 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public string? PersistenceError => _stats.PersistenceError;
     public string? TimelineError => _timelineError;
     public int FailedCenterings => _stats.FailedCenterings;
+    private bool CanConfirmNoCenterings => string.IsNullOrWhiteSpace(PersistenceError) &&
+        WindowsCentered == 0 && !_stats.ApplicationCounts.Values.Any(count => count > 0) &&
+        !_stats.CenteringEvents.Any(entry => entry.WasSuccessful);
+
     public string LastCentering
     {
         get
         {
-            if (_localLastCentering is not { } local) return "Never";
+            if (_localLastCentering is not { } local) return CanConfirmNoCenterings ? "Never" : "Unknown";
             var today = _clock.GetLocalNow().Date;
             if (local.Date == today) return StatisticsTime.Format(local);
             return local.Year == today.Year ? $"{local:MMM d}, {StatisticsTime.Format(local)}" : local.ToString("MMM d, yyyy");
         }
     }
     public string LastCenteringTooltip => _localLastCentering is { } local
-        ? $"{local:MMM d, yyyy}, {StatisticsTime.Format(local)}" : "No windows centered yet.";
+        ? $"{local:MMM d, yyyy}, {StatisticsTime.Format(local)}"
+        : CanConfirmNoCenterings ? "No windows centered yet." : "Last centering time unavailable.";
 
     private DateTime? GetLocalLastCentering()
     {
