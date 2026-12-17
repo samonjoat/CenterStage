@@ -290,6 +290,29 @@ public sealed class DebugLogSurfaceTests : IDisposable
     }
 
     [Fact]
+    public async Task MissingLogKeepsRetryGuidanceAfterFolderFeedbackUntilReadSucceeds()
+    {
+        var path = _dir.File("missing.log");
+        await WithLogPageAsync(new FakeDebugFileLogger(path), async (page, viewer) =>
+        {
+            Assert.Contains("Could not load log", viewer.Status);
+            Assert.True(viewer.CanOpenFolder);
+            viewer.ReportAction("Opened log folder in File Explorer");
+            await Idle();
+            Assert.Contains("Opened log folder", page.StatusText.Text);
+            Assert.Equal("Could not load the log. Select Refresh to try again.", page.EmptyLog.Text);
+            Assert.False(viewer.CanCopy);
+            Assert.False(viewer.CanClear);
+
+            await WriteLogAsync("missing.log", DebugLogReaderTests.Entry("Information", "recovered"));
+            await viewer.RefreshAsync();
+            await Idle();
+            Assert.Empty(page.EmptyLog.Text);
+            Assert.Contains("recovered", viewer.Content);
+        });
+    }
+
+    [Fact]
     public async Task LogViewerStatusNameTracksActionResult()
     {
         var path = await WriteLogAsync("status.log", string.Empty);
