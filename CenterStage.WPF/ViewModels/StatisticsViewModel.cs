@@ -134,7 +134,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         _localLastCentering = GetLocalLastCentering();
         PendingTimelineUpdate = _refresh.Update(_stats, _selectedTimePeriod, immediate: historyReset);
         // A delayed or failed rebuild must never leave the previous history on screen.
-        if (historyReset) TimelineData.Clear();
+        if (historyReset || TimelineError is not null) ClearTimeline();
         OnPropertyChanged(null);
     }
 
@@ -145,7 +145,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         var changed = _selectedTimePeriod != period;
         _selectedTimePeriod = period;
         PendingTimelineUpdate = _refresh.Update(_stats, period, immediate: true);
-        if (changed) ClearTimeline();
+        if (changed || TimelineError is not null) ClearTimeline();
         OnPropertyChanged(nameof(SelectedTimePeriod));
         return PendingTimelineUpdate;
     }
@@ -167,6 +167,11 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     private void ClearTimeline()
     {
         TimelineData.Clear();
+        if (_timelineError is not null)
+        {
+            _timelineError = null;
+            OnPropertyChanged(nameof(TimelineError));
+        }
         NotifyTimelineChanged();
     }
 
