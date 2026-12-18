@@ -22,7 +22,7 @@
     <DockPanel Margin="16,12,16,13">
         <DockPanel DockPanel.Dock="Top">
             <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedWellBorder}"
-                    IsEnabled="{Binding ReportAvailable, FallbackValue=False}">
+                    IsEnabled="{Binding CanShowMetrics, FallbackValue=False}">
                 <Grid>
                     <Control Style="{StaticResource SegmentedCap}"/>
                     <StackPanel Orientation="Horizontal">
@@ -44,7 +44,7 @@
         <TextBlock DockPanel.Dock="Top" Text="{Binding TimelineError}" Style="{StaticResource Notice}"
                    AutomationProperties.HelpText="Activity chart status"/>
         <Grid DockPanel.Dock="Top" Margin="0,7,0,10" ToolTip="Totals since the last reset. The period controls change the chart." AutomationProperties.Name="Key metrics since the last reset" AutomationProperties.HeadingLevel="Level2"
-              Visibility="{Binding ReportAvailable, Converter={StaticResource BooleanToVisibilityConverter}}">
+              Visibility="{Binding CanShowMetrics, Converter={StaticResource BooleanToVisibilityConverter}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1.04*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="0.94*"/>
                 <ColumnDefinition Width="1.12*"/><ColumnDefinition Width="1.1*"/>
@@ -82,7 +82,8 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1.08*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border Style="{StaticResource QuietPanelStyle}" Padding="9,6">
+            <Border Style="{StaticResource QuietPanelStyle}" Padding="9,6"
+                    Visibility="{Binding CanShowMetrics, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <views:ActivityTimeline/>
             </Border>
             <DockPanel Grid.Column="2">
