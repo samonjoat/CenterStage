@@ -149,6 +149,29 @@ public sealed class DiagnosticsOptionsTests : IDisposable
     });
 
     [Fact]
+    public Task ResetCanClearSavedExclusionSkipsWithoutAnyAttempts() => RunAsync(async () =>
+    {
+        using var settings = new SettingsService(_logs.File("settings.json"));
+        var store = new StatisticsStore(statsPath: _logs.File("history.json"));
+        store.SaveStats(new CenteringStatistics { SkippedDueToExclusions = 3 });
+        var monitors = new MonitorService();
+        using var engine = new CenteringService(new WindowBoundsService(), monitors, new WindowStateService(
+            new WindowDetectionService(), new ApplicationExclusionService(), settings, monitors),
+            new NotificationService(), settings, statsStore: store);
+        var page = new StatisticsPage(new StatisticsResetCommand(), engine);
+        await ShowInWindowAsync(page, async (loaded, _) =>
+        {
+            Assert.Equal(3, engine.GetStats().SkippedDueToExclusions);
+            Assert.Equal(0, engine.GetStats().TotalCenteringAttempts);
+            Assert.True(loaded.ResetButton.IsEnabled);
+            await loaded.ResetConfirmedAsync(engine.ResetStats);
+            await Idle();
+            Assert.Equal(0, store.LoadStats().SkippedDueToExclusions);
+            Assert.False(loaded.ResetButton.IsEnabled);
+        });
+    });
+
+    [Fact]
     public Task ExportRechecksEmptyHistoryWarningsOnRefreshAndResetCompletion() => RunAsync(async () =>
     {
         using var source = new StatisticsSource { Fail = false };
