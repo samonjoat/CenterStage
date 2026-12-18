@@ -28,6 +28,28 @@ public sealed class StatisticsExportTests
     }, TestContext.Current.CancellationToken);
 
     [Fact]
+    public Task PartialHistoryExportWarnsWithoutIncludingPrivateErrorDetails() => WpfTestThread.Run(() =>
+    {
+        var stats = new CenteringStatistics
+        {
+            TotalCenteringAttempts = 2, SuccessfulCenterings = 2,
+            ApplicationCounts = { ["notepad.exe"] = 2 },
+            PersistenceError = "History unreadable: private-folder-name"
+        };
+        using var report = new StatisticsViewModel(stats);
+        var csv = StatisticsExport.Format(report);
+        Assert.Contains("\"Warning\",\"Saved history may be incomplete.\"", csv);
+        Assert.DoesNotContain("private-folder-name", csv);
+        Assert.Contains("\"Windows Centered\",\"2\"", csv);
+        Assert.Contains("\"Notepad\",\"2\"", csv);
+
+        stats.PersistenceError = null;
+        report.UpdateStats(stats);
+        Assert.DoesNotContain("Warning", StatisticsExport.Format(report));
+        return Task.CompletedTask;
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task StatisticsExport_MatchesDisplayedMetricsAndApplications() => WpfTestThread.Run(() =>
     {
         using var report = new StatisticsViewModel(new CenteringStatistics

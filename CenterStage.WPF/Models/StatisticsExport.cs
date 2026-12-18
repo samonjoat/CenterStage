@@ -13,6 +13,9 @@ internal static class StatisticsExport
         csv.AppendLine(CsvRow.Format("Manual Centerings", (report?.ManualCenterings ?? 0).ToString()));
         csv.AppendLine(CsvRow.Format("Success Rate", report?.SuccessRate ?? "0%"));
         csv.AppendLine(CsvRow.Format("Average Time", report?.AverageTime ?? "0ms"));
+        // Storage errors can contain private paths. Export the warning, not the exception text.
+        if (!string.IsNullOrWhiteSpace(report?.PersistenceError))
+            csv.AppendLine(CsvRow.Format("Warning", "Saved history may be incomplete."));
         csv.AppendLine();
         csv.AppendLine(CsvRow.Format("Top Applications"));
         csv.AppendLine(CsvRow.Format("App Name", "Count"));
