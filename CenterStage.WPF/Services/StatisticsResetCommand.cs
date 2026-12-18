@@ -6,6 +6,8 @@ internal sealed class StatisticsResetCommand(TaskScheduler? scheduler = null)
     private Task? _accepted;
     private bool _closing;
 
+    public Task? Unacknowledged => _accepted;
+
     public Task Start(Action reset)
     {
         ObjectDisposedException.ThrowIf(_closing, this);

@@ -33,6 +33,9 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
 
     private void StatisticsPage_Loaded(object sender, RoutedEventArgs e)
     {
+        // A replacement settings window shares the command, not the original page.
+        if (!_resetPending && _reset.Unacknowledged is { } existing)
+            _ = ObserveResetAsync(() => existing);
         try
         {
             ReleaseStatistics();
@@ -141,7 +144,9 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
             await ResetConfirmedAsync(service.ResetStats);
     }
 
-    internal async Task ResetConfirmedAsync(Action reset)
+    internal Task ResetConfirmedAsync(Action reset) => ObserveResetAsync(() => _reset.Start(reset));
+
+    private async Task ObserveResetAsync(Func<Task> accept)
     {
         if (_resetPending) return;
         _resetPending = true;
@@ -150,7 +155,7 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
         Task? accepted = null;
         try
         {
-            accepted = _reset.Start(reset);
+            accepted = accept();
             await accepted;
             ResetStatus.Text = "Statistics cleared.";
         }
