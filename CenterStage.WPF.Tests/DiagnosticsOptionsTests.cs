@@ -152,6 +152,30 @@ public sealed class DiagnosticsOptionsTests : IDisposable
     });
 
     [Fact]
+    public Task ResetCanClearASavedLastCenteringWithoutCounters() => RunAsync(async () =>
+    {
+        using var settings = new SettingsService(_logs.File("settings.json"));
+        var store = new StatisticsStore(statsPath: _logs.File("history.json"));
+        var last = new DateTime(2026, 1, 2, 12, 0, 0, DateTimeKind.Utc);
+        store.SaveStats(new CenteringStatistics { LastCenteringTime = last });
+        var monitors = new MonitorService();
+        using var engine = new CenteringService(new WindowBoundsService(), monitors, new WindowStateService(
+            new WindowDetectionService(), new ApplicationExclusionService(), settings, monitors),
+            new NotificationService(), settings, statsStore: store);
+        var page = new StatisticsPage(new StatisticsResetCommand(), engine);
+        await ShowInWindowAsync(page, async (loaded, _) =>
+        {
+            Assert.Equal(last, engine.GetStats().LastCenteringTime);
+            Assert.Equal(0, engine.GetStats().TotalCenteringAttempts);
+            Assert.True(loaded.ResetButton.IsEnabled);
+            await loaded.ResetConfirmedAsync(engine.ResetStats);
+            await Idle();
+            Assert.Equal(default(DateTime), store.LoadStats().LastCenteringTime);
+            Assert.False(loaded.ResetButton.IsEnabled);
+        });
+    });
+
+    [Fact]
     public Task ResetCanClearSavedExclusionSkipsWithoutAnyAttempts() => RunAsync(async () =>
     {
         using var settings = new SettingsService(_logs.File("settings.json"));
