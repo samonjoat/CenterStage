@@ -218,6 +218,41 @@ public sealed class DiagnosticsOptionsTests : IDisposable
     });
 
     [Fact]
+    public Task ReopenedStatisticsWaitsForTheOriginalReset() => RunAsync(async () =>
+    {
+        using var source = new StatisticsSource { Fail = false };
+        var owner = new StatisticsResetCommand();
+        var original = new StatisticsPage(owner, source);
+        using var release = new ManualResetEventSlim();
+        Task pending = Task.CompletedTask;
+        try
+        {
+            await ShowInWindowAsync(original, page =>
+            {
+                pending = page.ResetConfirmedAsync(() =>
+                {
+                    if (!release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+                    throw new IOException("Reset could not finish");
+                });
+                return Task.CompletedTask;
+            });
+            await ShowInWindowAsync(new StatisticsPage(owner, source), async page =>
+            {
+                Assert.False(page.ExportButton.IsEnabled);
+                Assert.False(page.ResetButton.IsEnabled);
+                Assert.Equal("Clearing statistics…", page.ResetStatus.Text);
+                release.Set();
+                await pending;
+                await Idle();
+                Assert.Equal("Reset could not finish", page.ResetStatus.Text);
+                Assert.True(page.ExportButton.IsEnabled);
+                Assert.True(page.ResetButton.IsEnabled);
+            });
+        }
+        finally { release.Set(); await pending; }
+    });
+
+    [Fact]
     public Task ExportWaitsForResetToFinishEvenOnFailure() => RunAsync(async () =>
     {
         var page = new StatisticsPage();
