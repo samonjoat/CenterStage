@@ -73,7 +73,7 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <Button x:Name="ExportButton" DockPanel.Dock="Left" Content="Export CSV" ToolTip="Export totals and top applications since the last reset" Tag="Download" ContentTemplate="{StaticResource IconButtonLabel}" Click="ExportCsv_Click"/>
             <Border DockPanel.Dock="Right" x:Name="ResetHost">
-                <Button x:Name="ResetButton" IsEnabled="{Binding HasStatistics, FallbackValue=False}"
+                <Button x:Name="ResetButton" IsEnabled="{Binding CanResetStatistics, FallbackValue=False}"
                         Content="Reset Stats" Style="{StaticResource Button.DangerPrimary}" Click="ResetStats_Click"/>
             </Border>
             <TextBlock x:Name="ResetStatus" Style="{StaticResource Notice}" VerticalAlignment="Center" TextAlignment="Center" Margin="8,0"/>
