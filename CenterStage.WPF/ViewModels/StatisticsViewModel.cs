@@ -35,7 +35,12 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
             {
                 _timelineError = error;
                 OnPropertyChanged(nameof(TimelineError));
-                OnPropertyChanged(nameof(ChartHelp));
+                if (error is not null)
+                {
+                    TimelineData.Clear();
+                    NotifyTimelineChanged();
+                }
+                else OnPropertyChanged(nameof(ChartHelp));
             }, build);
         _calendarDate = clock.GetLocalNow().Date;
         _zoneId = clock.LocalTimeZone.Id;
