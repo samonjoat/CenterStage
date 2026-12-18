@@ -326,6 +326,34 @@ public sealed class StatisticsViewModelTests
         Assert.Equal("1 successful centerings (local time)", model.ChartHelp);
     });
 
+    [Theory]
+    [InlineData(TimePeriod.Today)]
+    [InlineData(TimePeriod.Week)]
+    public Task RetryingChartReplacesPreviousFailureWithLoading(TimePeriod retryPeriod) => RunAsync(async token =>
+    {
+        var clock = FixtureClock();
+        var attempts = 0;
+        using var model = new StatisticsViewModel(new CenteringStatistics(), clock, (snapshot, period, now, zone, cancellation) =>
+            ++attempts is 2 or 3 ? throw new InvalidOperationException("Fixture failure") :
+            Task.FromResult(TimelineAggregation.Build(snapshot, period, now, zone, cancellation)));
+        await model.LoadTimelineDataAsync(TimePeriod.Today).WaitAsync(Timeout, token);
+        await model.LoadTimelineDataAsync(TimePeriod.Today).WaitAsync(Timeout, token);
+        Assert.NotNull(model.TimelineError);
+
+        model.SelectedTimePeriod = retryPeriod;
+        Assert.Equal("Loading activity…", model.ChartHelp);
+        Assert.Null(model.TimelineError);
+        Assert.Empty(model.TimelineData);
+        await model.PendingTimelineUpdate.WaitAsync(Timeout, token);
+        Assert.NotNull(model.TimelineError);
+        Assert.Equal(model.TimelineError, model.ChartHelp);
+
+        model.SelectedTimePeriod = retryPeriod;
+        await model.PendingTimelineUpdate.WaitAsync(Timeout, token);
+        Assert.Null(model.TimelineError);
+        Assert.Equal(retryPeriod == TimePeriod.Today ? 24 : 7, model.TimelineData.Count);
+    });
+
     [Fact]
     public Task SelectingCurrentPeriodRetriesOnlyAfterFailure() => RunAsync(async token =>
     {
