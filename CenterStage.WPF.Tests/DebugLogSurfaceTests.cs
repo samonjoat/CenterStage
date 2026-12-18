@@ -380,6 +380,29 @@ public sealed class DebugLogSurfaceTests : IDisposable
     }
 
     [Fact]
+    public async Task ClearRemainsAvailableWhenTheFilterHidesUnclassifiedText()
+    {
+        var path = await WriteLogAsync("filtered.log", "Incomplete diagnostic header");
+        var logger = new FakeDebugFileLogger(path);
+        await WithLogPageAsync(logger, async (page, viewer) =>
+        {
+            var clear = Descendants(page).OfType<Button>().Single(button => Equals(button.Content, "Clear"));
+            Assert.True(clear.IsEnabled);
+            await viewer.SelectLevel("Error");
+            await Idle();
+            Assert.Empty(viewer.Rows);
+            Assert.False(page.CopyLogButton.IsEnabled);
+            Assert.True(clear.IsEnabled);
+
+            await WriteLogAsync("filtered.log", string.Empty);
+            await viewer.RefreshAsync();
+            await Idle();
+            Assert.False(clear.IsEnabled);
+            Assert.Equal(0, logger.ClearCalls);
+        });
+    }
+
+    [Fact]
     public async Task CopyKeepsWarningsAboutMissingLogEntries()
     {
         var path = await WriteLogAsync("limited.log", string.Join("\n", Enumerable.Range(1, 201)

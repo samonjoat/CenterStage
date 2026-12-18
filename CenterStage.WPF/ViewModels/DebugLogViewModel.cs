@@ -116,7 +116,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                         ReviewedTarget = request.Target;
                         _path = request.Path;
                         CanOpenFolder = folderExists;
-                        _hasContent = result is { Entries: > 0 } or { Text.Length: > 0 };
+                        _hasContent = result is { Entries: > 0 } or { Text.Length: > 0 } or { UnclassifiedOnly: true };
                         _hasVisibleEntries = !string.IsNullOrWhiteSpace(result?.Text);
                         var loggingOff = _logger?.IsEnabled != true;
                         _content = result?.Text ?? (loggingOff
