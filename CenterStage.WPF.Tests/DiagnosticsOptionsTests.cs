@@ -144,6 +144,9 @@ public sealed class DiagnosticsOptionsTests : IDisposable
             Assert.False(string.IsNullOrWhiteSpace(report.PersistenceError));
             Assert.True(report.ReportAvailable);
             Assert.False(loaded.ExportButton.IsEnabled);
+            Assert.False(DisplayedTotal(loaded).IsVisible);
+            Assert.False(Assert.Single(Descendants(loaded).OfType<ActivityTimeline>()).IsVisible);
+            Assert.False(loaded.TodayButton.IsEnabled);
             return Task.CompletedTask;
         });
     });
@@ -171,6 +174,10 @@ public sealed class DiagnosticsOptionsTests : IDisposable
         });
     });
 
+    private static TextBlock DisplayedTotal(StatisticsPage page) =>
+        Assert.Single(Descendants(page).OfType<TextBlock>(), text =>
+            text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path.Path == "WindowsCentered");
+
     [Fact]
     public Task ExportRechecksEmptyHistoryWarningsOnRefreshAndResetCompletion() => RunAsync(async () =>
     {
@@ -180,16 +187,22 @@ public sealed class DiagnosticsOptionsTests : IDisposable
         await ShowInWindowAsync(page, async (loaded, _) =>
         {
             Assert.True(loaded.ExportButton.IsEnabled);
+            var total = DisplayedTotal(loaded);
+            Assert.True(total.IsVisible);
             source.Report = new CenteringStatistics { PersistenceError = "History unreadable" };
             source.Notify();
             await Idle();
             Assert.False(loaded.ExportButton.IsEnabled);
+            Assert.False(total.IsVisible);
             await loaded.ResetConfirmedAsync(() => throw new IOException("Reset failed"));
             Assert.False(loaded.ExportButton.IsEnabled);
             source.Report = new CenteringStatistics();
             source.Notify();
             await Idle();
             Assert.True(loaded.ExportButton.IsEnabled);
+            Assert.True(total.IsVisible);
+            Assert.Equal("0", total.Text);
+            Assert.True(loaded.TodayButton.IsEnabled);
         });
     });
 

@@ -55,6 +55,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         set { if (_selectedTimePeriod != value || TimelineError is not null) _ = LoadTimelineDataAsync(value); }
     }
     public bool ReportAvailable { get; internal set; } = true;
+    public bool CanShowMetrics => ReportAvailable && (HasStatistics || string.IsNullOrWhiteSpace(PersistenceError));
     public int WindowsCentered => _stats.SuccessfulCenterings;
     public string ManualAutoSummary => $"{ManualCenterings} / {_stats.AutoCenteredWindows}";
     public string SuccessTooltip => $"{SuccessRate} ({FailedCenterings} failed)";
