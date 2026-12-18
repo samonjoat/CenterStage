@@ -81,10 +81,7 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
 
     private void UpdateExportAvailability()
     {
-        // A read error can return an empty snapshot rather than throwing. CSV omits the warning.
-        var emptyWithWarning = _viewModel is { HasStatistics: false } report &&
-            !string.IsNullOrWhiteSpace(report.PersistenceError);
-        ExportButton.IsEnabled = !_resetPending && _viewModel?.ReportAvailable != false && !emptyWithWarning;
+        ExportButton.IsEnabled = !_resetPending && _viewModel?.CanShowMetrics != false;
     }
 
     private void SyncPeriodButtons(TimePeriod period)
