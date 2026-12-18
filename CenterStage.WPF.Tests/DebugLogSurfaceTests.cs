@@ -110,6 +110,31 @@ public sealed class DebugLogSurfaceTests : IDisposable
     }
 
     [Fact]
+    public async Task StoppedLoggerKeepsTheFailureVisibleAfterFolderFeedbackUntilRecovery()
+    {
+        var path = await WriteLogAsync("restart.log", DebugLogReaderTests.Entry("Information", "restarted"));
+        var logger = new FakeDebugFileLogger(path, enabled: false) { LastError = "Disk full" };
+        await WithLogPageAsync(logger, async (page, viewer) =>
+        {
+            Assert.Contains("Disk full", viewer.Status);
+            viewer.ReportAction("Opened log folder in File Explorer");
+            await Idle();
+            Assert.Contains("Opened log folder", page.StatusText.Text);
+            Assert.Contains("Disk full", page.EmptyLog.Text);
+            Assert.Contains("Enable logging", page.EmptyLog.Text);
+            Assert.False(viewer.CanCopy);
+
+            logger.LastError = null;
+            logger.IsEnabled = true;
+            await viewer.RefreshAsync();
+            await Idle();
+            Assert.Empty(page.EmptyLog.Text);
+            Assert.DoesNotContain("Disk full", viewer.Status);
+            Assert.Contains("restarted", viewer.Content);
+        });
+    }
+
+    [Fact]
     public async Task RefreshButtonShowsAppendedEntry()
     {
         var token = TestContext.Current.CancellationToken;
