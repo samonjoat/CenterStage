@@ -135,16 +135,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                             (result?.DisplayLimited == true ? $"; latest {DebugLogReader.MaximumVisibleEntries} matching entries only, open the log folder to view the full file" : "") +
                             (result?.Truncated == true ? "; bounded tail excerpt" : "");
                         if (!string.IsNullOrEmpty(request.Note)) _status = request.Note + " " + _status;
-                        var dropped = _logger?.DroppedMessageCount ?? 0;
-                        if (dropped > 0) _snapshotWarnings += $"; {dropped:N0} entries dropped";
-                        _status += _snapshotWarnings;
-                        if (_logger?.LastError is string error)
-                        {
-                            var warning = ". Logging error: " + error;
-                            _status += warning;
-                            if (result != null) _snapshotWarnings += warning;
-                            else if (loggingOff) EmptyMessage += "\nLast logging error: " + error;
-                        }
+                        AppendLoggingWarnings();
                         OnPropertyChanged(null);
                     }).Task.ConfigureAwait(false);
                 }
@@ -163,6 +154,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                             CanOpenFolder = folderExists;
                             EmptyMessage = "Could not load the log. Select Refresh to try again.";
                             _status = "Could not load log: " + ex.Message;
+                            AppendLoggingWarnings();
                             if (!string.IsNullOrEmpty(request.Note)) _status = request.Note + " " + _status;
                             OnPropertyChanged(null);
                         }).Task.ConfigureAwait(false);
@@ -174,6 +166,20 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         finally { while (_requests.Reader.TryRead(out var pending)) pending.Done.TrySetResult(); }
+    }
+
+    private void AppendLoggingWarnings()
+    {
+        var dropped = _logger?.DroppedMessageCount ?? 0;
+        if (dropped > 0) _snapshotWarnings += $"; {dropped:N0} entries dropped";
+        _status += _snapshotWarnings;
+        if (_logger?.LastError is string error)
+        {
+            var warning = ". Logging error: " + error;
+            _status += warning;
+            if (ReviewedTarget != null) _snapshotWarnings += warning;
+            else if (!_logger.IsEnabled) EmptyMessage += "\nLast logging error: " + error;
+        }
     }
 
     private bool SessionMatches(Request request)
