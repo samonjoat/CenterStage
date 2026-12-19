@@ -209,6 +209,26 @@ public sealed class StatisticsViewModelTests
     });
 
     [Fact]
+    public Task MatchingNamesRemainDistinctWhenOnlyOneFitsInTheTopTen() => RunAsync(() =>
+    {
+        var stats = new CenteringStatistics
+        {
+            ApplicationCounts = { ["powershell.exe"] = 2, ["pwsh.exe"] = 1 }
+        };
+        for (var i = 1; i <= 9; i++) stats.ApplicationCounts[$"editor{i}.exe"] = 5;
+        using var model = new StatisticsViewModel(stats, FixtureClock());
+        Assert.Equal("powershell.exe", model.TopApplications[9].AppName);
+        Assert.Contains(CsvRow.Format("powershell.exe", "2"), StatisticsExport.Format(model));
+
+        stats.ApplicationCounts["pwsh.exe"] = 3;
+        model.UpdateStats(stats);
+        Assert.Equal("pwsh.exe", model.TopApplications[9].AppName);
+        var csv = StatisticsExport.Format(model);
+        Assert.Contains(CsvRow.Format("pwsh.exe", "3"), csv);
+        Assert.DoesNotContain("powershell.exe", csv);
+    });
+
+    [Fact]
     public Task TopAppNamesCarryIntoExport() => RunAsync(() =>
     {
         var stats = new CenteringStatistics();

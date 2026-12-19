@@ -138,10 +138,14 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
                 AppName = ApplicationName.DisplayName(pair.Key), Executable = ApplicationName.Normalize(pair.Key),
                 Count = pair.Value, MaxCount = maximum
             }).ToList();
-            foreach (var group in applications.GroupBy(app => app.AppName, StringComparer.OrdinalIgnoreCase))
+            // An app outside the top ten can trade places with one using the same label.
+            var sharedNames = _stats.ApplicationCounts.Keys
+                .CountBy(ApplicationName.DisplayName, StringComparer.OrdinalIgnoreCase)
+                .Where(pair => pair.Value > 1).Select(pair => pair.Key)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var app in applications)
             {
-                if (group.Count() < 2) continue;
-                foreach (var app in group)
+                if (sharedNames.Contains(app.AppName))
                     app.AppName = System.IO.Path.GetFileName(app.Executable);
             }
             return applications;
