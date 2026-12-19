@@ -63,7 +63,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public bool ReportAvailable { get; internal set; } = true;
     public bool CanShowMetrics => ReportAvailable && (HasStatistics || string.IsNullOrWhiteSpace(PersistenceError));
     public int WindowsCentered => _stats.SuccessfulCenterings;
-    public string ManualAutoSummary => $"{ManualCenterings} / {_stats.AutoCenteredWindows}";
+    public string ManualAutoSummary => $"{ManualCenterings} / {AutomaticCenterings}";
     public string SuccessTooltip => $"{SuccessRate} ({FailedCenterings} failed)";
     public bool HasStatistics => _stats.TotalCenteringAttempts > 0 || _stats.CenteringEvents.Count > 0 ||
         _stats.ApplicationCounts.Count > 0 || _stats.SuccessfulCenterings > 0 || _stats.FailedCenterings > 0;
@@ -77,6 +77,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public int CurrentBucket => TimelineData.Count > 0 && _selectedTimePeriod == TimePeriod.Today
         ? _clock.GetLocalNow().Hour : TimelineData.Count - 1;
     public int ManualCenterings => _stats.ManualCenteredWindows;
+    internal int AutomaticCenterings => _stats.AutoCenteredWindows;
     public string SuccessRate => $"{_stats.SuccessRate:F1}%";
     public string AverageTime => $"{_stats.AverageResponseTime.TotalMilliseconds:F1} ms";
     public string? PersistenceError => _stats.PersistenceError;
