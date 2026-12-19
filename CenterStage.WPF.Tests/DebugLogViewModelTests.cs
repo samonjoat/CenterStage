@@ -191,6 +191,33 @@ public sealed class DebugLogViewModelTests
     });
 
     [Fact]
+    public Task FailedRefreshReportsCurrentWriterLossWithoutOldPreviewLimits() => RunAsync(async () =>
+    {
+        var logger = Logger();
+        var fail = false;
+        using var model = new DebugLogViewModel(logger, Dispatcher.CurrentDispatcher,
+            (_, _, _) => fail ? throw new IOException("file busy") :
+                Task.FromResult(new DebugLogSnapshot("preview", 201, 200, 200, false, DisplayLimited: true)));
+        await model.RefreshAsync();
+        Assert.Contains("latest 200", model.Status);
+
+        fail = true;
+        logger.DroppedMessageCount = 7;
+        logger.LastError = "Old log could not be deleted";
+        await model.RefreshAsync();
+        Assert.Contains("Could not load log: file busy", model.Status);
+        Assert.Contains("7 entries dropped", model.Status);
+        Assert.Contains("Old log could not be deleted", model.Status);
+        Assert.DoesNotContain("latest 200", model.Status);
+        Assert.False(model.CanCopy);
+
+        model.ReportAction("Opened log folder in File Explorer");
+        Assert.Contains("7 entries dropped", model.Status);
+        Assert.Contains("Old log could not be deleted", model.Status);
+        Assert.Contains("Refresh", model.EmptyMessage);
+    });
+
+    [Fact]
     public Task FailedRefreshRemovesOldMessages() => RunAsync(async token =>
     {
         var fail = false;
