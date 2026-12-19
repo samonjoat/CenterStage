@@ -57,6 +57,27 @@ public sealed class DebugLogViewModelTests
     });
 
     [Fact]
+    public Task ActiveLogCleanupFailureSurvivesActionFeedbackUntilRecovery() => RunAsync(async () =>
+    {
+        var logger = Logger();
+        logger.LastError = "Old log could not be deleted";
+        using var model = new DebugLogViewModel(logger, Dispatcher.CurrentDispatcher,
+            (_, _, _) => Task.FromResult(Snapshot("current entry")));
+        await model.RefreshAsync();
+        Assert.True(model.CanCopy);
+        Assert.Contains("Old log could not be deleted", model.Status);
+        model.ReportAction("Copied preview.");
+        Assert.Contains("Copied preview", model.Status);
+        Assert.Contains("Old log could not be deleted", model.Status);
+        Assert.Equal("current entry", model.Content);
+
+        logger.LastError = null;
+        await model.RefreshAsync();
+        model.ReportAction("Opened folder");
+        Assert.Equal("Opened folder", model.Status);
+    });
+
+    [Fact]
     public Task RefreshUpdatesDroppedCount() => RunAsync(async token =>
     {
         var logger = Logger();
