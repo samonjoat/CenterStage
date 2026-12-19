@@ -92,7 +92,10 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
             if (_localLastCentering is not { } local) return CanConfirmNoCenterings ? "Never" : "Unknown";
             var today = _clock.GetLocalNow().Date;
             if (local.Date == today) return StatisticsTime.Format(local);
-            return local.Year == today.Year ? $"{local:MMM d}, {StatisticsTime.Format(local)}" : local.ToString("MMM d, yyyy");
+            var calendar = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.Calendar;
+            return calendar.GetEra(local) == calendar.GetEra(today) && calendar.GetYear(local) == calendar.GetYear(today)
+                ? $"{local:MMM d}, {StatisticsTime.Format(local)}"
+                : local.ToString("MMM d, yyyy");
         }
     }
     public string LastCenteringTooltip => _localLastCentering is { } local
