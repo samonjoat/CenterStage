@@ -120,7 +120,7 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
         if (_viewer is not { CanCopy: true } viewer) return;
-        CopyEntries(viewer, viewer.Content);
+        CopyEntries(viewer, viewer.Content, "Copied visible log entries.");
     }
 
     private void CanCopyRows(object sender, System.Windows.Input.CanExecuteRoutedEventArgs e) =>
@@ -130,16 +130,17 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
     {
         if (_viewer is not { CanCopy: true } viewer) return;
         var selected = LogRows.SelectedItems.Cast<LogRow>().ToHashSet();
-        CopyEntries(viewer, string.Concat(viewer.Rows.Where(selected.Contains).Select(row => row.Original)));
+        CopyEntries(viewer, string.Concat(viewer.Rows.Where(selected.Contains).Select(row => row.Original)),
+            "Copied selected log entries.");
         e.Handled = true;
     }
 
-    private void CopyEntries(DebugLogViewModel viewer, string text)
+    private void CopyEntries(DebugLogViewModel viewer, string text, string successMessage)
     {
         try
         {
             CopyText(text);
-            viewer.ReportAction("Copied visible log entries.");
+            viewer.ReportAction(successMessage);
         }
         catch (ExternalException)
         {
