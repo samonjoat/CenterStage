@@ -295,6 +295,7 @@ public sealed class ActivityTimelineSurfaceTests
             {
                 new CenteringStatistics { TotalCenteringAttempts = 1, SuccessfulCenterings = 1 },
                 new CenteringStatistics { TotalCenteringAttempts = 1, FailedCenterings = 1 },
+                new CenteringStatistics { LastCenteringTime = new DateTime(2026, 1, 2, 12, 0, 0, DateTimeKind.Utc) },
                 new CenteringStatistics { PersistenceError = "Statistics unavailable." }
             })
             {

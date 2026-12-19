@@ -67,7 +67,8 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public bool HasStatistics => _stats.TotalCenteringAttempts > 0 || _stats.CenteringEvents.Count > 0 ||
         _stats.ApplicationCounts.Count > 0 || _stats.SuccessfulCenterings > 0 || _stats.FailedCenterings > 0;
     public bool CanResetStatistics => HasStatistics || _stats.SkippedDueToExclusions > 0 || _stats.LastCenteringTime != default;
-    public string EmptyTopApplicationsMessage => HasStatistics || !string.IsNullOrWhiteSpace(PersistenceError)
+    public string EmptyTopApplicationsMessage => HasStatistics || _localLastCentering is not null ||
+        !string.IsNullOrWhiteSpace(PersistenceError)
         ? "No application counts available." : "No centering activity recorded yet.";
     public string AxisStart => TimelineData.FirstOrDefault()?.Label ?? "";
     public string AxisMiddle => TimelineData.ElementAtOrDefault(TimelineData.Count / 2)?.Label ?? "";
