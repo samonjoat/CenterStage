@@ -54,16 +54,19 @@ public sealed class StatisticsExportTests
     {
         using var report = new StatisticsViewModel(new CenteringStatistics
         {
-            SuccessfulCenterings = 9, ManualCenteredWindows = 3, TotalCenteringAttempts = 12,
+            // Older totals need not be fully attributed to either mode.
+            SuccessfulCenterings = 9, ManualCenteredWindows = 3, AutoCenteredWindows = 4, TotalCenteringAttempts = 12,
             AverageResponseTime = TimeSpan.FromMilliseconds(42.5),
             ApplicationCounts = { ["notepad.exe"] = 2, ["editor, pro.exe"] = 7 }
         });
+        Assert.Equal("3 / 4", report.ManualAutoSummary);
         using var rows = new StringReader(StatisticsExport.Format(report));
         Assert.Equal("\"Metric\",\"Value\"", rows.ReadLine());
         Assert.Equal("\"Windows Centered\",\"9\"", rows.ReadLine());
         Assert.Equal("\"Manual Centerings\",\"3\"", rows.ReadLine());
         Assert.Equal($"\"Success Rate\",\"{report.SuccessRate}\"", rows.ReadLine());
         Assert.Equal($"\"Average Time\",\"{report.AverageTime}\"", rows.ReadLine());
+        Assert.Equal("\"Automatic Centerings\",\"4\"", rows.ReadLine());
         Assert.Equal(string.Empty, rows.ReadLine());
         Assert.Equal("\"Top Applications\"", rows.ReadLine());
         Assert.Equal("\"App Name\",\"Count\"", rows.ReadLine());
