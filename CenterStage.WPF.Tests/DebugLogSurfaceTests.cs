@@ -429,6 +429,29 @@ public sealed class DebugLogSurfaceTests : IDisposable
     }
 
     [Fact]
+    public async Task CopyFeedbackDistinguishesSelectedRowsFromTheWholePreview()
+    {
+        var first = DebugLogReaderTests.Entry("Information", "not selected");
+        var second = DebugLogReaderTests.Entry("Error", "selected");
+        var path = await WriteLogAsync("selection.log", first + "\n" + second);
+        await WithLogPageAsync(new FakeDebugFileLogger(path), async (page, viewer) =>
+        {
+            string? copied = null;
+            page.CopyText = value => copied = value;
+            page.LogRows.SelectedIndex = 1;
+            await Idle();
+            System.Windows.Input.ApplicationCommands.Copy.Execute(null, page.LogRows);
+            Assert.Equal(second + Environment.NewLine, copied);
+            Assert.Equal("Copied selected log entries.", viewer.Status);
+
+            Assert.Contains("Ctrl+C", Assert.IsType<string>(page.CopyLogButton.ToolTip));
+            page.CopyLogButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(first + Environment.NewLine + second + Environment.NewLine, copied);
+            Assert.Equal("Copied visible log entries.", viewer.Status);
+        });
+    }
+
+    [Fact]
     public async Task CopyButtonUsesVisibleFilterAndReportsContentionAndLoggingChanges()
     {
         var path = await WriteLogAsync("copy.log", DebugLogReaderTests.Entry("Information", "hidden") + "\n" +
