@@ -13,6 +13,26 @@ public sealed class StatisticsViewModelTests
     private static FakeClock FixtureClock() => new() { Zone = TimeZoneInfo.CreateCustomTimeZone("fixture", TimeSpan.FromHours(1), "fixture", "fixture") };
 
     [Fact]
+    public Task LastCenteringShowsTheYearAcrossALocalCalendarNewYear() => RunAsync(() =>
+    {
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            var culture = new System.Globalization.CultureInfo("ar-SA", false);
+            culture.DateTimeFormat.Calendar = new System.Globalization.UmAlQuraCalendar();
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+            var clock = FixtureClock();
+            clock.Now = new DateTimeOffset(2026, 12, 31, 12, 0, 0, TimeSpan.Zero);
+            var last = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+            using var model = new StatisticsViewModel(new CenteringStatistics { LastCenteringTime = last }, clock);
+
+            // January and December 2026 fall in 1447 and 1448 respectively.
+            Assert.Equal(last.AddHours(1).ToString("MMM d, yyyy", culture), model.LastCentering);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = previous; }
+    });
+
+    [Fact]
     public Task AfternoonTimesStayDistinctWithoutAmPmMarkers() => RunAsync(async token =>
     {
         var previous = System.Globalization.CultureInfo.CurrentCulture;
