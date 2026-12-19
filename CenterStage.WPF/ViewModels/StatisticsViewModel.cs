@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using CenterStage.Core.Settings;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
@@ -91,16 +92,30 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         {
             if (_localLastCentering is not { } local) return CanConfirmNoCenterings ? "Never" : "Unknown";
             var today = _clock.GetLocalNow().Date;
+            var calendar = CultureInfo.CurrentCulture.DateTimeFormat.Calendar;
+            if (!SupportsDate(calendar, local) || !SupportsDate(calendar, today))
+                return local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (local.Date == today) return StatisticsTime.Format(local);
-            var calendar = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.Calendar;
             return calendar.GetEra(local) == calendar.GetEra(today) && calendar.GetYear(local) == calendar.GetYear(today)
                 ? $"{local:MMM d}, {StatisticsTime.Format(local)}"
                 : local.ToString("MMM d, yyyy");
         }
     }
-    public string LastCenteringTooltip => _localLastCentering is { } local
-        ? $"{local:MMM d, yyyy}, {StatisticsTime.Format(local)}"
-        : CanConfirmNoCenterings ? "No windows centered yet." : "Last centering time unavailable.";
+
+    public string LastCenteringTooltip
+    {
+        get
+        {
+            if (_localLastCentering is not { } local)
+                return CanConfirmNoCenterings ? "No windows centered yet." : "Last centering time unavailable.";
+            return SupportsDate(CultureInfo.CurrentCulture.DateTimeFormat.Calendar, local)
+                ? $"{local:MMM d, yyyy}, {StatisticsTime.Format(local)}"
+                : local.ToString("yyyy-MM-dd, HH:mm", CultureInfo.InvariantCulture);
+        }
+    }
+
+    private static bool SupportsDate(Calendar calendar, DateTime date) =>
+        date >= calendar.MinSupportedDateTime && date <= calendar.MaxSupportedDateTime;
 
     private DateTime? GetLocalLastCentering()
     {
