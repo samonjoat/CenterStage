@@ -232,9 +232,17 @@ public sealed class DebugLogViewModelTests
         Assert.False(model.CanCopy);
 
         model.ReportAction("Opened log folder in File Explorer");
+        Assert.Contains("Opened log folder", model.Status);
+        Assert.Contains("Could not load log: file busy", model.Status);
         Assert.Contains("7 entries dropped", model.Status);
         Assert.Contains("Old log could not be deleted", model.Status);
         Assert.Contains("Refresh", model.EmptyMessage);
+
+        fail = false;
+        await model.RefreshAsync();
+        model.ReportAction("Opened log folder in File Explorer");
+        Assert.DoesNotContain("file busy", model.Status);
+        Assert.Contains("latest 200", model.Status);
     });
 
     [Fact]
