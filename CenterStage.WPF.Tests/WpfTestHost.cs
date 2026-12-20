@@ -219,7 +219,8 @@ internal sealed class FakeDebugFileLogger(string? path = null, bool enabled = tr
     public string? GetCurrentLogFilePath() { PathReads++; return CurrentPath; }
     public string? EnableDebugLogging() { if (OnEnable != null) return OnEnable(); IsEnabled = true; return CurrentPath; }
     public void DisableDebugLogging() { if (OnDisable != null) { OnDisable(); return; } IsEnabled = false; }
-    public DebugLogTarget? CurrentTarget => IsEnabled && GetCurrentLogFilePath() is { } current ? new(current, 0) : null;
+    public int Generation { get; set; }
+    public DebugLogTarget? CurrentTarget => IsEnabled && GetCurrentLogFilePath() is { } current ? new(current, Generation) : null;
     public DebugLogClearResult ClearLogFile(DebugLogTarget? expected = null)
     {
         if (expected != null && expected != CurrentTarget) return new(DebugLogClearStatus.Changed);
