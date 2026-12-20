@@ -165,6 +165,8 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                             EmptyMessage = "Could not load the log. Select Refresh to try again.";
                             _status = "Could not load log: " + ex.Message;
                             AppendLoggingWarnings();
+                            // Folder feedback replaces the status, not the reason the preview is missing.
+                            _snapshotWarnings = "; " + _status;
                             if (!string.IsNullOrEmpty(request.Note)) _status = request.Note + " " + _status;
                             OnPropertyChanged(null);
                         }).Task.ConfigureAwait(false);
