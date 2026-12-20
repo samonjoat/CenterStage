@@ -50,6 +50,17 @@ public sealed class StatisticsExportTests
     }, TestContext.Current.CancellationToken);
 
     [Fact]
+    public Task ExclusionOnlyHistoryIsDistinctFromAnEmptyExport() => WpfTestThread.Run(() =>
+    {
+        using var report = new StatisticsViewModel(new CenteringStatistics { SkippedDueToExclusions = 3 });
+        var csv = StatisticsExport.Format(report);
+        Assert.Contains("\"Skipped Due to Exclusions\",\"3\"", csv);
+        Assert.Contains("\"Centering Attempts\",\"0\"", csv);
+        Assert.Contains("\"Failed Centerings\",\"0\"", csv);
+        return Task.CompletedTask;
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task StatisticsExport_MatchesDisplayedMetricsAndApplications() => WpfTestThread.Run(() =>
     {
         using var report = new StatisticsViewModel(new CenteringStatistics
@@ -72,6 +83,7 @@ public sealed class StatisticsExportTests
         Assert.Equal("\"Failed Centerings\",\"2\"", rows.ReadLine());
         // The success rate uses all 12 attempts, not just the 9 successes and 2 failures.
         Assert.Equal("\"Centering Attempts\",\"12\"", rows.ReadLine());
+        Assert.Equal("\"Skipped Due to Exclusions\",\"0\"", rows.ReadLine());
         Assert.Equal(string.Empty, rows.ReadLine());
         Assert.Equal("\"Top Applications\"", rows.ReadLine());
         Assert.Equal("\"App Name\",\"Count\"", rows.ReadLine());
