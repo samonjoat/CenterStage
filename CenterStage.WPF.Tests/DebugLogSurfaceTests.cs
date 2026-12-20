@@ -288,7 +288,12 @@ public sealed class DebugLogSurfaceTests : IDisposable
             Assert.Equal(first, Assert.IsType<string>(location.ToolTip));
             Assert.Contains("first marker", Messages(surface));
             logger.CurrentPath = second;
-            await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5), token);
+            var loading = model.RefreshAsync();
+            // Inspect the folder target before the dispatcher publishes the new file contents.
+            Assert.Equal(second, model.DisplayPath);
+            Assert.False(model.CanOpenFolder);
+            await loading.WaitAsync(TimeSpan.FromSeconds(5), token);
+            Assert.True(model.CanOpenFolder);
             await Idle();
             Assert.Equal(second, model.DisplayPath);
             Assert.Equal(second, Assert.IsType<string>(location.ToolTip));

@@ -79,6 +79,11 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
         if (Volatile.Read(ref _disposed) != 0) return Task.CompletedTask;
         var target = _logger?.CurrentTarget;
         if (target != ReviewedTarget) ClearPreview();
+        if (_path != target?.Path)
+        {
+            _path = target?.Path;
+            CanOpenFolder = false;
+        }
         if (_clearing)
         {
             OnPropertyChanged(null);
@@ -114,7 +119,6 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                         if (!Current(request)) return;
                         if (!SessionMatches(request)) return;
                         ReviewedTarget = request.Target;
-                        _path = request.Path;
                         CanOpenFolder = folderExists;
                         _hasContent = result is { Entries: > 0 } or { Text.Length: > 0 } or { UnclassifiedOnly: true };
                         _hasVisibleEntries = !string.IsNullOrWhiteSpace(result?.Text);
@@ -149,7 +153,6 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                             if (!Current(request)) return;
                             if (!SessionMatches(request)) return;
                             ReviewedTarget = request.Target;
-                            _path = request.Path;
                             ClearPreview();
                             CanOpenFolder = folderExists;
                             EmptyMessage = "Could not load the log. Select Refresh to try again.";
