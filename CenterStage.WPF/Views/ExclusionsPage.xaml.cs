@@ -78,6 +78,14 @@ namespace CenterStage.WPF.Views;
             _refreshInProgress = true;
             try
             {
+                // Selecting an app saves a rule immediately. Stop offering the old list before yielding.
+                RunningAppsComboBox.IsDropDownOpen = false;
+                RunningAppsComboBox.IsEnabled = false;
+                RunningAppsPrompt.Text = "Loading apps…";
+                const string loading = "Loading running applications";
+                RunningAppsComboBox.ToolTip = loading;
+                System.Windows.Automation.AutomationProperties.SetHelpText(RefreshRunningAppsButton, loading);
+
                 // A settings change can reset and then repopulate the collection in one UI turn.
                 await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Background);
                 while (_refreshRequested && IsLoaded)
