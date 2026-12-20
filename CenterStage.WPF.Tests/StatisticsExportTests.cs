@@ -70,6 +70,8 @@ public sealed class StatisticsExportTests
         Assert.Equal("\"Automatic Centerings\",\"4\"", rows.ReadLine());
         Assert.Contains("(2 failed)", report.SuccessTooltip);
         Assert.Equal("\"Failed Centerings\",\"2\"", rows.ReadLine());
+        // The success rate uses all 12 attempts, not just the 9 successes and 2 failures.
+        Assert.Equal("\"Centering Attempts\",\"12\"", rows.ReadLine());
         Assert.Equal(string.Empty, rows.ReadLine());
         Assert.Equal("\"Top Applications\"", rows.ReadLine());
         Assert.Equal("\"App Name\",\"Count\"", rows.ReadLine());
