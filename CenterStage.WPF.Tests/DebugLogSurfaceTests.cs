@@ -456,6 +456,41 @@ public sealed class DebugLogSurfaceTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData("Copy")]
+    [InlineData("Clear")]
+    [InlineData("Ctrl+C")]
+    public async Task ActionsAfterRotationRequireReviewOfTheNewLog(string action)
+    {
+        var path = await WriteLogAsync("rotation.log", DebugLogReaderTests.Entry("Information", "previous file"));
+        var logger = new FakeDebugFileLogger(path);
+        await WithLogPageAsync(logger, async (page, viewer) =>
+        {
+            string? copied = null;
+            page.CopyText = value => copied = value;
+            page.LogRows.SelectedIndex = 0;
+            Assert.Contains("previous file", viewer.Content);
+            await WriteLogAsync("rotation.log", DebugLogReaderTests.Entry("Information", "replacement file"));
+            logger.Generation++;
+            if (action == "Ctrl+C")
+                System.Windows.Input.ApplicationCommands.Copy.Execute(null, page.LogRows);
+            else
+            {
+                var button = Descendants(page).OfType<Button>().Single(b => Equals(b.Content, action));
+                Assert.True(button.IsEnabled);
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            await viewer.PendingRead;
+            await Idle();
+            Assert.Null(copied);
+            Assert.Equal(0, logger.ClearCalls);
+            Assert.Contains("replacement file", viewer.Content);
+            Assert.DoesNotContain("previous file", viewer.Content);
+            Assert.Contains("Log changed", page.StatusText.Text);
+            Assert.True(viewer.CanCopy);
+        });
+    }
+
     [Fact]
     public async Task CopyButtonUsesVisibleFilterAndReportsContentionAndLoggingChanges()
     {
