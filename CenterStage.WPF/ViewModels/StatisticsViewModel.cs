@@ -64,6 +64,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public bool CanShowMetrics => ReportAvailable && (HasStatistics || string.IsNullOrWhiteSpace(PersistenceError));
     public int WindowsCentered => _stats.SuccessfulCenterings;
     internal int CenteringAttempts => _stats.TotalCenteringAttempts;
+    internal int SkippedDueToExclusions => _stats.SkippedDueToExclusions;
     public string ManualAutoSummary => $"{ManualCenterings} / {AutomaticCenterings}";
     public string SuccessTooltip => $"{SuccessRate} ({FailedCenterings} failed)";
     public bool HasStatistics => _stats.TotalCenteringAttempts > 0 || _stats.CenteringEvents.Count > 0 ||
