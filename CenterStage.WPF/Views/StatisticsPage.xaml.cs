@@ -81,7 +81,9 @@ public partial class StatisticsPage : System.Windows.Controls.UserControl
 
     private void UpdateExportAvailability()
     {
-        ExportButton.IsEnabled = !_resetPending && _viewModel?.CanShowMetrics != false;
+        // CSV also reports exclusion skips, even when centering totals can't be confirmed.
+        ExportButton.IsEnabled = !_resetPending && (_viewModel?.CanShowMetrics != false ||
+            _viewModel is { ReportAvailable: true, SkippedDueToExclusions: > 0 });
     }
 
     private void SyncPeriodButtons(TimePeriod period)
