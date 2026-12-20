@@ -100,6 +100,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
         _hasVisibleEntries = false;
         _hasContent = false;
         _status = "Loading log snapshot...";
+        if (Rows.Count == 0) EmptyMessage = _status;
         OnPropertyChanged(null);
         if (!_requests.Writer.TryWrite(request)) request.Done.TrySetResult();
         return PendingRead = request.Done.Task;

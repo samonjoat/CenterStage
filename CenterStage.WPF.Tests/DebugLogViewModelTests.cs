@@ -147,6 +147,26 @@ public sealed class DebugLogViewModelTests
     });
 
     [Fact]
+    public Task RetryReplacesStaleRefreshInstructionsWhileTheLogLoads() => RunAsync(async token =>
+    {
+        var fail = true;
+        using var model = new DebugLogViewModel(Logger(), Dispatcher.CurrentDispatcher,
+            (_, _, _) => fail ? throw new IOException("busy") : Task.FromResult(
+                DebugLogReader.Filter(DebugLogReaderTests.Entry("Error", "recovered"), null, false, token)));
+        await model.RefreshAsync().WaitAsync(Timeout, token);
+        Assert.Contains("Select Refresh", model.EmptyMessage);
+
+        fail = false;
+        var retry = model.RefreshAsync();
+        // The dispatcher cannot publish the new result until this callback yields.
+        Assert.Contains("Loading", model.EmptyMessage);
+        Assert.DoesNotContain("Select Refresh", model.EmptyMessage);
+        await retry.WaitAsync(Timeout, token);
+        Assert.Empty(model.EmptyMessage);
+        Assert.Equal("recovered", Assert.Single(model.Rows).Message);
+    });
+
+    [Fact]
     public Task ReadFailure_RemainsAnError_AndExplicitRefreshCanRecover() => RunAsync(async token =>
     {
         var fail = true;
