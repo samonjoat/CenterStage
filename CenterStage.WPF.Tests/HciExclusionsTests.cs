@@ -166,6 +166,9 @@ public sealed class HciExclusionsTests
             page.RunningAppsProvider = () => ["editor"];
             updated = WaitForItems(picker, "editor.exe");
             page.RefreshRunningAppsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("Loading apps…", prompt.Text);
+            Assert.Equal("Loading running applications", picker.ToolTip);
+            Assert.Equal(picker.ToolTip, Peer(page.RefreshRunningAppsButton).GetHelpText());
             await updated;
             Assert.True(picker.IsEnabled);
             Assert.Equal("Pick a running app…", prompt.Text);
