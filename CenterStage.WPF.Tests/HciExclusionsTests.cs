@@ -121,6 +121,30 @@ public sealed class HciExclusionsTests
         await Idle();
     });
 
+    [Fact]
+    public Task RefreshStopsOfferingStaleAppsBeforeTheNewListArrives() => WithPage(async (page, _) =>
+    {
+        var picker = page.RunningAppsComboBox;
+        await WaitForItems(picker, "editor.exe");
+        Assert.True(picker.IsEnabled);
+        page.ExclusionTextBox.Text = "draft";
+        page.RunningAppsProvider = () => ["writer"];
+        var updated = WaitForItems(picker, "writer.exe");
+        page.RefreshRunningAppsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        // Capture the state before the dispatcher can publish the replacement list.
+        var offeredOldList = picker.IsEnabled;
+        var prompt = page.RunningAppsPrompt.Text;
+        var help = Peer(page.RefreshRunningAppsButton).GetHelpText();
+        await updated;
+        Assert.False(offeredOldList);
+        Assert.Equal("Loading apps…", prompt);
+        Assert.Equal("Loading running applications", help);
+        Assert.True(picker.IsEnabled);
+        Assert.Equal("Pick a running app…", page.RunningAppsPrompt.Text);
+        Assert.Equal("draft", page.ExclusionTextBox.Text);
+    }, () => ["editor"]);
+
     [Theory]
     [InlineData(false, "No apps to add")]
     [InlineData(true, "Load failed. Refresh")]
