@@ -73,6 +73,12 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public Task RefreshAsync() => RefreshAsync(null);
+    internal void RefreshIfLogChanged()
+    {
+        if (CanRefresh && !IsCurrentSession)
+            _ = RefreshAsync("Log changed. Review the new preview before trying again.");
+    }
+
     private Task RefreshAsync(string? note)
     {
         _dispatcher.VerifyAccess();

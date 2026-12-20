@@ -119,20 +119,24 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
 
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
-        if (_viewer is not { CanCopy: true } viewer) return;
+        if (_viewer is not { } viewer) return;
+        if (!viewer.CanCopy) { viewer.RefreshIfLogChanged(); return; }
         CopyEntries(viewer, viewer.Content, "Copied visible log entries.");
     }
 
+    // Let Ctrl+C report a stale selection without ever copying its contents.
     private void CanCopyRows(object sender, System.Windows.Input.CanExecuteRoutedEventArgs e) =>
-        e.CanExecute = _viewer?.CanCopy == true && LogRows.SelectedItems.Count > 0;
+        e.CanExecute = LogRows.SelectedItems.Count > 0 && _viewer is { } viewer &&
+            (viewer.CanCopy || (viewer.CanRefresh && !viewer.IsCurrentSession));
 
     private void CopyRows(object sender, System.Windows.Input.ExecutedRoutedEventArgs e)
     {
-        if (_viewer is not { CanCopy: true } viewer) return;
+        if (_viewer is not { } viewer) return;
+        e.Handled = true;
+        if (!viewer.CanCopy) { viewer.RefreshIfLogChanged(); return; }
         var selected = LogRows.SelectedItems.Cast<LogRow>().ToHashSet();
         CopyEntries(viewer, string.Concat(viewer.Rows.Where(selected.Contains).Select(row => row.Original)),
             "Copied selected log entries.");
-        e.Handled = true;
     }
 
     private void CopyEntries(DebugLogViewModel viewer, string text, string successMessage)
@@ -157,7 +161,9 @@ public partial class DebugLogsPage : System.Windows.Controls.UserControl
     private async void Clear_Click(object sender, RoutedEventArgs e)
     {
         var viewer = _viewer;
-        if (viewer?.CanClear != true || viewer.ReviewedTarget is not { } target) return;
+        if (viewer == null) return;
+        if (!viewer.CanClear) { viewer.RefreshIfLogChanged(); return; }
+        if (viewer.ReviewedTarget is not { } target) return;
         if (AppDialog.Confirm(Window.GetWindow(this), "Clear diagnostic log?",
             "This removes all entries in the current log file, including entries hidden by your filter. Other log files stay unchanged.",
             "Clear log") && viewer == _viewer && IsLoaded)
