@@ -203,6 +203,28 @@ public sealed class DiagnosticsOptionsTests : IDisposable
             text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path.Path == "WindowsCentered");
 
     [Fact]
+    public Task ExclusionOnlyReportWithSaveWarningCanExportItsRecordedSkips() => RunAsync(async () =>
+    {
+        using var source = new StatisticsSource { Fail = false };
+        source.Report = new CenteringStatistics { SkippedDueToExclusions = 3, PersistenceError = "Save failed" };
+        var page = new StatisticsPage(new StatisticsResetCommand(), source);
+        await ShowInWindowAsync(page, async (loaded, _) =>
+        {
+            Assert.False(DisplayedTotal(loaded).IsVisible);
+            var report = Assert.IsType<StatisticsViewModel>(loaded.DataContext);
+            var csv = CenterStage.WPF.Models.StatisticsExport.Format(report);
+            Assert.Contains("\"Skipped Due to Exclusions\",\"3\"", csv);
+            Assert.Contains("\"Warning\",\"Saved history may be incomplete.\"", csv);
+            Assert.True(loaded.ExportButton.IsEnabled);
+
+            source.Report = new CenteringStatistics { PersistenceError = "History unreadable" };
+            source.Notify();
+            await Idle();
+            Assert.False(loaded.ExportButton.IsEnabled);
+        });
+    });
+
+    [Fact]
     public Task ExportRechecksEmptyHistoryWarningsOnRefreshAndResetCompletion() => RunAsync(async () =>
     {
         using var source = new StatisticsSource { Fail = false };
