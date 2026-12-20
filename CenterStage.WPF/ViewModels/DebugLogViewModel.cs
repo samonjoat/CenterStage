@@ -235,16 +235,19 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                 await RefreshAsync(failure);
                 return;
             }
-            _status = failure;
+            _status = WithSnapshotWarnings(failure);
             OnPropertyChanged(null);
         }
     }
+
+    private string WithSnapshotWarnings(string status) =>
+        _snapshotWarnings.Length == 0 ? status : status.TrimEnd('.') + _snapshotWarnings;
 
     public void ReportAction(string status)
     {
         _dispatcher.VerifyAccess();
         if (Volatile.Read(ref _disposed) != 0) return;
-        _status = _snapshotWarnings.Length == 0 ? status : status.TrimEnd('.') + _snapshotWarnings;
+        _status = WithSnapshotWarnings(status);
         OnPropertyChanged(nameof(Status));
     }
 
