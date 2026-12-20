@@ -416,6 +416,22 @@ public sealed class DebugLogViewModelTests
         Assert.True(model.CanRefresh);
     });
 
+    [Fact]
+    public Task FailedClearKeepsWarningsForTheRetainedPreview() => RunAsync(async token =>
+    {
+        var logger = Logger();
+        logger.DroppedMessageCount = 3;
+        logger.OnClear = () => new(DebugLogClearStatus.Failed, Error: "file busy");
+        using var model = new DebugLogViewModel(logger, Dispatcher.CurrentDispatcher,
+            (_, _, _) => Task.FromResult(new DebugLogSnapshot("preview", 201, 200, 200, false, DisplayLimited: true)));
+        await model.RefreshAsync().WaitAsync(Timeout, token);
+        await model.ClearAsync().WaitAsync(Timeout, token);
+        Assert.True(model.CanCopy);
+        Assert.Contains("Could not clear log: file busy", model.Status);
+        Assert.Contains("latest 200 matching entries only", model.Status);
+        Assert.Contains("3 entries dropped", model.Status);
+    });
+
     [Theory]
     [InlineData(DebugLogClearStatus.Failed)]
     [InlineData(DebugLogClearStatus.Inactive)]
