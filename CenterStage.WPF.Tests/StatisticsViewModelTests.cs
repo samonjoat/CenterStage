@@ -195,6 +195,23 @@ public sealed class StatisticsViewModelTests
     });
 
     [Fact]
+    public Task ExecutableCasingDoesNotSplitCountsBeforeRankingOrExport() => RunAsync(() =>
+    {
+        var stats = new CenteringStatistics
+        {
+            ApplicationCounts = { ["MSedge.exe"] = 3, ["msedge.exe"] = 5 }
+        };
+        for (var i = 1; i <= 10; i++) stats.ApplicationCounts[$"editor{i}.exe"] = 6;
+        using var model = new StatisticsViewModel(stats, FixtureClock());
+        var apps = model.TopApplications;
+        Assert.Equal("Microsoft Edge", apps[0].AppName);
+        Assert.Equal(8, apps[0].Count);
+        Assert.Equal(75d, apps[1].ProgressPercentage);
+        Assert.Equal(10, apps.Count);
+        Assert.Contains(CsvRow.Format("Microsoft Edge", "8"), StatisticsExport.Format(model));
+    });
+
+    [Fact]
     public Task TopAppsWithMatchingDisplayNamesStayDistinctInStatisticsAndExport() => RunAsync(() =>
     {
         using var model = new StatisticsViewModel(new CenteringStatistics
