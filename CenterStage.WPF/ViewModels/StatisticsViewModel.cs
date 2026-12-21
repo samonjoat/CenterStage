@@ -120,13 +120,18 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     private static bool SupportsDate(Calendar calendar, DateTime date) =>
         date >= calendar.MinSupportedDateTime && date <= calendar.MaxSupportedDateTime;
 
-    private DateTime? GetLocalLastCentering()
+    internal DateTime? LastCenteringUtc
     {
-        var time = _stats.LastCenteringTime;
-        if (time == default) return null;
-        var utc = time.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : time.ToUniversalTime();
-        return TimeZoneInfo.ConvertTimeFromUtc(utc, _clock.LocalTimeZone);
+        get
+        {
+            var time = _stats.LastCenteringTime;
+            if (time == default) return null;
+            return time.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : time.ToUniversalTime();
+        }
     }
+
+    private DateTime? GetLocalLastCentering() => LastCenteringUtc is { } utc
+        ? TimeZoneInfo.ConvertTimeFromUtc(utc, _clock.LocalTimeZone) : null;
 
     public List<AppStatistic> TopApplications
     {
