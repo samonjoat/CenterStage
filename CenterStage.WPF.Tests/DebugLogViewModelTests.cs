@@ -19,6 +19,23 @@ public sealed class DebugLogViewModelTests
     { OnClear = () => new(DebugLogClearStatus.Cleared, path) };
 
     [Fact]
+    public Task FilterMissInTailDoesNotRuleOutEarlierErrors() => RunAsync(async () =>
+    {
+        const string earlier = "[2026-01-02 12:00:00.000] [Error] [App] earlier error\r\n";
+        const string recent = "[2026-01-02 12:01:00.000] [Information] [App] recent\r\n";
+        var reader = new DebugLogReader(recent.Length, _ => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(earlier + recent)));
+        using var model = new DebugLogViewModel(Logger(), Dispatcher.CurrentDispatcher, reader.ReadAsync);
+        await model.SelectLevel("Error");
+        Assert.Empty(model.Rows);
+        Assert.Equal("No matching entries in the preview. Open the log folder to check the full file.", model.EmptyMessage);
+        Assert.False(model.CanCopy);
+        Assert.True(model.CanClear);
+        await model.SelectLevel(null);
+        Assert.Equal("recent", Assert.Single(model.Rows).Message);
+        Assert.Empty(model.EmptyMessage);
+    });
+
+    [Fact]
     public Task LimitedPreviewDirectsReadersToFolderAndOmitsZeroDrops() => RunAsync(async () =>
     {
         using var model = new DebugLogViewModel(Logger(), Dispatcher.CurrentDispatcher, (_, _, _) =>
