@@ -50,6 +50,22 @@ public sealed class StatisticsExportTests
     }, TestContext.Current.CancellationToken);
 
     [Fact]
+    public Task SavedLastCenteringSurvivesExportWithoutCounters() => WpfTestThread.Run(() =>
+    {
+        using var report = new StatisticsViewModel(new CenteringStatistics
+        {
+            LastCenteringTime = new DateTime(2026, 1, 2, 12, 0, 0, DateTimeKind.Utc)
+        });
+        var csv = StatisticsExport.Format(report);
+        Assert.Contains("\"Last Centering (UTC)\",\"2026-01-02T12:00:00.0000000Z\"", csv);
+        Assert.Contains("\"Windows Centered\",\"0\"", csv);
+
+        report.UpdateStats(new CenteringStatistics());
+        Assert.DoesNotContain("Last Centering", StatisticsExport.Format(report));
+        return Task.CompletedTask;
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task ExclusionOnlyHistoryIsDistinctFromAnEmptyExport() => WpfTestThread.Run(() =>
     {
         using var report = new StatisticsViewModel(new CenteringStatistics { SkippedDueToExclusions = 3 });
