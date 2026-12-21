@@ -325,6 +325,27 @@ public sealed class StatisticsViewModelTests
     });
 
     [Fact]
+    public Task RecoveredHistoryDoesNotShowTheUnreadableReportsZeroActivity() => RunAsync(async token =>
+    {
+        var clock = FixtureClock();
+        using var model = new StatisticsViewModel(new CenteringStatistics { PersistenceError = "History unreadable" }, clock);
+        await model.LoadTimelineDataAsync(TimePeriod.Week).WaitAsync(Timeout, token);
+        Assert.False(model.CanShowMetrics);
+
+        var recovered = new CenteringStatistics { TotalCenteringAttempts = 1, SuccessfulCenterings = 1 };
+        recovered.CenteringEvents.Add(new CenteringEvent { Timestamp = clock.Now.UtcDateTime, WasSuccessful = true });
+        clock.AdvancePastThrottle();
+        model.UpdateStats(recovered);
+        Assert.True(model.CanShowMetrics);
+        Assert.Equal("Loading activity…", model.ChartHelp);
+        Assert.Empty(model.TimelineData);
+
+        await model.PendingTimelineUpdate.WaitAsync(Timeout, token);
+        Assert.Equal(7, model.TimelineData.Count);
+        Assert.Equal("1 successful centerings (local time)", model.ChartHelp);
+    });
+
+    [Fact]
     public Task FailedSamePeriodUpdateRemovesStaleBarsUntilRetry() => RunAsync(async token =>
     {
         var clock = FixtureClock();

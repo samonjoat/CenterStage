@@ -165,12 +165,14 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     {
         if (_disposed) return;
         var historyReset = ownedStats.ResetId != _stats.ResetId;
+        var metricsWereVisible = CanShowMetrics;
         _stats = ownedStats;
         ReportAvailable = true;
         _localLastCentering = GetLocalLastCentering();
-        PendingTimelineUpdate = _refresh.Update(_stats, _selectedTimePeriod, immediate: historyReset);
-        // A delayed or failed rebuild must never leave the previous history on screen.
-        if (historyReset || TimelineError is not null) ClearTimeline();
+        // A hidden chart may contain placeholder zeros from unreadable history.
+        var replaceTimeline = historyReset || (!metricsWereVisible && CanShowMetrics);
+        PendingTimelineUpdate = _refresh.Update(_stats, _selectedTimePeriod, immediate: replaceTimeline);
+        if (replaceTimeline || TimelineError is not null) ClearTimeline();
         OnPropertyChanged(null);
     }
 
