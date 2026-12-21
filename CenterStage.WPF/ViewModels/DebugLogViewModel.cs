@@ -135,6 +135,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                             : "No active log file");
                         Rows = result?.Rows ?? [];
                         EmptyMessage = result == null ? _content : Rows.Count > 0 ? "" :
+                            result.Truncated ? "No matching entries in the preview. Open the log folder to check the full file." :
                             result.Entries > 0 || result.UnclassifiedOnly ? "No matching entries" : "No log entries yet.";
                         _status = result == null ? (loggingOff ? "0 entries · Logging off" : "No active log file") :
                             result.UnclassifiedOnly ? (request.Level == null ? "Unclassified log text" : "Unclassified log text hidden by filter") :
