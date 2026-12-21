@@ -132,7 +132,10 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     {
         get
         {
-            var top = _stats.ApplicationCounts.OrderByDescending(pair => pair.Value)
+            // Windows executable names can differ in casing across saved sessions.
+            var counts = _stats.ApplicationCounts.AggregateBy(pair => pair.Key, 0L,
+                (sum, pair) => sum + pair.Value, StringComparer.OrdinalIgnoreCase).ToList();
+            var top = counts.OrderByDescending(pair => pair.Value)
                 .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Take(10).ToList();
             var maximum = top.Count == 0 ? 0 : top[0].Value;
             var applications = top.Select(pair => new AppStatistic
@@ -141,7 +144,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
                 Count = pair.Value, MaxCount = maximum
             }).ToList();
             // An app outside the top ten can trade places with one using the same label.
-            var sharedNames = _stats.ApplicationCounts.Keys
+            var sharedNames = counts.Select(pair => pair.Key)
                 .CountBy(ApplicationName.DisplayName, StringComparer.OrdinalIgnoreCase)
                 .Where(pair => pair.Value > 1).Select(pair => pair.Key)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -250,7 +253,7 @@ public sealed class AppStatistic
 {
     public string AppName { get; set; } = string.Empty;
     public string Executable { get; set; } = string.Empty;
-    public int Count { get; set; }
-    public int MaxCount { get; set; }
+    public long Count { get; set; }
+    public long MaxCount { get; set; }
     public double ProgressPercentage => MaxCount > 0 ? Count * 100.0 / MaxCount : 0;
 }

@@ -185,13 +185,30 @@ public sealed class StatisticsViewModelTests
         var stats = new CenteringStatistics();
         for (var i = 1; i <= 11; i++) stats.ApplicationCounts[$"app{i}.exe"] = i;
         using var model = new StatisticsViewModel(stats, FixtureClock());
-        var initial = new[] { 11, 10, 9, 8, 7, 6, 5, 4, 3, 2 };
+        var initial = new[] { 11L, 10, 9, 8, 7, 6, 5, 4, 3, 2 };
         Assert.Equal(initial.Select(i => ($"App{i}", i)), model.TopApplications.Select(app => (app.AppName, app.Count)));
 
         stats.ApplicationCounts["app1.exe"] = 12;
         model.UpdateStats(stats);
-        var refreshed = new[] { ("App1", 12) }.Concat(initial.Take(9).Select(i => ($"App{i}", i)));
+        var refreshed = new[] { ("App1", 12L) }.Concat(initial.Take(9).Select(i => ($"App{i}", i)));
         Assert.Equal(refreshed, model.TopApplications.Select(app => (app.AppName, app.Count)));
+    });
+
+    [Fact]
+    public Task ExecutableCasingDoesNotSplitCountsBeforeRankingOrExport() => RunAsync(() =>
+    {
+        var stats = new CenteringStatistics
+        {
+            ApplicationCounts = { ["MSedge.exe"] = 3, ["msedge.exe"] = 5 }
+        };
+        for (var i = 1; i <= 10; i++) stats.ApplicationCounts[$"editor{i}.exe"] = 6;
+        using var model = new StatisticsViewModel(stats, FixtureClock());
+        var apps = model.TopApplications;
+        Assert.Equal("Microsoft Edge", apps[0].AppName);
+        Assert.Equal(8, apps[0].Count);
+        Assert.Equal(75d, apps[1].ProgressPercentage);
+        Assert.Equal(10, apps.Count);
+        Assert.Contains(CsvRow.Format("Microsoft Edge", "8"), StatisticsExport.Format(model));
     });
 
     [Fact]
@@ -201,7 +218,7 @@ public sealed class StatisticsViewModelTests
         {
             ApplicationCounts = { ["powershell.exe"] = 7, ["pwsh.exe"] = 4, ["msedge.exe"] = 2 }
         }, FixtureClock());
-        Assert.Equal(new[] { ("powershell.exe", 7), ("pwsh.exe", 4), ("Microsoft Edge", 2) },
+        Assert.Equal(new[] { ("powershell.exe", 7L), ("pwsh.exe", 4L), ("Microsoft Edge", 2L) },
             model.TopApplications.Select(app => (app.AppName, app.Count)));
         var csv = StatisticsExport.Format(model);
         Assert.Contains(CsvRow.Format("powershell.exe", "7"), csv);
@@ -235,7 +252,7 @@ public sealed class StatisticsViewModelTests
         stats.ApplicationCounts["msedge.exe"] = 7;
         stats.ApplicationCounts["sample.exe"] = 3;
         using var model = new StatisticsViewModel(stats, FixtureClock());
-        Assert.Equal(new[] { ("Microsoft Edge", 7), ("Sample", 3) },
+        Assert.Equal(new[] { ("Microsoft Edge", 7L), ("Sample", 3L) },
             model.TopApplications.Select(app => (app.AppName, app.Count)));
         var rows = StatisticsExport.Format(model).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(new[] { CsvRow.Format("Microsoft Edge", "7"), CsvRow.Format("Sample", "3") },
