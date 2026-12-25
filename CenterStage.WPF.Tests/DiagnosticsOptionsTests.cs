@@ -203,6 +203,31 @@ public sealed class DiagnosticsOptionsTests : IDisposable
             text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path.Path == "WindowsCentered");
 
     [Fact]
+    public Task RecordedTimeRemainsExportableWithAStorageWarning() => RunAsync(async () =>
+    {
+        using var source = new StatisticsSource { Fail = false };
+        source.Report = new CenteringStatistics
+        {
+            LastCenteringTime = new DateTime(2026, 1, 2, 12, 0, 0, DateTimeKind.Utc),
+            PersistenceError = "Save failed"
+        };
+        await ShowInWindowAsync(new StatisticsPage(new StatisticsResetCommand(), source), async (loaded, _) =>
+        {
+            var report = Assert.IsType<StatisticsViewModel>(loaded.DataContext);
+            var csv = CenterStage.WPF.Models.StatisticsExport.Format(report);
+            Assert.Contains("2026-01-02T12:00:00.0000000Z", csv);
+            Assert.Contains("Saved history may be incomplete.", csv);
+            Assert.False(DisplayedTotal(loaded).IsVisible);
+            Assert.True(loaded.ExportButton.IsEnabled);
+
+            source.Report = new CenteringStatistics { PersistenceError = "History unreadable" };
+            source.Notify();
+            await Idle();
+            Assert.False(loaded.ExportButton.IsEnabled);
+        });
+    });
+
+    [Fact]
     public Task ExclusionOnlyReportWithSaveWarningCanExportItsRecordedSkips() => RunAsync(async () =>
     {
         using var source = new StatisticsSource { Fail = false };
