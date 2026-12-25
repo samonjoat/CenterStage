@@ -32,6 +32,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     private string _content = "";
     private string _status = "No active log file";
     private string _snapshotWarnings = "";
+    private string _readFailure = "";
     private string? _path;
 
     public DebugLogViewModel(IDebugFileLogger? logger, Dispatcher dispatcher,
@@ -99,6 +100,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
             note, new(TaskCreationOptions.RunContinuationsAsynchronously));
         _hasVisibleEntries = false;
         _hasContent = false;
+        _readFailure = "";
         _status = "Loading log snapshot...";
         if (Rows.Count == 0) EmptyMessage = _status;
         OnPropertyChanged(null);
@@ -165,9 +167,9 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                             CanOpenFolder = folderExists;
                             EmptyMessage = "Could not load the log. Select Refresh to try again.";
                             _status = "Could not load log: " + ex.Message;
+                            // The read failure expires on retry, independently of writer warnings.
+                            _readFailure = "; " + _status;
                             AppendLoggingWarnings();
-                            // Folder feedback replaces the status, not the reason the preview is missing.
-                            _snapshotWarnings = "; " + _status;
                             if (!string.IsNullOrEmpty(request.Note)) _status = request.Note + " " + _status;
                             OnPropertyChanged(null);
                         }).Task.ConfigureAwait(false);
@@ -245,7 +247,8 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     }
 
     private string WithSnapshotWarnings(string status) =>
-        _snapshotWarnings.Length == 0 ? status : status.TrimEnd('.') + _snapshotWarnings;
+        _readFailure.Length == 0 && _snapshotWarnings.Length == 0
+            ? status : status.TrimEnd('.') + _readFailure + _snapshotWarnings;
 
     public void ReportAction(string status)
     {
