@@ -164,6 +164,32 @@ public sealed class DebugLogViewModelTests
     });
 
     [Fact]
+    public Task FolderFeedbackDuringRetryDoesNotAnnounceThePreviousReadFailure() => RunAsync(async token =>
+    {
+        var logger = Logger(Path.GetFullPath("fixture.log"));
+        logger.DroppedMessageCount = 3;
+        logger.LastError = "cleanup failed";
+        var fail = true;
+        using var model = new DebugLogViewModel(logger, Dispatcher.CurrentDispatcher,
+            (_, _, _) => fail ? throw new IOException("previous read denied") : Task.FromResult(Snapshot("recovered")));
+        await model.RefreshAsync().WaitAsync(Timeout, token);
+        Assert.Contains("previous read denied", model.Status);
+        Assert.True(model.CanOpenFolder);
+
+        fail = false;
+        var retry = model.RefreshAsync();
+        // Folder feedback arrives before the dispatcher publishes the retry result.
+        model.ReportAction("Opened log folder in File Explorer");
+        Assert.Contains("Opened log folder", model.Status);
+        Assert.DoesNotContain("previous read denied", model.Status);
+        Assert.Contains("3 entries dropped", model.Status);
+        Assert.Contains("cleanup failed", model.Status);
+        Assert.Contains("Loading", model.EmptyMessage);
+        await retry.WaitAsync(Timeout, token);
+        Assert.Equal("recovered", model.Content);
+    });
+
+    [Fact]
     public Task RetryReplacesStaleRefreshInstructionsWhileTheLogLoads() => RunAsync(async token =>
     {
         var fail = true;
