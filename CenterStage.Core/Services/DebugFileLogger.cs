@@ -120,6 +120,8 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
         var entry = string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [{level}] [{category}] {message}");
         if (exception != null) entry += Environment.NewLine + exception;
+        // Reserve '[' at the start of a line for real record headers, before applying the byte limit.
+        entry = entry.Replace("\n[", "\n [").Replace("\r[", "\r [");
         if (!session.Queue.Writer.TryWrite(new LogEntry(LimitEntry(entry), null, ClearVersion: clearVersion)))
             Interlocked.Increment(ref _droppedMessageCount);
     }
