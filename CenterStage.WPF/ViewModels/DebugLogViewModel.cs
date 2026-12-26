@@ -47,7 +47,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<LogRow> Rows { get; private set; } = [];
     public string EmptyMessage { get; private set; } = "";
     public string Status => _status;
-    public string DisplayPath => _path ?? "No log file active";
+    public string DisplayPath => _path ?? $"No log file active.\nLog folder: {LogFolderPath}";
     public string? LogFolderPath => ResolveFolder(_path);
     public bool CanOpenFolder { get; private set; }
     private static string? ResolveFolder(string? path) => path != null ? Path.GetDirectoryName(path) :
