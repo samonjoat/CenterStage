@@ -66,6 +66,15 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     internal int CenteringAttempts => _stats.TotalCenteringAttempts;
     internal int SkippedDueToExclusions => _stats.SkippedDueToExclusions;
     public string ManualAutoSummary => $"{ManualCenterings} / {AutomaticCenterings}";
+    public string ManualAutoTooltip
+    {
+        get
+        {
+            var summary = $"Manual: {ManualCenterings}. Automatic: {AutomaticCenterings}.";
+            var missing = WindowsCentered - ManualCenterings - AutomaticCenterings;
+            return missing > 0 ? $"{summary} Method not recorded: {missing}." : summary;
+        }
+    }
     public string SuccessTooltip
     {
         get
