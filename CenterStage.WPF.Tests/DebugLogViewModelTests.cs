@@ -487,6 +487,32 @@ public sealed class DebugLogViewModelTests
         Assert.True(model.CanRefresh);
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task FolderFeedbackKeepsTheFailedClearUntilRefresh(bool writerStops) => RunAsync(async token =>
+    {
+        var logger = Logger();
+        logger.OnClear = () =>
+        {
+            logger.IsEnabled = !writerStops;
+            logger.LastError = "file busy";
+            return new(DebugLogClearStatus.Failed, Error: logger.LastError);
+        };
+        using var model = new DebugLogViewModel(logger, Dispatcher.CurrentDispatcher,
+            (_, _, _) => Task.FromResult(Snapshot("retained entry")));
+        await model.RefreshAsync().WaitAsync(Timeout, token);
+        await model.ClearAsync().WaitAsync(Timeout, token);
+        model.ReportAction("Opened log folder in File Explorer");
+        Assert.Contains("Opened log folder", model.Status);
+        Assert.Contains("Could not clear log: file busy", model.Status);
+        Assert.Equal(!writerStops, model.CanCopy);
+
+        await model.RefreshAsync().WaitAsync(Timeout, token);
+        model.ReportAction("Opened log folder in File Explorer");
+        Assert.DoesNotContain("Could not clear log", model.Status);
+    });
+
     [Fact]
     public Task FailedClearKeepsWarningsForTheRetainedPreview() => RunAsync(async token =>
     {
