@@ -33,6 +33,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     private string _status = "No active log file";
     private string _snapshotWarnings = "";
     private string _readFailure = "";
+    private string? _clearFailure;
     private string? _path;
 
     public DebugLogViewModel(IDebugFileLogger? logger, Dispatcher dispatcher,
@@ -80,7 +81,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
             _ = RefreshAsync("Log changed. Review the new preview before trying again.");
     }
 
-    private Task RefreshAsync(string? note)
+    private Task RefreshAsync(string? note, string? clearFailure = null)
     {
         _dispatcher.VerifyAccess();
         if (Volatile.Read(ref _disposed) != 0) return Task.CompletedTask;
@@ -96,8 +97,9 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(null);
             return Task.CompletedTask;
         }
+        _clearFailure = clearFailure;
         var request = new Request(Interlocked.Increment(ref _version), target, _filter,
-            note, new(TaskCreationOptions.RunContinuationsAsynchronously));
+            clearFailure ?? note, new(TaskCreationOptions.RunContinuationsAsynchronously));
         _hasVisibleEntries = false;
         _hasContent = false;
         _readFailure = "";
@@ -200,7 +202,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     private bool SessionMatches(Request request)
     {
         if (request.Target == _logger?.CurrentTarget) return true;
-        _ = RefreshAsync(request.Note);
+        _ = RefreshAsync(request.Note, _clearFailure);
         return false;
     }
 
@@ -214,6 +216,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
             await RefreshAsync("Log changed. Review it before clearing.");
             return;
         }
+        _clearFailure = null;
         _clearing = true;
         Interlocked.Increment(ref _version);
         _status = "Clearing current log...";
@@ -238,9 +241,10 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
                 "Could not clear log: " + result.Error;
             if (!_hasContent || !IsCurrentSession)
             {
-                await RefreshAsync(failure);
+                await RefreshAsync(null, clearFailure: failure);
                 return;
             }
+            _clearFailure = failure;
             _status = WithSnapshotWarnings(failure);
             OnPropertyChanged(null);
         }
@@ -254,7 +258,7 @@ internal sealed class DebugLogViewModel : INotifyPropertyChanged, IDisposable
     {
         _dispatcher.VerifyAccess();
         if (Volatile.Read(ref _disposed) != 0) return;
-        _status = WithSnapshotWarnings(status);
+        _status = WithSnapshotWarnings(_clearFailure == null ? status : status.TrimEnd('.') + "; " + _clearFailure);
         OnPropertyChanged(nameof(Status));
     }
 
