@@ -249,6 +249,8 @@ public sealed class DebugFileLoggerTests : IDisposable
 
     [Theory]
     [InlineData("debug_notes.log")]
+    [InlineData("debug_2026-02-29_03-04-05_0123456789abcdef0123456789abcdef.log")]
+    [InlineData("debug_2026-01-02_24-00-00_0123456789abcdef0123456789abcdef.1.log")]
     [InlineData("debug_2026-01-02_03-04-05_0123456789abcdef0123456789abcdef.copy.log")]
     public void RetentionPreservesUnrelatedFilesMatchingTheLogWildcard(string name)
     {
