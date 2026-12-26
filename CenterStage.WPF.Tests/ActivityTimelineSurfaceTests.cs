@@ -375,6 +375,29 @@ public sealed class ActivityTimelineSurfaceTests
     });
 
     [Fact]
+    public Task ManualAutoHelpAccountsForCenteringsWithoutARecordedMethod() => RunAsync(async () =>
+    {
+        var stats = new CenteringStatistics
+        {
+            TotalCenteringAttempts = 9, SuccessfulCenterings = 9, ManualCenteredWindows = 3, AutoCenteredWindows = 4
+        };
+        using var model = new StatisticsViewModel(stats, new FakeClock());
+        await WithStatisticsPageAsync(model, async page =>
+        {
+            var caption = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "Manual / Auto");
+            var value = Assert.Single(Assert.IsType<StackPanel>(caption.Parent).Children.OfType<TextBlock>(), text => text != caption);
+            Assert.Equal("3 / 4", value.Text);
+            const string expected = "Manual: 3. Automatic: 4. Method not recorded: 2.";
+            Assert.Equal(expected, value.ToolTip);
+            Assert.Equal(expected, System.Windows.Automation.AutomationProperties.GetHelpText(value));
+            stats.AutoCenteredWindows = 6;
+            model.UpdateStats(stats);
+            await Idle();
+            Assert.Equal("Manual: 3. Automatic: 6.", value.ToolTip);
+        });
+    });
+
+    [Fact]
     public Task CenteringCardsShowTotalAndManualCounts() => RunAsync(async () =>
     {
         var stats = new CenteringStatistics { TotalCenteringAttempts = 5, SuccessfulCenterings = 5, ManualCenteredWindows = 2, AutoCenteredWindows = 3 };
