@@ -399,6 +399,25 @@ public sealed class ActivityTimelineSurfaceTests
     });
 
     [Fact]
+    public Task SuccessHelpExplainsAttemptsWithoutRecordedOutcomes() => RunAsync(async () =>
+    {
+        var stats = new CenteringStatistics { TotalCenteringAttempts = 12, SuccessfulCenterings = 9, FailedCenterings = 2 };
+        using var model = new StatisticsViewModel(stats, new FakeClock());
+        await WithStatisticsPageAsync(model, async page =>
+        {
+            var caption = Assert.Single(Descendants(page).OfType<TextBlock>(), text => text.Text == "Success Rate");
+            var value = Assert.Single(Assert.IsType<StackPanel>(caption.Parent).Children.OfType<TextBlock>(), text => text != caption);
+            const string expected = "75.0% (2 failed). 9 of 12 attempts succeeded. Missing outcomes: 1.";
+            Assert.Equal(expected, value.ToolTip);
+            Assert.Equal(expected, System.Windows.Automation.AutomationProperties.GetHelpText(value));
+            stats.FailedCenterings = 3;
+            model.UpdateStats(stats);
+            await Idle();
+            Assert.Equal("75.0% (3 failed)", value.ToolTip);
+        });
+    });
+
+    [Fact]
     public Task FailedAttemptsShowsOnlyFailures() => RunAsync(async () =>
     {
         var stats = new CenteringStatistics { TotalCenteringAttempts = 7, SuccessfulCenterings = 5, FailedCenterings = 2 };
