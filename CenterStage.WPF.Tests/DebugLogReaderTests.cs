@@ -107,6 +107,25 @@ public sealed class DebugLogReaderTests : IDisposable
         Assert.Equal(error, errors.Text);
     }
 
+    [Theory]
+    [InlineData("quoted: ", 1)]
+    [InlineData("\r\n", 2)]
+    [InlineData("\n", 2)]
+    [InlineData("\r", 2)]
+    public async Task TailRecognizesAnErrorOnlyAtAnActualLineStart(string separator, int expected)
+    {
+        var tail = Entry("Error", "first") + "\n" + Entry("Error", "last");
+        var bytes = Encoding.UTF8.GetBytes(Entry("Information", "context") + separator + tail);
+        var reader = new DebugLogReader(Encoding.UTF8.GetByteCount(tail), _ => new OneByteStream(bytes));
+        var result = await reader.ReadAsync("fixture", LogLevel.Error, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Truncated);
+        Assert.Equal(expected, result.Entries);
+        Assert.Equal(expected, result.Rows.Count);
+        Assert.Equal("last", result.Rows[^1].Message);
+        Assert.Equal(expected == 2, result.Text.Contains("first", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task BoundedTail_DropsOrphanContinuation_AndKeepsCompleteUnicodeEntries()
     {
