@@ -236,6 +236,9 @@ public sealed class DebugFileLogger : IDebugFileLogger, ILoggerProvider
             // Only session names and numbered rotations produced by this logger are eligible.
             .Where(file => System.Text.RegularExpressions.Regex.IsMatch(file.Name,
                 @"\Adebug_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}_[0-9a-f]{32}(?:\.[1-9][0-9]*)?\.log\z"))
+            .Where(file => DateTime.TryParseExact(file.Name.AsSpan("debug_".Length, "yyyy-MM-dd_HH-mm-ss".Length),
+                "yyyy-MM-dd_HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out _))
             .Where(file => !string.Equals(file.FullName, activePath, StringComparison.OrdinalIgnoreCase))
             .Where(file => !HasLiveWriter(file.FullName))
             .OrderByDescending(file => file.LastWriteTimeUtc)
