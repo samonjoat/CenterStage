@@ -272,6 +272,27 @@ public sealed class DebugLogSurfaceTests : IDisposable
     });
 
     [Fact]
+    public async Task FolderStillIdentifiesTheLogLocationAfterLoggingStops()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var path = await WriteLogAsync("active.log", DebugLogReaderTests.Entry("Information", "active"));
+        var logger = new FakeDebugFileLogger(path);
+        await WithLogPageAsync(logger, async (page, model) =>
+        {
+            Assert.Equal(path, page.OpenFolderButton.ToolTip);
+            logger.DisableDebugLogging();
+            await model.RefreshAsync().WaitAsync(TimeSpan.FromSeconds(5), token);
+            await Idle();
+
+            var hint = Assert.IsType<string>(page.OpenFolderButton.ToolTip);
+            Assert.Contains(Assert.IsType<string>(model.LogFolderPath), hint);
+            Assert.DoesNotContain("active.log", hint);
+            Assert.Contains("No log file active", hint);
+            Assert.Equal(model.CanOpenFolder, page.OpenFolderButton.IsEnabled);
+        });
+    }
+
+    [Fact]
     public async Task LogLocationFollowsTheActiveFile()
     {
         var token = TestContext.Current.CancellationToken;
