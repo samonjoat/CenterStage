@@ -66,7 +66,17 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     internal int CenteringAttempts => _stats.TotalCenteringAttempts;
     internal int SkippedDueToExclusions => _stats.SkippedDueToExclusions;
     public string ManualAutoSummary => $"{ManualCenterings} / {AutomaticCenterings}";
-    public string SuccessTooltip => $"{SuccessRate} ({FailedCenterings} failed)";
+    public string SuccessTooltip
+    {
+        get
+        {
+            var summary = $"{SuccessRate} ({FailedCenterings} failed)";
+            var missing = CenteringAttempts - WindowsCentered - FailedCenterings;
+            return missing > 0
+                ? $"{summary}. {WindowsCentered} of {CenteringAttempts} attempts succeeded. Missing outcomes: {missing}."
+                : summary;
+        }
+    }
     public bool HasStatistics => _stats.TotalCenteringAttempts > 0 || _stats.CenteringEvents.Count > 0 ||
         _stats.ApplicationCounts.Count > 0 || _stats.SuccessfulCenterings > 0 || _stats.FailedCenterings > 0;
     public bool CanResetStatistics => HasStatistics || _stats.SkippedDueToExclusions > 0 || _stats.LastCenteringTime != default;
