@@ -40,8 +40,10 @@ internal sealed class DebugLogReader
         using var stream = _open(path);
         var length = stream.Length;
         var start = Math.Max(0, length - _maximumBytes);
-        stream.Seek(start, SeekOrigin.Begin);
-        var bytes = new byte[(int)(length - start)];
+        // Look behind the preview without giving the parser any extra message text.
+        var lookBehind = start == Encoding.UTF8.Preamble.Length ? (int)start : start > 0 ? 1 : 0;
+        stream.Seek(start - lookBehind, SeekOrigin.Begin);
+        var bytes = new byte[checked((int)(length - start) + lookBehind)];
         var read = 0;
         while (read < bytes.Length)
         {
@@ -49,8 +51,14 @@ internal sealed class DebugLogReader
             if (count == 0) throw new EndOfStreamException("The log changed while it was being read. Refresh to try again.");
             read += count;
         }
-        var text = Encoding.UTF8.GetString(bytes, 0, read);
-        if (text.StartsWith('\uFEFF')) text = text[1..];
+        var text = Encoding.UTF8.GetString(bytes, lookBehind, read - lookBehind);
+        if (start == 0 && text.StartsWith('\uFEFF')) text = text[1..];
+        if (lookBehind > 0 && bytes[lookBehind - 1] != '\r' && bytes[lookBehind - 1] != '\n' &&
+            !bytes.AsSpan(0, lookBehind).SequenceEqual(Encoding.UTF8.Preamble))
+        {
+            var end = text.AsSpan().IndexOfAny('\r', '\n');
+            text = end < 0 ? "" : text[(end + 1)..];
+        }
         return Filter(text, level, start != 0, cancellation);
     }
 
