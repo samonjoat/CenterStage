@@ -212,6 +212,20 @@ public sealed class StatisticsViewModelTests
     });
 
     [Fact]
+    public Task SharedNamesKeepTheRecordedProcessExtensionsInStatisticsAndExport() => RunAsync(() =>
+    {
+        using var model = new StatisticsViewModel(new CenteringStatistics
+        {
+            ApplicationCounts = { ["tool.com"] = 7, ["tool.exe"] = 4 }
+        }, FixtureClock());
+        Assert.Equal(new[] { "tool.com", "tool.exe" }, model.TopApplications.Select(app => app.AppName));
+        Assert.Equal("tool.com", model.TopApplications[0].Executable);
+        var csv = StatisticsExport.Format(model);
+        Assert.Contains(CsvRow.Format("tool.com", "7"), csv);
+        Assert.Contains(CsvRow.Format("tool.exe", "4"), csv);
+    });
+
+    [Fact]
     public Task TopAppsWithMatchingDisplayNamesStayDistinctInStatisticsAndExport() => RunAsync(() =>
     {
         using var model = new StatisticsViewModel(new CenteringStatistics
