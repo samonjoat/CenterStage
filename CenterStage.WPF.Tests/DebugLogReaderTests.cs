@@ -26,6 +26,28 @@ public sealed class DebugLogReaderTests : IDisposable
         Assert.Equal(expected, Assert.Single(result.Rows).Original);
     }
 
+    [Theory]
+    [InlineData("\r")]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public async Task QuotedHeadersStayWithTheOriginalLogMessage(string newline)
+    {
+        using var factory = LoggerFactory.Create(_ => { });
+        using var service = new DebugFileLogger(factory, new DebugLogOptions { DirectoryPath = _directory });
+        var path = Assert.IsType<string>(service.EnableDebugLogging());
+        var logger = factory.CreateLogger("Fixture");
+        var quote = Entry("Error", "quoted failure");
+        logger.LogInformation("Excerpt:{Excerpt}", newline + quote);
+        logger.LogError("actual failure");
+        service.DisableDebugLogging();
+
+        var reader = new DebugLogReader();
+        var errors = await reader.ReadAsync(path, LogLevel.Error, TestContext.Current.CancellationToken);
+        Assert.Equal("actual failure", Assert.Single(errors.Rows).Message);
+        var info = await reader.ReadAsync(path, LogLevel.Information, TestContext.Current.CancellationToken);
+        Assert.Contains(quote, Assert.Single(info.Rows).Message);
+    }
+
     [Fact]
     public async Task ErrorFilterFindsLoggedErrorsWithCustomWindowsTimeSeparator()
     {
