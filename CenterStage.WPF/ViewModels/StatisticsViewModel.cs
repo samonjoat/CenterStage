@@ -145,7 +145,8 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
             var maximum = top.Count == 0 ? 0 : top[0].Value;
             var applications = top.Select(pair => new AppStatistic
             {
-                AppName = ApplicationName.DisplayName(pair.Key), Executable = ApplicationName.Normalize(pair.Key),
+                AppName = ApplicationName.DisplayName(pair.Key),
+                Executable = System.IO.Path.GetFileName(pair.Key).ToLowerInvariant(),
                 Count = pair.Value, MaxCount = maximum
             }).ToList();
             // An app outside the top ten can trade places with one using the same label.
@@ -156,7 +157,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
             foreach (var app in applications)
             {
                 if (sharedNames.Contains(app.AppName))
-                    app.AppName = System.IO.Path.GetFileName(app.Executable);
+                    app.AppName = app.Executable;
             }
             return applications;
         }
