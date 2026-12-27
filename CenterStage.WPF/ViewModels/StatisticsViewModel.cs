@@ -105,7 +105,8 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public string? TimelineError => _timelineError;
     public int FailedCenterings => _stats.FailedCenterings;
     private bool CanConfirmNoCenterings => string.IsNullOrWhiteSpace(PersistenceError) &&
-        WindowsCentered == 0 && !_stats.ApplicationCounts.Values.Any(count => count > 0) &&
+        WindowsCentered == 0 && CenteringAttempts == FailedCenterings &&
+        !_stats.ApplicationCounts.Values.Any(count => count > 0) &&
         !_stats.CenteringEvents.Any(entry => entry.WasSuccessful);
 
     public string LastCentering
