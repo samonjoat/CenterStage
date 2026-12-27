@@ -81,6 +81,22 @@ public sealed class StatisticsViewModelTests
     });
 
     [Fact]
+    public Task LastCenteringIsUnknownUntilEveryAttemptIsAccountedFor() => RunAsync(() =>
+    {
+        using var model = new StatisticsViewModel(new CenteringStatistics
+        {
+            TotalCenteringAttempts = 2, FailedCenterings = 1
+        }, FixtureClock());
+
+        Assert.Equal("Unknown", model.LastCentering);
+        Assert.Equal("Last centering time unavailable.", model.LastCenteringTooltip);
+
+        model.UpdateStats(new CenteringStatistics { TotalCenteringAttempts = 2, FailedCenterings = 2 });
+        Assert.Equal("Never", model.LastCentering);
+        Assert.Equal("No windows centered yet.", model.LastCenteringTooltip);
+    });
+
+    [Fact]
     public Task MissingTimestampDoesNotDenySuccessfulCenterings() => RunAsync(() =>
     {
         using var model = new StatisticsViewModel(new CenteringStatistics
