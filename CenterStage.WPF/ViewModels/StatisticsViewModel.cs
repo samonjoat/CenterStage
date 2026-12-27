@@ -86,9 +86,11 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
                 : summary;
         }
     }
+    private IEnumerable<KeyValuePair<string, int>> RecordedApps => _stats.ApplicationCounts.Where(pair => pair.Value > 0);
     public bool HasStatistics => _stats.TotalCenteringAttempts > 0 || _stats.CenteringEvents.Count > 0 ||
-        _stats.ApplicationCounts.Count > 0 || _stats.SuccessfulCenterings > 0 || _stats.FailedCenterings > 0;
-    public bool CanResetStatistics => HasStatistics || _stats.SkippedDueToExclusions > 0 || _stats.LastCenteringTime != default;
+        RecordedApps.Any() || _stats.SuccessfulCenterings > 0 || _stats.FailedCenterings > 0;
+    public bool CanResetStatistics => _stats.ApplicationCounts.Count > 0 || HasStatistics ||
+        _stats.SkippedDueToExclusions > 0 || _stats.LastCenteringTime != default;
     public string EmptyTopApplicationsMessage => HasStatistics || _localLastCentering is not null ||
         !string.IsNullOrWhiteSpace(PersistenceError)
         ? "No application counts available." : "No centering activity recorded yet.";
@@ -106,7 +108,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
     public int FailedCenterings => _stats.FailedCenterings;
     private bool CanConfirmNoCenterings => string.IsNullOrWhiteSpace(PersistenceError) &&
         WindowsCentered == 0 && CenteringAttempts == FailedCenterings &&
-        !_stats.ApplicationCounts.Values.Any(count => count > 0) &&
+        !RecordedApps.Any() &&
         !_stats.CenteringEvents.Any(entry => entry.WasSuccessful);
 
     public string LastCentering
@@ -158,7 +160,7 @@ public sealed class StatisticsViewModel : INotifyPropertyChanged, IDisposable
         get
         {
             // Windows executable names can differ in casing across saved sessions.
-            var counts = _stats.ApplicationCounts.AggregateBy(pair => pair.Key, 0L,
+            var counts = RecordedApps.AggregateBy(pair => pair.Key, 0L,
                 (sum, pair) => sum + pair.Value, StringComparer.OrdinalIgnoreCase).ToList();
             var top = counts.OrderByDescending(pair => pair.Value)
                 .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Take(10).ToList();
