@@ -203,6 +203,31 @@ public sealed class DiagnosticsOptionsTests : IDisposable
             text.GetBindingExpression(TextBlock.TextProperty)?.ParentBinding.Path.Path == "WindowsCentered");
 
     [Fact]
+    public Task ZeroAppCountsDoNotUnlockUnconfirmedTotalsOrCsv() => RunAsync(async () =>
+    {
+        using var source = new StatisticsSource { Fail = false };
+        source.Report = new CenteringStatistics
+        {
+            ApplicationCounts = { ["pwsh.exe"] = 0 }, PersistenceError = "Save failed"
+        };
+        await ShowInWindowAsync(new StatisticsPage(new StatisticsResetCommand(), source), async (loaded, _) =>
+        {
+            var report = Assert.IsType<StatisticsViewModel>(loaded.DataContext);
+            Assert.False(loaded.ExportButton.IsEnabled);
+            Assert.False(DisplayedTotal(loaded).IsVisible);
+            Assert.Empty(report.TopApplications);
+            Assert.True(loaded.ResetButton.IsEnabled);
+
+            source.Report.ApplicationCounts["powershell.exe"] = 2;
+            source.Notify();
+            await Idle();
+            Assert.True(loaded.ExportButton.IsEnabled);
+            Assert.Equal("PowerShell", Assert.Single(report.TopApplications).AppName);
+            Assert.Contains("\"PowerShell\",\"2\"", CenterStage.WPF.Models.StatisticsExport.Format(report));
+        });
+    });
+
+    [Fact]
     public Task RecordedTimeRemainsExportableWithAStorageWarning() => RunAsync(async () =>
     {
         using var source = new StatisticsSource { Fail = false };
